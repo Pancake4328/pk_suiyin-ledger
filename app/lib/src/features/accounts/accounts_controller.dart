@@ -1,0 +1,210 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/balance_calculator.dart';
+import '../../data/crypto_utils.dart';
+import '../../data/database.dart';
+import '../../data/database_provider.dart';
+import '../journals/journals_providers.dart';
+
+class AccountBrief {
+  const AccountBrief({
+    required this.id,
+    required this.journalId,
+    required this.name,
+    required this.type,
+    required this.initialBalance,
+    required this.balance,
+    required this.icon,
+    required this.color,
+    required this.active,
+    required this.note,
+  });
+
+  factory AccountBrief.fromAccount(Account account) => AccountBrief(
+        id: account.id,
+        journalId: account.journalId,
+        name: account.name,
+        type: account.type,
+        initialBalance: account.initialBalance,
+        balance: account.balance,
+        icon: account.icon,
+        color: account.color,
+        active: account.active,
+        note: account.note,
+      );
+
+  final int id;
+  final int journalId;
+  final String name;
+  final String type;
+  final int initialBalance;
+  final int balance;
+  final String icon;
+  final String? color;
+  final bool active;
+  final String? note;
+}
+
+class AccountsController extends Notifier<List<AccountBrief>> {
+  AppDatabase get _db => ref.read(databaseProvider);
+
+  /// 当前账本 id（M1.5 由 JournalsController 维护）
+  int? get _currentJournalId =>
+      ref.read(journalsControllerProvider.notifier).currentJournalId;
+
+  @override
+  List<AccountBrief> build() => const [];
+
+  Future<void> load() async {
+    final journalId = _currentJournalId;
+    if (journalId == null) {
+      state = const [];
+      return;
+    }
+    final rows = await (_db.select(_db.accounts)
+          ..where((t) => t.journalId.equals(journalId))
+          ..orderBy([(t) => OrderingTerm.desc(t.active), (t) => OrderingTerm.asc(t.id)]))
+        .get();
+    state = rows.map(AccountBrief.fromAccount).toList();
+  }
+
+  Future<Account> create({
+    required int journalId,
+    required String name,
+    required String type,
+    int initialBalance = 0,
+    String icon = '💳',
+    String? color,
+    String? note,
+    String? cardNo,
+  }) async {
+    final cardNoEnc = cardNo == null || cardNo.isEmpty
+        ? null
+        : CryptoUtils.encrypt(cardNo);
+    final id = await _db.into(_db.accounts).insert(
+          AccountsCompanion.insert(
+            journalId: journalId,
+            name: name,
+            type: type,
+            initialBalance: Value(initialBalance),
+            balance: Value(initialBalance),
+            icon: Value(icon),
+            color: Value(color),
+            note: Value(note),
+            cardNoEnc: Value(cardNoEnc),
+            active: const Value(true),
+          ),
+        );
+    await load();
+    return (await (_db.select(_db.accounts)..where((t) => t.id.equals(id)))
+        .getSingle());
+  }
+
+  /// 卡号更新规则：传入 null/空 → 不改动密文；传入非空且与新明文不等 → 重新加密存储。
+  /// initialBalance 更新规则：balance = 旧 balance + (新 initialBalance - 旧 initialBalance)，
+  /// 即保持「流水差额」不变，仅平移初始余额（balance = initialBalance + 流水差额 恒成立）。
+  Future<Account> update(
+    int id, {
+    String? name,
+    String? type,
+    int? initialBalance,
+    String? icon,
+    String? color,
+    String? note,
+    bool? active,
+    String? cardNo,
+  }) async {
+    final account = await (_db.select(_db.accounts)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (account == null) {
+      throw StateError('账户不存在');
+    }
+    String? cardNoEnc = account.cardNoEnc;
+    if (cardNo != null && cardNo.isNotEmpty) {
+      final curPlain = (account.cardNoEnc == null || account.cardNoEnc!.isEmpty)
+          ? null
+          : _tryDecrypt(account.cardNoEnc!);
+      if (curPlain != cardNo) {
+        cardNoEnc = CryptoUtils.encrypt(cardNo);
+      }
+    }
+
+    int? newBalance;
+    if (initialBalance != null && initialBalance != account.initialBalance) {
+      newBalance =
+          account.balance + (initialBalance - account.initialBalance);
+    }
+
+    await _db.transaction(() async {
+      final companion = AccountsCompanion(
+        name: name == null ? const Value.absent() : Value(name),
+        type: type == null ? const Value.absent() : Value(type),
+        initialBalance: initialBalance == null
+            ? const Value.absent()
+            : Value(initialBalance),
+        balance: newBalance == null ? const Value.absent() : Value(newBalance),
+        icon: icon == null ? const Value.absent() : Value(icon),
+        color: color == null ? const Value.absent() : Value(color),
+        note: note == null ? const Value.absent() : Value(note),
+        active: active == null ? const Value.absent() : Value(active),
+        cardNoEnc: cardNoEnc == null ? const Value.absent() : Value(cardNoEnc),
+      );
+      await (_db.update(_db.accounts)..where((t) => t.id.equals(id)))
+          .write(companion);
+    });
+await load();
+    return (await (_db.select(_db.accounts)..where((t) => t.id.equals(id)))
+        .getSingle());
+  }
+
+  Future<void> delete(int id) async {
+    final account = await (_db.select(_db.accounts)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (account == null) {
+      throw StateError('账户不存在');
+    }
+    final txCount = await (_db.selectOnly(_db.transactions)
+          ..addColumns([_db.transactions.id.count()])
+          ..where(_db.transactions.accountId.equals(id)))
+        .map((row) => row.read(_db.transactions.id.count())!)
+        .getSingle();
+    if (txCount > 0) {
+      throw StateError('账户存在流水，禁止删除');
+    }
+    await (_db.delete(_db.accounts)..where((t) => t.id.equals(id))).go();
+    await load();
+  }
+
+  Future<void> toggleActive(int id) async {
+    final account = await (_db.select(_db.accounts)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (account == null) {
+      throw StateError('账户不存在');
+    }
+    await (_db.update(_db.accounts)..where((t) => t.id.equals(id)))
+        .write(AccountsCompanion(active: Value(!account.active)));
+    await load();
+  }
+
+  /// 统一更新余额：初值 + 流水差额（M1.6 第 1 步实现的公共函数，流水模块增删改后亦调用）。
+  Future<int> recalcBalance(int accountId) =>
+      recalcAccountBalance(_db, accountId);
+
+  /// 脱敏展示卡号：cardNoEnc 空 → ''；否则解密后 maskCard。
+  String displayCardNo(Account account) {
+    if (account.cardNoEnc == null || account.cardNoEnc!.isEmpty) return '';
+    return CryptoUtils.maskCard(CryptoUtils.decrypt(account.cardNoEnc!));
+  }
+
+  String? _tryDecrypt(String cipher) {
+    try {
+      return CryptoUtils.decrypt(cipher);
+    } on FormatException {
+      return null;
+    }
+  }
+}
