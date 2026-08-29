@@ -32,5 +32,11 @@ dev_dependencies:
   drift_dev: ^2.34.5
   build_runner: ^2.16.0
 
+hooks:
+  user_defines:
+    sqlite3:
+      source: system
+      name: sqlite3
+
 flutter:
   uses-material-design: true
