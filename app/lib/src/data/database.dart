@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
+import 'package:drift_flutter/drift_flutter.dart';
 import 'tables.dart';
 
 part 'database.g.dart';
@@ -16,6 +16,7 @@ class AppDatabase extends _$AppDatabase {
 }
 
 QueryExecutor _openConnection() {
-  // M1.2 完善：Web 用 drift_flutter 的 Web 数据库，Android 用原生 SQLite
-  return NativeDatabase.memory(); // 占位实现，M1.2 替换
+  // M1.2 完善：Web 用 drift_flutter 的 Web 数据库（IndexedDB/WASM），Android 用原生 SQLite 文件，
+  // 由 drift_flutter 自动按平台选择后端。
+  return driftDatabase(name: 'bookkeeping');
 }
