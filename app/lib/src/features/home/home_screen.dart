@@ -1,16 +1,116 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../data/database.dart';
+import '../../shared/amount_format.dart';
+import '../accounts/accounts_providers.dart';
 import '../auth/auth_providers.dart';
+import '../categories/categories_controller.dart';
+import '../categories/categories_providers.dart';
+import '../journals/journals_providers.dart';
+import '../transactions/transactions_providers.dart';
+
+/// 主页数据加载只触发一次，避免空态反复 reload 造成重建循环。
+final _homeDataLoadedProvider = StateProvider<bool>((ref) => false);
+
+const _typeChinese = {
+  'expense': '支出',
+  'income': '收入',
+  'adjust': '调整',
+};
+
+const _typeIcons = {
+  'expense': '⬇️',
+  'income': '⬆️',
+  'adjust': '🔄',
+};
+
+const _accountTypes = {
+  '现金': 'cash',
+  '储蓄卡': 'savings',
+  '信用卡': 'credit',
+  '电子钱包': 'ewallet',
+};
+
+Color _typeColor(String type) => switch (type) {
+      'expense' => Colors.red,
+      'income' => Colors.green,
+      _ => Colors.orange,
+    };
+
+/// 输入元（允许小数两位）→ 分；解析失败返回 null。
+int? _parseYuanToFen(String text) {
+  final value = double.tryParse(text.trim());
+  if (value == null) return null;
+  return (value * 100).round();
+}
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
+  void _ensureLoaded(WidgetRef ref) {
+    if (ref.read(_homeDataLoadedProvider)) return;
+    ref.read(_homeDataLoadedProvider.notifier).state = true;
+    Future(() async {
+      await ref.read(journalsControllerProvider.notifier).load();
+      await ref.read(categoriesControllerProvider.notifier).ensureSeeded();
+      await ref.read(accountsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).load();
+    });
+  }
+
+  void _openAccountDialog(BuildContext context) {
+    // Builder 保证使用 HomeScreen 外层 context，SnackBar 悬挂在其 Scaffold 上。
+    showDialog<void>(
+      context: context,
+      builder: (_) => const AddAccountDialog(),
+    );
+  }
+
+  void _openTransactionDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => const AddTransactionDialog(),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authControllerProvider);
+    if (authState.isLoggedIn) {
+      _ensureLoaded(ref);
+    }
+    ref.listen(authControllerProvider, (prev, next) {
+      if (!next.isLoggedIn) {
+        ref.read(_homeDataLoadedProvider.notifier).state = false;
+      }
+    });
+
+    final journals = ref.watch(journalsControllerProvider);
+    final accounts = ref.watch(accountsControllerProvider);
+    final transactions = ref.watch(transactionsControllerProvider);
+    final categoryNodes = ref.watch(categoriesControllerProvider);
+
+    final journalName = journals.isEmpty ? '记账' : journals.first.name;
+
+    final totalAssets = accounts.fold<int>(0, (sum, a) => sum + a.balance);
+
+    final allCategories = <int, CategoryNode>{
+      for (final node in categoryNodes) ..._flatten(node),
+    };
+    String categoryName(int? categoryId, String type) {
+      final node = categoryId == null ? null : allCategories[categoryId];
+      return node?.category.name ?? _typeChinese[type] ?? type;
+    }
+
+    final recent = transactions.length <= 8
+        ? transactions
+        : transactions.sublist(0, 8);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('记账'),
+        title: Text(journalName),
         actions: [
           IconButton(
             tooltip: '登出',
@@ -20,7 +120,417 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: const Center(child: Text('主页开发中(M1.5 起实现)')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('总资产',
+                      style: Theme.of(context).textTheme.bodyMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    formatFen(totalAssets),
+                    style: Theme.of(context)
+                        .textTheme
+                        .headlineMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text('账户', style: Theme.of(context).textTheme.titleMedium),
+              const Spacer(),
+              IconButton(
+                tooltip: '新建账户',
+                icon: const Icon(Icons.add_circle_outline),
+                onPressed: () => _openAccountDialog(context),
+              ),
+            ],
+          ),
+          if (accounts.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: Text('还没有账户，点右下角+新建')),
+            )
+          else
+            ...accounts.map(
+              (a) => ListTile(
+                leading: Text(a.icon, style: const TextStyle(fontSize: 24)),
+                title: Text(a.name),
+                trailing: Text(
+                  formatFen(a.balance),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          const Divider(),
+          Row(
+            children: [
+              Text('近期流水', style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (recent.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: Text('暂无流水')),
+            )
+          else
+            ...recent.map(
+              (t) => ListTile(
+                leading: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 40),
+                  child: Text(
+                    _typeIcons[t.type] ?? '•',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 20),
+                  ),
+                ),
+                title: Text(categoryName(t.categoryId, t.type)),
+                subtitle: Text(
+                    DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)),
+                trailing: Text(
+                  _amountText(t.type, t.amount),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _typeColor(t.type),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => accounts.isEmpty
+            ? _openAccountDialog(context)
+            : _openTransactionDialog(context),
+        icon: const Icon(Icons.add),
+        label: const Text('记一笔'),
+      ),
+    );
+  }
+
+  static Map<int, CategoryNode> _flatten(CategoryNode node) {
+    final map = <int, CategoryNode>{node.category.id: node};
+    for (final child in node.children) {
+      map.addAll(_flatten(child));
+    }
+    return map;
+  }
+
+  static String _amountText(String type, int amount) {
+    if (type == 'adjust') {
+      final sign = amount >= 0 ? '+' : '-';
+      return sign + formatFen(amount.abs());
+    }
+    final sign = type == 'expense' ? '-' : '+';
+    return sign + formatFen(amount);
+  }
+}
+
+/// 记账对话框：金额（元）/类型/账户/分类/备注。
+class AddTransactionDialog extends ConsumerStatefulWidget {
+  const AddTransactionDialog({super.key});
+
+  @override
+  ConsumerState<AddTransactionDialog> createState() =>
+      _AddTransactionDialogState();
+}
+
+class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _amountCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+  String _type = 'expense';
+  int? _accountId;
+  int? _categoryId;
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Category> _categoriesOf(String type) {
+    final nodes = ref.watch(categoriesControllerProvider);
+    return [
+      for (final node in nodes)
+        ..._allOf(node).where((c) => c.type == type),
+    ];
+  }
+
+  List<Category> _allOf(CategoryNode node) => [
+        node.category,
+        ...node.children.expand((c) => _allOf(c)),
+      ];
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) {
+      _showMessage('当前没有账本');
+      return;
+    }
+    final accountId = _accountId;
+    final categoryId = _categoryId;
+    if (accountId == null || categoryId == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _submitting = true);
+    try {
+      await ref.read(transactionsControllerProvider.notifier).add(
+            journalId: journalId,
+            accountId: accountId,
+            type: _type,
+            amount: _parseYuanToFen(_amountCtrl.text) ?? 0,
+            categoryId: categoryId,
+            datetime: DateTime.now(),
+            note: _noteCtrl.text.trim(),
+          );
+      if (mounted) Navigator.of(context).pop();
+      messenger.showSnackBar(const SnackBar(content: Text('记账成功')));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('记账失败：$e')));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = ref.watch(accountsControllerProvider);
+    final activeAccounts = accounts.where((a) => a.active).toList();
+    final categories = _categoriesOf(_type);
+
+    return AlertDialog(
+      title: const Text('记一笔'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _amountCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true),
+                decoration: const InputDecoration(
+                  labelText: '金额（元）',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  final fen = _parseYuanToFen(value ?? '');
+                  if (fen == null) return '请输入有效金额';
+                  if (fen <= 0) return '金额必须大于0';
+                  if (fen > 999999999) return '金额过大';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'expense', label: Text('支出')),
+                  ButtonSegment(value: 'income', label: Text('收入')),
+                ],
+                selected: {_type},
+                onSelectionChanged: (selection) {
+                  setState(() {
+                    _type = selection.first;
+                    _categoryId = null;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                initialValue: _accountId,
+                decoration: const InputDecoration(
+                  labelText: '账户',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final a in activeAccounts)
+                    DropdownMenuItem(value: a.id, child: Text(a.name)),
+                ],
+                onChanged: (value) => setState(() => _accountId = value),
+                validator: (value) => value == null ? '请选择账户' : null,
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                initialValue: _categoryId,
+                decoration: const InputDecoration(
+                  labelText: '分类',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  for (final c in categories)
+                    DropdownMenuItem(value: c.id, child: Text(c.name)),
+                ],
+                onChanged: (value) => setState(() => _categoryId = value),
+                validator: (value) => value == null ? '请选择分类' : null,
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _noteCtrl,
+                decoration: const InputDecoration(
+                  labelText: '备注（可选）',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('确认'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 新建账户对话框：名称/类型/初始余额（元）。
+class AddAccountDialog extends ConsumerStatefulWidget {
+  const AddAccountDialog({super.key});
+
+  @override
+  ConsumerState<AddAccountDialog> createState() => _AddAccountDialogState();
+}
+
+class _AddAccountDialogState extends ConsumerState<AddAccountDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _balanceCtrl = TextEditingController();
+  String _type = 'cash';
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _balanceCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('当前没有账本')));
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _submitting = true);
+    try {
+      await ref.read(accountsControllerProvider.notifier).create(
+            journalId: journalId,
+            name: _nameCtrl.text.trim(),
+            type: _type,
+            initialBalance:
+                _balanceCtrl.text.trim().isEmpty ? 0 : _parseYuanToFen(_balanceCtrl.text) ?? 0,
+          );
+      if (mounted) Navigator.of(context).pop();
+      messenger.showSnackBar(const SnackBar(content: Text('账户创建成功')));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('创建失败：$e')));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('新建账户'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                labelText: '名称',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? '请输入名称' : null,
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: _type,
+              decoration: const InputDecoration(
+                labelText: '类型',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                for (final entry in _accountTypes.entries)
+                  DropdownMenuItem(value: entry.value, child: Text(entry.key)),
+              ],
+              onChanged: (value) => setState(() => _type = value ?? 'cash'),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _balanceCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true),
+              decoration: const InputDecoration(
+                labelText: '初始余额（元，可为空）',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('确认'),
+        ),
+      ],
     );
   }
 }
