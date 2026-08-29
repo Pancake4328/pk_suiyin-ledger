@@ -168,11 +168,11 @@ class CategoriesController extends Notifier<List<CategoryNode>> {
   /// 从 newParentId 沿父链向上遍历；若中途命中 selfId 则形成循环。
   Future<bool> _formsCycle(int selfId, int newParentId) async {
     final seen = <int>{};
-    var cursor = newParentId;
+    int? cursor = newParentId;
     while (cursor != null && seen.add(cursor)) {
       if (cursor == selfId) return true;
       final row = await (_db.select(_db.categories)
-            ..where((t) => t.id.equals(cursor)))
+            ..where((t) => t.id.equals(cursor!)))
           .getSingleOrNull();
       cursor = row?.parentId;
     }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/database.dart';
 import 'categories_controller.dart';
 
 final categoriesControllerProvider =

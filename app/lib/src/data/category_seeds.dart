@@ -25,7 +25,7 @@ Future<void> seedDefaultCategories(AppDatabase db, int journalId) async {
             name: defaultExpenseCategories[i],
             icon: const Value('🏷️'),
             sort: Value(i),
-            type: const Value('expense'),
+            type: 'expense',
           ));
     }
     for (var i = 0; i < defaultIncomeCategories.length; i++) {
@@ -34,7 +34,7 @@ Future<void> seedDefaultCategories(AppDatabase db, int journalId) async {
             name: defaultIncomeCategories[i],
             icon: const Value('🏷️'),
             sort: Value(i),
-            type: const Value('income'),
+            type: 'income',
           ));
     }
   });
