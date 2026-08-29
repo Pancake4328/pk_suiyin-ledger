@@ -1,0 +1,22 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'src/features/auth/auth_providers.dart';
+import 'src/features/auth/login_screen.dart';
+import 'src/features/home/home_screen.dart';
+
+class App extends ConsumerWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authControllerProvider);
+    return MaterialApp(
+      title: '记账',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+      ),
+      home: authState.isLoggedIn ? const HomeScreen() : const LoginScreen(),
+    );
+  }
+}
