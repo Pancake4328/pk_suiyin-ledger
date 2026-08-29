@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/crypto_utils.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
+import '../journals/journals_controller.dart';
 
 class AuthState {
   const AuthState({this.user, this.loading = false});
@@ -48,6 +49,7 @@ class AuthController extends Notifier<AuthState> {
           passwordEnc: CryptoUtils.encrypt(password),
           createdAt: DateTime.now(),
         ));
+    await ensureDefaultJournal(_db, id);
     await _persistSession(id);
     final user = await (_db.select(_db.users)
           ..where((t) => t.id.equals(id)))
@@ -60,6 +62,7 @@ class AuthController extends Notifier<AuthState> {
     if (user == null || CryptoUtils.decrypt(user.passwordEnc) != password) {
       throw StateError('用户名或密码错误');
     }
+    await ensureDefaultJournal(_db, user.id);
     await _persistSession(user.id);
     state = AuthState(user: user);
   }
