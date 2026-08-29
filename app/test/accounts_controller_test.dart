@@ -33,7 +33,6 @@ void main() {
   late AuthController auth;
   late JournalsController journals;
   late AccountsController accounts;
-  late int userId;
   late int journalId;
 
   ProviderContainer makeContainer() => ProviderContainer(
@@ -60,7 +59,6 @@ void main() {
 
   Future<void> register() async {
     await auth.register('acct-user', 'pw123');
-    userId = container.read(authControllerProvider).currentUser!.id;
     await journals.load();
     journalId = journals.currentJournalId!;
   }
