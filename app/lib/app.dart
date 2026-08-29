@@ -11,6 +11,9 @@ class App extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
+    if (!authState.isLoggedIn) {
+      ref.read(authControllerProvider.notifier).restoreSession();
+    }
     return MaterialApp(
       title: '记账',
       theme: ThemeData(

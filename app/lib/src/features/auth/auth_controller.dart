@@ -19,12 +19,10 @@ class AuthController extends Notifier<AuthState> {
   static const _sessionKey = 'auth_user_id';
 
   AppDatabase get _db => ref.read(databaseProvider);
+  bool _restoring = false;
 
   @override
-  AuthState build() {
-    restoreSession();
-    return const AuthState();
-  }
+  AuthState build() => const AuthState();
 
   Future<User?> _findByUsername(String username) async {
     final rows = await (_db.select(_db.users)
@@ -73,7 +71,8 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> restoreSession() async {
-    if (state.isLoggedIn || state.loading) return;
+    if (state.isLoggedIn || _restoring) return;
+    _restoring = true;
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getInt(_sessionKey);
     if (userId == null) return;
