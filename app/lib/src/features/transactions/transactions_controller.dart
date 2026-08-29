@@ -1,0 +1,224 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/balance_calculator.dart';
+import '../../data/database.dart';
+import '../../data/database_provider.dart';
+import '../journals/journals_providers.dart';
+
+class TransactionBrief {
+  const TransactionBrief({
+    required this.id,
+    required this.journalId,
+    required this.accountId,
+    required this.type,
+    required this.amount,
+    required this.categoryId,
+    required this.datetime,
+    required this.note,
+    required this.recurrence,
+  });
+
+  factory TransactionBrief.fromTransaction(Transaction tx) => TransactionBrief(
+        id: tx.id,
+        journalId: tx.journalId,
+        accountId: tx.accountId,
+        type: tx.type,
+        amount: tx.amount,
+        categoryId: tx.categoryId,
+        datetime: tx.datetime,
+        note: tx.note,
+        recurrence: tx.recurrence,
+      );
+
+  final int id;
+  final int journalId;
+  final int accountId;
+  final String type;
+  final int amount;
+  final int? categoryId;
+  final DateTime datetime;
+  final String note;
+  final String? recurrence;
+}
+
+/// 流水 CRUD。本任务仅实现 expense/income/adjust，转账（transfer）留待 M1.9。
+class TransactionsController extends Notifier<List<TransactionBrief>> {
+  static const int _maxAmount = 999999999;
+
+  AppDatabase get _db => ref.read(databaseProvider);
+
+  int? get _currentJournalId =>
+      ref.read(journalsControllerProvider.notifier).currentJournalId;
+
+  @override
+  List<TransactionBrief> build() => const [];
+
+  /// 当前账本流水按 datetime 倒序（搜索 M2.6 实现）。
+  Future<void> load() async {
+    final journalId = _currentJournalId;
+    if (journalId == null) {
+      state = const [];
+      return;
+    }
+    final rows = await (_db.select(_db.transactions)
+          ..where((t) => t.journalId.equals(journalId))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.datetime),
+            (t) => OrderingTerm.desc(t.id),
+          ]))
+        .get();
+    state = rows.map(TransactionBrief.fromTransaction).toList();
+  }
+
+  Future<Transaction> add({
+    required int journalId,
+    required int accountId,
+    required String type,
+    required int amount,
+    int? categoryId,
+    required DateTime datetime,
+    String note = '',
+    List<int>? tagIds,
+  }) async {
+    _validateType(type);
+    _validateAmount(type, amount);
+    await _validateCategory(type, categoryId);
+
+    Transaction? created;
+    await _db.transaction(() async {
+      final now = DateTime.now();
+      final id = await _db.into(_db.transactions).insert(
+            TransactionsCompanion.insert(
+              journalId: journalId,
+              accountId: accountId,
+              type: type,
+              amount: amount,
+              categoryId: Value(categoryId),
+              datetime: datetime,
+              note: Value(note),
+              createdAt: now,
+              updatedAt: now,
+              version: const Value(1),
+            ),
+          );
+      if (tagIds != null && tagIds.isNotEmpty) {
+        await _insertTxTags(id, tagIds);
+      }
+      await recalcAccountBalance(_db, accountId);
+      created = await (_db.select(_db.transactions)
+            ..where((t) => t.id.equals(id)))
+          .getSingle();
+    });
+    await load();
+    return created!;
+  }
+
+  Future<Transaction> update(
+    int id, {
+    int? accountId,
+    String? type,
+    int? amount,
+    int? categoryId,
+    DateTime? datetime,
+    String? note,
+    List<int>? tagIds,
+  }) async {
+    final tx = await (_db.select(_db.transactions)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (tx == null) {
+      throw StateError('流水不存在');
+    }
+    final newType = type ?? tx.type;
+    final newAmount = amount ?? tx.amount;
+    _validateType(newType);
+    _validateAmount(newType, newAmount);
+    final newCategoryId = categoryId ?? tx.categoryId;
+    await _validateCategory(newType, newCategoryId);
+
+    await _db.transaction(() async {
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(id)))
+          .write(TransactionsCompanion(
+        accountId: accountId == null ? const Value.absent() : Value(accountId),
+        type: type == null ? const Value.absent() : Value(type),
+        amount: amount == null ? const Value.absent() : Value(amount),
+        categoryId:
+            categoryId == null ? const Value.absent() : Value(categoryId),
+        datetime:
+            datetime == null ? const Value.absent() : Value(datetime),
+        note: note == null ? const Value.absent() : Value(note),
+        updatedAt: Value(DateTime.now()),
+        version: Value(tx.version + 1),
+      ));
+      if (tagIds != null) {
+        await (_db.delete(_db.txTags)..where((t) => t.txId.equals(id))).go();
+        await _insertTxTags(id, tagIds);
+      }
+      final newAccountId = accountId ?? tx.accountId;
+      await recalcAccountBalance(_db, newAccountId);
+      if (newAccountId != tx.accountId) {
+        await recalcAccountBalance(_db, tx.accountId);
+      }
+    });
+    await load();
+    return (await (_db.select(_db.transactions)..where((t) => t.id.equals(id)))
+        .getSingle());
+  }
+
+  Future<void> delete(int id) async {
+    final tx = await (_db.select(_db.transactions)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (tx == null) {
+      throw StateError('流水不存在');
+    }
+    await _db.transaction(() async {
+      await (_db.delete(_db.txTags)..where((t) => t.txId.equals(id))).go();
+      await (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
+      await recalcAccountBalance(_db, tx.accountId);
+    });
+    await load();
+  }
+
+  void _validateType(String type) {
+    if (type != 'expense' && type != 'income' && type != 'adjust') {
+      throw StateError('不支持的流水类型');
+    }
+  }
+
+  /// expense/income 强制 >0；adjust 允许带符号（负数即调减），绝对值限 9 位分。
+  void _validateAmount(String type, int amount) {
+    if ((type == 'expense' || type == 'income') && amount <= 0) {
+      throw StateError('金额必须大于0');
+    }
+    if (amount.abs() > _maxAmount) {
+      throw StateError('金额过大');
+    }
+  }
+
+  /// 分类类型必须与流水类型匹配；adjust 可不带分类。
+  Future<void> _validateCategory(String type, int? categoryId) async {
+    if (type == 'adjust' || categoryId == null) {
+      return;
+    }
+    final category = await (_db.select(_db.categories)
+          ..where((t) => t.id.equals(categoryId)))
+        .getSingleOrNull();
+    if (category == null) {
+      throw StateError('分类不存在');
+    }
+    if (category.type != type) {
+      throw StateError('分类与类型不匹配');
+    }
+  }
+
+  Future<void> _insertTxTags(int txId, List<int> tagIds) async {
+    for (final tagId in tagIds) {
+      await _db.into(_db.txTags).insert(TxTagsCompanion.insert(
+            txId: txId,
+            tagId: tagId,
+          ));
+    }
+  }
+}
