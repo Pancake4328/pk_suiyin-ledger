@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bookkeeping_app/src/data/database.dart';
 import 'package:bookkeeping_app/src/data/database_provider.dart';
-import 'package:bookkeeping_app/src/features/accounts/accounts_controller.dart';
 import 'package:bookkeeping_app/src/features/accounts/accounts_providers.dart';
 import 'package:bookkeeping_app/src/features/auth/auth_controller.dart';
 import 'package:bookkeeping_app/src/features/auth/auth_providers.dart';
