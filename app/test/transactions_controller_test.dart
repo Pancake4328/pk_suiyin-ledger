@@ -295,5 +295,48 @@ void main() {
 
       expect(await txTagCount(tx.id), 0);
     });
+
+    test('列表按时间倒序：最新在前', () async {
+      await register();
+      final account = await createAccount();
+      final category = await findCategory('餐饮', 'expense');
+      final t1 = await transactions.add(
+        journalId: journalId,
+        accountId: account.id,
+        type: 'expense',
+        amount: 100,
+        categoryId: category.id,
+        datetime: DateTime(2026, 8, 1),
+        note: '最早',
+      );
+      final t2 = await transactions.add(
+        journalId: journalId,
+        accountId: account.id,
+        type: 'expense',
+        amount: 200,
+        categoryId: category.id,
+        datetime: DateTime(2026, 8, 15),
+        note: '中间',
+      );
+      final t3 = await transactions.add(
+        journalId: journalId,
+        accountId: account.id,
+        type: 'expense',
+        amount: 300,
+        categoryId: category.id,
+        datetime: DateTime(2026, 8, 29),
+        note: '最新',
+      );
+
+      await transactions.load();
+      expect(transactions.state, hasLength(3));
+      expect(transactions.state[0].id, t3.id);
+      expect(transactions.state[1].id, t2.id);
+      expect(transactions.state[2].id, t1.id);
+      expect(
+        transactions.state.map((t) => t.datetime).toList(),
+        [DateTime(2026, 8, 29), DateTime(2026, 8, 15), DateTime(2026, 8, 1)],
+      );
+    });
   });
 }

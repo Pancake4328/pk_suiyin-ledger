@@ -173,6 +173,31 @@ void main() {
       expect(await accountBalance(b.id), 0);
     });
 
+    test('事务原子性：中途异常自动回滚，余额不变', () async {
+      final a = await createAccount(name: '钱包A', initialBalance: 10000);
+      final b = await createAccount(name: '银行B');
+      final service = TransferService(db);
+
+      // 测试注入手段：直接删掉 B（无任何流水，删除被允许）。
+      // 之后 transfer 中途引用已不存在的 B → 触发外键违反异常。
+      await (db.delete(db.accounts)..where((t) => t.id.equals(b.id))).go();
+
+      await expectLater(
+        service.transfer(
+          fromAccountId: a.id,
+          toAccountId: b.id,
+          amount: 3000,
+          note: '注入',
+        ),
+        throwsA(isA<StateError>()),
+      );
+
+      // 失败被整体回滚：该 pairId 无任何残留流水（整表为空）。
+      expect(await db.select(db.transactions).get(), isEmpty);
+      // A 的余额未被减扣。
+      expect(await accountBalance(a.id), 10000);
+    });
+
     test('listTransfers 分组：两笔转账 → 2 组，字段齐全', () async {
       final a = await createAccount(name: '钱包A', initialBalance: 50000);
       final b = await createAccount(name: '银行B');
