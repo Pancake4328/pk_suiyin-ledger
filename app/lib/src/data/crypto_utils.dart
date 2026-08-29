@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart';
@@ -13,7 +12,6 @@ class CryptoUtils {
 
   static Key _key() =>
       Key(Uint8List.fromList(sha256.convert(utf8.encode(_devSecret)).bytes));
-  static final Random _rand = Random.secure();
 
   /// 加密：返回 `base64(iv):base64(cipher+tag)` 格式（GCM 密文含认证标签）
   static String encrypt(String plain) {
