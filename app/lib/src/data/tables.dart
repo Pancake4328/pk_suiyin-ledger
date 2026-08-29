@@ -1,0 +1,115 @@
+import 'package:drift/drift.dart';
+
+class Users extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get username => text().unique()();
+  TextColumn get passwordEnc => text()();
+  TextColumn get cloudId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+class Journals extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get ownerUserId => integer().references(Users, #id)();
+  TextColumn get name => text()();
+  TextColumn get icon => text().withDefault(const Constant('📒'))();
+  TextColumn get color => text().nullable()();
+  TextColumn get note => text().nullable()();
+  BoolColumn get isDefault => boolean().withDefault(const Constant(false))();
+  BoolColumn get budgetEnabled => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
+class JournalMembers extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get journalId => integer().references(Journals, #id)();
+  IntColumn get userId => integer().references(Users, #id)();
+  TextColumn get role => text().withDefault(const Constant('member'))();
+}
+
+class Accounts extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get journalId => integer().references(Journals, #id)();
+  TextColumn get name => text()();
+  TextColumn get type => text()();
+  IntColumn get initialBalance => integer().withDefault(const Constant(0))();
+  IntColumn get balance => integer().withDefault(const Constant(0))();
+  TextColumn get icon => text().withDefault(const Constant('💳'))();
+  TextColumn get color => text().nullable()();
+  BoolColumn get active => boolean().withDefault(const Constant(true))();
+  TextColumn get note => text().nullable()();
+  TextColumn get cardNoEnc => text().nullable()();
+}
+
+class Categories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get journalId => integer().references(Journals, #id)();
+  IntColumn get parentId => integer().nullable()();
+  TextColumn get name => text()();
+  TextColumn get icon => text().withDefault(const Constant('🏷️'))();
+  IntColumn get sort => integer().withDefault(const Constant(0))();
+  TextColumn get type => text()();
+}
+
+class Tags extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().unique()();
+  TextColumn get color => text().nullable()();
+}
+
+@TableIndex(name: 'idx_tx_journal_dt', columns: {#journalId, #datetime})
+@TableIndex(name: 'idx_tx_category', columns: {#categoryId})
+@TableIndex(name: 'idx_tx_account', columns: {#accountId})
+class Transactions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get journalId => integer().references(Journals, #id)();
+  IntColumn get accountId => integer().references(Accounts, #id)();
+  TextColumn get type => text()();
+  IntColumn get amount => integer()();
+  IntColumn get categoryId => integer().nullable().references(Categories, #id)();
+  DateTimeColumn get datetime => dateTime()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  IntColumn get transferPairId => integer().nullable()();
+  TextColumn get recurrence => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get version => integer().withDefault(const Constant(1))();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [];
+}
+
+class TxTags extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get txId => integer().references(Transactions, #id)();
+  IntColumn get tagId => integer().references(Tags, #id)();
+}
+
+class Attachments extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get txId => integer().references(Transactions, #id)();
+  TextColumn get filename => text()();
+  TextColumn get mime => text()();
+  TextColumn get localPath => text().nullable()();
+  TextColumn get webBlobKey => text().nullable()();
+  IntColumn get size => integer().withDefault(const Constant(0))();
+}
+
+class Budgets extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get journalId => integer().references(Journals, #id)();
+  IntColumn get categoryId => integer().nullable()();
+  TextColumn get period => text()();
+  IntColumn get amount => integer()();
+  DateTimeColumn get periodStart => dateTime()();
+}
+
+class Goals extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get journalId => integer().references(Journals, #id)();
+  TextColumn get name => text()();
+  IntColumn get targetAmount => integer()();
+  DateTimeColumn get deadline => dateTime().nullable()();
+  TextColumn get icon => text().withDefault(const Constant('🎯'))();
+  IntColumn get accountId => integer().nullable().references(Accounts, #id)();
+}
