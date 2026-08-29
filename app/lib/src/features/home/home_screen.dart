@@ -297,6 +297,9 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
             datetime: DateTime.now(),
             note: _noteCtrl.text.trim(),
           );
+      // 记账后余额已在库中重算：显式重载账户与流水，主页总资产/近期流水立即刷新。
+      await ref.read(accountsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).load();
       if (mounted) Navigator.of(context).pop();
       messenger.showSnackBar(const SnackBar(content: Text('记账成功')));
     } on StateError catch (e) {
@@ -456,11 +459,13 @@ class _AddAccountDialogState extends ConsumerState<AddAccountDialog> {
             journalId: journalId,
             name: _nameCtrl.text.trim(),
             type: _type,
-            initialBalance:
+initialBalance:
                 _balanceCtrl.text.trim().isEmpty ? 0 : _parseYuanToFen(_balanceCtrl.text) ?? 0,
-          );
+              );
+      // 重载账户列表，主页账户列表/总资产立即显示新账户。
+      await ref.read(accountsControllerProvider.notifier).load();
       if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(const SnackBar(content: Text('账户创建成功')));
+      messenger.showSnackBar(const SnackBar(content: Text('账户已创建')));
     } on StateError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
