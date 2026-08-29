@@ -1,0 +1,271 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/category_seeds.dart';
+import '../../data/database.dart';
+import '../../data/database_provider.dart';
+import '../journals/journals_providers.dart';
+
+/// 分类树节点：顶级节点 children 非空表示存在子分类。
+class CategoryNode {
+  CategoryNode(this.category, this.children);
+
+  final Category category;
+  final List<CategoryNode> children;
+}
+
+class CategoriesController extends Notifier<List<CategoryNode>> {
+  AppDatabase get _db => ref.read(databaseProvider);
+
+  int? get _currentJournalId =>
+      ref.read(journalsControllerProvider.notifier).currentJournalId;
+
+  @override
+  List<CategoryNode> build() => const [];
+
+  /// 加载当前账本分类并构建两级树（顶级在前，按 parent 分组、sort 升序）。
+  Future<void> load() async {
+    final journalId = _currentJournalId;
+    if (journalId == null) {
+      state = const [];
+      return;
+    }
+    final rows = await (_db.select(_db.categories)
+          ..where((t) => t.journalId.equals(journalId))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.sort),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+        .get();
+    final nodes = <int, CategoryNode>{
+      for (final row in rows) row.id: CategoryNode(row, []),
+    };
+    final roots = <CategoryNode>[];
+    for (final row in rows) {
+      final node = nodes[row.id]!;
+      final parent = row.parentId == null ? null : nodes[row.parentId];
+      if (parent == null) {
+        roots.add(node);
+      } else {
+        parent.children.add(node);
+      }
+    }
+    state = roots;
+  }
+
+  /// 首次使用时确保内置默认分类存在（由 seedDefaultCategories 幂等判断）。
+  Future<void> ensureSeeded() async {
+    final journalId = _currentJournalId;
+    if (journalId == null) return;
+    await seedDefaultCategories(_db, journalId);
+    await load();
+  }
+
+  Future<Category> create({
+    required int journalId,
+    int? parentId,
+    required String name,
+    String icon = '🏷️',
+    required String type,
+    int? sort,
+  }) async {
+    if (type != 'expense' && type != 'income') {
+      throw StateError('分类类型必填且只能为 expense/income');
+    }
+    final parent = parentId == null ? null : await _requireParent(parentId);
+    if (parent != null && parent.type != type) {
+      throw StateError('子分类类型必须与父分类一致');
+    }
+    final effectiveSort = sort ?? await _nextSort(journalId, parentId);
+    final id = await _db.into(_db.categories).insert(CategoriesCompanion.insert(
+          journalId: journalId,
+          parentId: Value(parentId),
+          name: name,
+          icon: Value(icon),
+          sort: Value(effectiveSort),
+          type: type,
+        ));
+    await load();
+    return (await (_db.select(_db.categories)..where((t) => t.id.equals(id)))
+        .getSingle());
+  }
+
+  Future<Category> update(
+    int id, {
+    String? name,
+    String? icon,
+    String? type,
+    int? parentId,
+    int? sort,
+  }) async {
+    final category = await (_db.select(_db.categories)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (category == null) {
+      throw StateError('分类不存在');
+    }
+    final newType = type ?? category.type;
+    if (newType != 'expense' && newType != 'income') {
+      throw StateError('分类类型必填且只能为 expense/income');
+    }
+    final newParentId = parentId ?? category.parentId;
+    if (newParentId != null) {
+      if (newParentId == id) {
+        throw StateError('不能形成循环');
+      }
+      final parent = await _requireParent(newParentId);
+      if (parent.type != newType) {
+        throw StateError('子分类类型必须与父分类一致');
+      }
+      if (await _formsCycle(id, newParentId)) {
+        throw StateError('不能形成循环');
+      }
+    }
+    final effectiveSort = sort ?? category.sort;
+    await (_db.update(_db.categories)..where((t) => t.id.equals(id)))
+        .write(CategoriesCompanion(
+      name: name == null ? const Value.absent() : Value(name),
+      icon: icon == null ? const Value.absent() : Value(icon),
+      type: type == null ? const Value.absent() : Value(type),
+      parentId: parentId == null ? const Value.absent() : Value(parentId),
+      sort: sort == null ? const Value.absent() : Value(sort),
+    ));
+    if (sort == null) {
+      await (_db.update(_db.categories)..where((t) => t.id.equals(id)))
+          .write(CategoriesCompanion(sort: Value(effectiveSort)));
+    }
+    await load();
+    return (await (_db.select(_db.categories)..where((t) => t.id.equals(id)))
+        .getSingle());
+  }
+
+  /// 删除父分类：先把其直接子级上移为顶级（parentId 置 null），再删除自身。
+  Future<void> delete(int id) async {
+    final category = await (_db.select(_db.categories)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (category == null) {
+      throw StateError('分类不存在');
+    }
+    await _db.transaction(() async {
+      await (_db.update(_db.categories)..where((t) => t.parentId.equals(id)))
+          .write(const CategoriesCompanion(parentId: Value(null)));
+      await (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
+    });
+    await load();
+  }
+
+  Future<Category> _requireParent(int parentId) async {
+    final parent = await (_db.select(_db.categories)
+          ..where((t) => t.id.equals(parentId)))
+        .getSingleOrNull();
+    if (parent == null) {
+      throw StateError('父分类不存在');
+    }
+    return parent;
+  }
+
+  /// 从 newParentId 沿父链向上遍历；若中途命中 selfId 则形成循环。
+  Future<bool> _formsCycle(int selfId, int newParentId) async {
+    final seen = <int>{};
+    var cursor = newParentId;
+    while (cursor != null && seen.add(cursor)) {
+      if (cursor == selfId) return true;
+      final row = await (_db.select(_db.categories)
+            ..where((t) => t.id.equals(cursor)))
+          .getSingleOrNull();
+      cursor = row?.parentId;
+    }
+    return false;
+  }
+
+  /// 同层级（parentId 相同）现有最大 sort + 1。
+  Future<int> _nextSort(int journalId, int? parentId) async {
+    final query = _db.selectOnly(_db.categories)
+      ..addColumns([_db.categories.sort.max()])
+      ..where(_db.categories.journalId.equals(journalId));
+    if (parentId == null) {
+      query.where(_db.categories.parentId.isNull());
+    } else {
+      query.where(_db.categories.parentId.equals(parentId));
+    }
+    final max = await query.map((row) => row.read(_db.categories.sort.max()))
+        .getSingle();
+    return (max ?? -1) + 1;
+  }
+}
+
+class TagsController extends Notifier<List<Tag>> {
+  AppDatabase get _db => ref.read(databaseProvider);
+
+  @override
+  List<Tag> build() => const [];
+
+  Future<void> load() async {
+    final rows = await (_db.select(_db.tags)
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .get();
+    state = rows;
+  }
+
+  Future<Tag> create(String name, {String? color}) async {
+    final nameTrim = name.trim();
+    if (nameTrim.isEmpty) {
+      throw StateError('标签名称不能为空');
+    }
+    final exists = await (_db.select(_db.tags)
+          ..where((t) => t.name.equals(nameTrim)))
+        .getSingleOrNull();
+    if (exists != null) {
+      throw StateError('标签已存在');
+    }
+    final id = await _db.into(_db.tags).insert(TagsCompanion.insert(
+          name: nameTrim,
+          color: Value(color),
+        ));
+    await load();
+    return (await (_db.select(_db.tags)..where((t) => t.id.equals(id)))
+        .getSingle());
+  }
+
+  Future<Tag> update(int id, {String? name, String? color}) async {
+    final tag = await (_db.select(_db.tags)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (tag == null) {
+      throw StateError('标签不存在');
+    }
+    final newName = (name ?? tag.name).trim();
+    if (newName.isEmpty) {
+      throw StateError('标签名称不能为空');
+    }
+    if (newName != tag.name) {
+      final exists = await (_db.select(_db.tags)
+            ..where((t) => t.name.equals(newName)))
+          .getSingleOrNull();
+      if (exists != null) {
+        throw StateError('标签已存在');
+      }
+    }
+    await (_db.update(_db.tags)..where((t) => t.id.equals(id)))
+        .write(TagsCompanion(
+      name: name == null ? const Value.absent() : Value(newName),
+      color: color == null ? const Value.absent() : Value(color),
+    ));
+    await load();
+    return (await (_db.select(_db.tags)..where((t) => t.id.equals(id)))
+        .getSingle());
+  }
+
+  Future<void> delete(int id) async {
+    final tag = await (_db.select(_db.tags)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (tag == null) {
+      throw StateError('标签不存在');
+    }
+    await _db.transaction(() async {
+      await (_db.delete(_db.txTags)..where((t) => t.tagId.equals(id))).go();
+      await (_db.delete(_db.tags)..where((t) => t.id.equals(id))).go();
+    });
+    await load();
+  }
+}
