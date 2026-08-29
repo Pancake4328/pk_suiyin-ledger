@@ -36,8 +36,9 @@ dev_dependencies:
 hooks:
   user_defines:
     sqlite3:
-      source: system
-      name: sqlite3
+      source: sqlite3
+      # 国内加速：构建期从 ghfast.top 代理下载预编译 sqlite3（github 直连不通）
+      url_pattern: https://ghfast.top/https://github.com/simolus3/sqlite3.dart/releases/download/$RELEASE_TAG/$FILENAME
 
 flutter:
   uses-material-design: true
