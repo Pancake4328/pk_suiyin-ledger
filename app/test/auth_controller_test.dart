@@ -30,7 +30,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = AppDatabase();
+    db = AppDatabase.forTesting();
     await db.delete(db.users).go();
   });
 
