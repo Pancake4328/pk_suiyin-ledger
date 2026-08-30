@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/time_range_selector.dart';
 import '../journals/journals_providers.dart';
+import 'category_pie_chart.dart';
 import 'monthly_overview_card.dart';
 
 /// 简易报表页：当前只展示月度收支总览卡片，后续 M2.2-M2.6 逐步加卡片。
@@ -66,6 +67,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
           const SizedBox(height: 8),
           MonthlyOverviewCard(journalId: journalId, month: _month),
+          const SizedBox(height: 8),
+          CategoryPieChart(journalId: journalId, month: _month),
         ],
       ),
     );
