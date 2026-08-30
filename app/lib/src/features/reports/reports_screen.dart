@@ -5,6 +5,7 @@ import '../../shared/time_range_selector.dart';
 import '../journals/journals_providers.dart';
 import 'category_pie_chart.dart';
 import 'monthly_overview_card.dart';
+import 'trend_chart.dart';
 
 /// 简易报表页：当前只展示月度收支总览卡片，后续 M2.2-M2.6 逐步加卡片。
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -69,6 +70,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           MonthlyOverviewCard(journalId: journalId, month: _month),
           const SizedBox(height: 8),
           CategoryPieChart(journalId: journalId, month: _month),
+          const SizedBox(height: 8),
+          TrendChart(
+            journalId: journalId,
+            start: DateTime(_month.year, _month.month, 1),
+            end: DateTime(_month.year, _month.month + 1, 1)
+                .subtract(const Duration(microseconds: 1)),
+          ),
+          const SizedBox(height: 8),
+          TrendChart(
+            journalId: journalId,
+            start: DateTime(_month.year, _month.month, 1),
+            end: DateTime(_month.year, _month.month + 1, 1)
+                .subtract(const Duration(microseconds: 1)),
+          ),
         ],
       ),
     );
