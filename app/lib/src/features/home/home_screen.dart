@@ -3,9 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/database.dart';
+import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../accounts/accounts_providers.dart';
 import '../auth/auth_providers.dart';
+import '../budgets/budget_progress_card.dart';
+import '../budgets/budgets_controller.dart';
+import '../budgets/budgets_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
@@ -58,6 +62,7 @@ class HomeScreen extends ConsumerWidget {
       await ref.read(categoriesControllerProvider.notifier).ensureSeeded();
       await ref.read(accountsControllerProvider.notifier).load();
       await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(budgetsControllerProvider.notifier).load();
     });
   }
 
@@ -92,6 +97,8 @@ class HomeScreen extends ConsumerWidget {
     final accounts = ref.watch(accountsControllerProvider);
     final transactions = ref.watch(transactionsControllerProvider);
     final categoryNodes = ref.watch(categoriesControllerProvider);
+    final budgets = ref.watch(budgetsControllerProvider);
+    final db = ref.read(databaseProvider);
 
     final journalName = journals.isEmpty ? '记账' : journals.first.name;
 
@@ -108,6 +115,9 @@ class HomeScreen extends ConsumerWidget {
     final recent = transactions.length <= 8
         ? transactions
         : transactions.sublist(0, 8);
+
+    final monthBudgets =
+        budgets.where((b) => b.period == BudgetPeriod.month).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -178,6 +188,43 @@ class HomeScreen extends ConsumerWidget {
                 trailing: Text(
                   formatFen(a.balance),
                   style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          const Divider(),
+          Row(
+            children: [
+              Text('本月预算', style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (monthBudgets.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('暂无预算'),
+                  Text(
+                    '可设置月/季/年预算来跟踪支出进度',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            )
+          else
+            ...monthBudgets.map(
+              (b) => FutureBuilder<int>(
+                future: BudgetsController.spentThisPeriod(
+                  db,
+                  journalId: b.journalId,
+                  categoryId: b.categoryId,
+                  period: b.period,
+                  periodStart: b.periodStart,
+                ),
+                builder: (context, snapshot) => BudgetProgressCard(
+                  budget: b,
+                  spent: snapshot.data ?? 0,
                 ),
               ),
             ),
@@ -307,9 +354,10 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
             datetime: DateTime.now(),
             note: _noteCtrl.text.trim(),
           );
-      // 记账后余额已在库中重算：显式重载账户与流水，主页总资产/近期流水立即刷新。
+      // 记账后余额已在库中重算：显式重载账户、流水与预算，主页总资产/近期流水/预算进度立即刷新。
       await ref.read(accountsControllerProvider.notifier).load();
       await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(budgetsControllerProvider.notifier).load();
       if (mounted) Navigator.of(context).pop();
       messenger.showSnackBar(const SnackBar(content: Text('记账成功')));
     } on StateError catch (e) {
