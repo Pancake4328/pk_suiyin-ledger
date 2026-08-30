@@ -16,7 +16,37 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(testingConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (migrator, from, to) async {
+          if (from < 2) {
+            // M3.7：attachments 新增可空 data 列（Web 端图片字节存 IndexedDB）；
+            // 旧的 tx_id 为 NOT NULL，先存附件后关联需要可空，因此重建该表
+            // （旧版本无任何附件数据，无实际数据损失）。
+            await migrator.database.customStatement(
+                'ALTER TABLE attachments RENAME TO attachments_old');
+            await migrator.database.customStatement('''
+CREATE TABLE attachments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  tx_id INTEGER REFERENCES transactions (id),
+  filename TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  local_path TEXT,
+  web_blob_key TEXT,
+  size INTEGER NOT NULL DEFAULT 0,
+  data BLOB
+)''');
+            await migrator.database.customStatement('''
+INSERT INTO attachments (id, tx_id, filename, mime, local_path, web_blob_key, size)
+SELECT id, tx_id, filename, mime, local_path, web_blob_key, size
+FROM attachments_old''');
+            await migrator.database
+                .customStatement('DROP TABLE attachments_old');
+          }
+        },
+      );
 }
 
 QueryExecutor _openConnection() {
