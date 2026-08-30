@@ -207,8 +207,10 @@ class ExportService {
         .get();
     final result = <int, String>{};
     for (final row in rows) {
-      final existing = result[row.txId] ?? '';
-      result[row.txId] =
+      final txId = row.txId;
+      if (txId == null) continue;
+      final existing = result[txId] ?? '';
+      result[txId] =
           existing.isEmpty ? row.filename : '$existing;${row.filename}';
     }
     return result;

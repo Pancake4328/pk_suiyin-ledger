@@ -87,12 +87,13 @@ class TxTags extends Table {
 
 class Attachments extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get txId => integer().references(Transactions, #id)();
+  IntColumn get txId => integer().nullable().references(Transactions, #id)();
   TextColumn get filename => text()();
   TextColumn get mime => text()();
   TextColumn get localPath => text().nullable()();
   TextColumn get webBlobKey => text().nullable()();
   IntColumn get size => integer().withDefault(const Constant(0))();
+  BlobColumn get data => blob().nullable()();
 }
 
 class Budgets extends Table {
