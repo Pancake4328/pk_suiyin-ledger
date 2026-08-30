@@ -138,6 +138,9 @@ class ExcelBillParser {
     final value = cell?.value;
     if (value == null) return '';
     if (value is TextCellValue) return value.value.text ?? '';
+    if (value is DateTime) {
+      return _dateText(value.year, value.month, value.day);
+    }
     if (value is IntCellValue) return '${value.value}';
     if (value is DoubleCellValue) {
       final d = value.value;
