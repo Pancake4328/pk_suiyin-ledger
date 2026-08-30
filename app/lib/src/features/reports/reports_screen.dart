@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/time_range_selector.dart';
 import '../journals/journals_providers.dart';
+import 'accounts_overview.dart';
 import 'category_pie_chart.dart';
 import 'monthly_overview_card.dart';
 import 'trend_chart.dart';
@@ -74,16 +75,24 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           TrendChart(
             journalId: journalId,
             start: DateTime(_month.year, _month.month, 1),
-            end: DateTime(_month.year, _month.month + 1, 1)
-                .subtract(const Duration(microseconds: 1)),
+            end: DateTime(
+              _month.year,
+              _month.month + 1,
+              1,
+            ).subtract(const Duration(microseconds: 1)),
           ),
           const SizedBox(height: 8),
           TrendChart(
             journalId: journalId,
             start: DateTime(_month.year, _month.month, 1),
-            end: DateTime(_month.year, _month.month + 1, 1)
-                .subtract(const Duration(microseconds: 1)),
+            end: DateTime(
+              _month.year,
+              _month.month + 1,
+              1,
+            ).subtract(const Duration(microseconds: 1)),
           ),
+          const SizedBox(height: 8),
+          AccountsOverview(journalId: journalId),
         ],
       ),
     );
