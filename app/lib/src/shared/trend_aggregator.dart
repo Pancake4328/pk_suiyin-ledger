@@ -1,13 +1,13 @@
 import 'package:bookkeeping_app/src/data/database.dart';
 
+/// 聚合粒度：日 / 周（ISO 周一起点为桶起点，跨区间首尾的周按完整周输出）/ 月。
+enum TrendGranularity { day, week, month }
+
 /// 收支趋势聚合工具（M2.3 折线图使用）。
 /// 按日/周/月分桶聚合某账本区间内的支出与收入，未命中数据的桶补齐 0，
 /// 保证返回点数恒等于区间桶数（验收：趋势点数与聚合粒度一致）。
 class TrendAggregator {
   const TrendAggregator._();
-
-  /// 聚合粒度：日 / 周（ISO 周一起点为桶起点，跨区间首尾的周按完整周输出）/ 月。
-  enum TrendGranularity { day, week, month }
 
   /// 聚合某账本 [start, end]（两端含）的流水到按 [granularity] 切分的桶。
   /// 返回升序 TrendPoint 列表，每个点代表一个区间桶（bucket = 桶起点）。
