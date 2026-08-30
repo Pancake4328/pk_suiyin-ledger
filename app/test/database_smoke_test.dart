@@ -23,7 +23,7 @@ void main() {
     late AppDatabase db;
 
     setUp(() async {
-      db = AppDatabase();
+      db = AppDatabase.forTesting();
       await db.delete(db.users).go();
     });
 

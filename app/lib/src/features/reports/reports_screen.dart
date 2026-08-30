@@ -7,6 +7,7 @@ import '../../data/database_provider.dart';
 import '../../shared/time_range_selector.dart';
 import '../import_export/export_saver.dart';
 import '../import_export/export_service.dart';
+import '../import_export/import_panel.dart';
 import '../journals/journals_providers.dart';
 import 'accounts_overview.dart';
 import 'budget_vs_actual_chart.dart';
@@ -77,6 +78,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       appBar: AppBar(
         title: const Text('报表'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.file_upload),
+            tooltip: '导入',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ImportPanel()),
+              );
+            },
+          ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_download),
             tooltip: '导出',
