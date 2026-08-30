@@ -14,8 +14,8 @@ class CategoryAggregator {
     required DateTime end,
   }) async {
     final rows = await (db.select(db.transactions)
-          ..where((t) =>
-              t.journalId.equals(journalId) & t.type.equals(type)))
+          ..where((t) => t.journalId.equals(journalId))
+          ..where((t) => t.type.equals(type)))
         .get();
     final result = <int, int>{};
     for (final row in rows) {
