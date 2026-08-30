@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/time_range_selector.dart';
 import '../journals/journals_providers.dart';
 import 'accounts_overview.dart';
+import 'budget_vs_actual_chart.dart';
 import 'category_pie_chart.dart';
 import 'monthly_overview_card.dart';
 import 'trend_chart.dart';
+import 'year_compare_chart.dart';
 
 /// 简易报表页：当前只展示月度收支总览卡片，后续 M2.2-M2.6 逐步加卡片。
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -93,6 +95,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
           const SizedBox(height: 8),
           AccountsOverview(journalId: journalId),
+          const SizedBox(height: 8),
+          YearCompareChart(journalId: journalId),
+          const SizedBox(height: 8),
+          BudgetVsActualChart(journalId: journalId),
         ],
       ),
     );
