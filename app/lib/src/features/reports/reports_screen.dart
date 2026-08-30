@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/time_range_selector.dart';
+import '../import_export/alipay_import_panel.dart';
 import '../import_export/export_saver.dart';
 import '../import_export/export_service.dart';
 import '../import_export/import_panel.dart';
@@ -34,6 +35,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     Future(() async {
       await ref.read(journalsControllerProvider.notifier).load();
     });
+  }
+
+  void _onImport(String kind) {
+    final builder = kind == 'alipay'
+        ? const AlipayImportPanel()
+        : const ImportPanel();
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => builder),
+    );
   }
 
   Future<void> _onExport(String format) async {
@@ -78,14 +88,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       appBar: AppBar(
         title: const Text('报表'),
         actions: [
-          IconButton(
+          PopupMenuButton<String>(
             icon: const Icon(Icons.file_upload),
             tooltip: '导入',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ImportPanel()),
-              );
-            },
+            onSelected: _onImport,
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'csv', child: Text('导入 CSV')),
+              PopupMenuItem(value: 'alipay', child: Text('导入支付宝账单')),
+            ],
           ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_download),
