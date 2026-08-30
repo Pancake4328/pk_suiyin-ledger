@@ -133,14 +133,11 @@ class ExcelBillParser {
     );
   }
 
-  /// 单元格值转文本：Text→text、Int/Double→toString、日期类型→yyyy-MM-dd。
+  /// 单元格值转文本：Text→text、Int/Double→toString、DateTimeCellValue 日期→yyyy-MM-dd。
   static String _cellText(Data? cell) {
     final value = cell?.value;
     if (value == null) return '';
     if (value is TextCellValue) return value.value.text ?? '';
-    if (value is DateTime) {
-      return _dateText(value.year, value.month, value.day);
-    }
     if (value is IntCellValue) return '${value.value}';
     if (value is DoubleCellValue) {
       final d = value.value;
@@ -152,10 +149,13 @@ class ExcelBillParser {
     return '$value';
   }
 
-  /// 日期列：若文本为数字则以 Excel 1900 序列号转日期，否则原样返回。
+  /// 日期列文本处理：dart DateTime ISO 串（yyyy-MM-ddTHH:mm:ss...）截取日期；
+  /// 数字（Excel 1900 序列号）转日期；其余原样返回。
   static String _toDateText(String text) {
-    final serial = double.tryParse(text);
-    if (serial == null || serial <= 0) return text;
+    final t = text.trim();
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}T').hasMatch(t)) return t.substring(0, 10);
+    final serial = double.tryParse(t.replaceAll(',', ''));
+    if (serial == null || serial <= 0) return t;
     final date = DateTime(1899, 12, 30).add(Duration(days: serial.floor()));
     return _dateText(date.year, date.month, date.day);
   }
