@@ -9,6 +9,7 @@ import '../auth/auth_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
+import '../reports/reports_screen.dart';
 import '../transactions/transactions_providers.dart';
 
 /// 主页数据加载只触发一次，避免空态反复 reload 造成重建循环。
@@ -112,6 +113,15 @@ class HomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(journalName),
         actions: [
+          IconButton(
+            tooltip: '报表',
+            icon: const Icon(Icons.insert_chart),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ReportsScreen(),
+              ),
+            ),
+          ),
           IconButton(
             tooltip: '登出',
             icon: const Icon(Icons.logout),
