@@ -6,7 +6,11 @@ import 'package:csv/csv.dart';
 
 /// 支付宝账单解析结果。
 class AlipayParseResult {
-  AlipayParseResult({required this.rows, required this.skippedCount});
+  AlipayParseResult({
+    required this.rows,
+    required this.skippedCount,
+    this.headerError,
+  });
 
   /// 解析出的通用行（键：account/type/amount/datetime/categoryName/note）。
   final List<Map<String, String>> rows;
@@ -82,13 +86,14 @@ class AlipayParser {
       if (mapped != null) colIndex[c] = mapped;
     }
 
-    final result = AlipayParseResult(rows: [], skippedCount: 0);
+    final resultRows = <Map<String, String>>[];
+    var skippedCount = 0;
+    String? headerError;
     for (final key in ['收/支', '金额']) {
       if (!header.contains(key)) {
-        result.headerError =
-            result.headerError == null
-                ? '列头缺失：$key'
-                : '${result.headerError}、$key';
+        headerError = headerError == null
+            ? '列头缺失：$key'
+            : '$headerError、$key';
       }
     }
 
@@ -103,18 +108,18 @@ class AlipayParser {
       final direction = raw['direction'] ?? '';
       final typeCode = _directionMap[direction];
       if (typeCode == null) {
-        result.skippedCount++;
+        skippedCount++;
         continue;
       }
 
       final amountText = _cleanAmount(raw['amountRaw'] ?? '');
       final amount = int.tryParse(amountText);
       if (amount == null || amount <= 0) {
-        result.skippedCount++;
+        skippedCount++;
         continue;
       }
 
-      result.rows.add({
+      resultRows.add({
         'account': raw['account'] ?? '',
         'type': typeCode,
         'amount': '$amount',
@@ -123,7 +128,7 @@ class AlipayParser {
         'note': raw['note'] ?? '',
       });
     }
-    return result;
+    return AlipayParseResult(rows: resultRows, skippedCount: skippedCount, headerError: headerError);
   }
 
   /// 金额清理：仅保留数字、`.` 与 `-`，负号取绝对值，转分字符串。
