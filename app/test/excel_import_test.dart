@@ -69,7 +69,13 @@ void main() {
       final bytes = _buildXlsx([
         ['账户', '类型', '分类', '金额(元)', '日期', '备注'],
         ['现金', '支出', '餐饮', '150.00',
-          DateTimeCellValue(dateX), 'DT'],
+          DateTimeCellValue(
+            year: dateX.year,
+            month: dateX.month,
+            day: dateX.day,
+            hour: dateX.hour,
+            minute: dateX.minute,
+          ), 'DT'],
       ]);
       final result = ExcelBillParser.parse(bytes);
       expect(result.skippedCount, 0);
