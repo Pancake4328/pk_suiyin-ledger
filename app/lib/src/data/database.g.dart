@@ -3565,9 +3565,9 @@ class $AttachmentsTable extends Attachments
   late final GeneratedColumn<int> txId = GeneratedColumn<int>(
     'tx_id',
     aliasedName,
-    false,
+    true,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'REFERENCES transactions (id)',
     ),
@@ -3624,6 +3624,15 @@ class $AttachmentsTable extends Attachments
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  @override
+  late final GeneratedColumn<Uint8List> data = GeneratedColumn<Uint8List>(
+    'data',
+    aliasedName,
+    true,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3633,6 +3642,7 @@ class $AttachmentsTable extends Attachments
     localPath,
     webBlobKey,
     size,
+    data,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3654,8 +3664,6 @@ class $AttachmentsTable extends Attachments
         _txIdMeta,
         txId.isAcceptableOrUnknown(data['tx_id']!, _txIdMeta),
       );
-    } else if (isInserting) {
-      context.missing(_txIdMeta);
     }
     if (data.containsKey('filename')) {
       context.handle(
@@ -3694,6 +3702,12 @@ class $AttachmentsTable extends Attachments
         size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
       );
     }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    }
     return context;
   }
 
@@ -3710,7 +3724,7 @@ class $AttachmentsTable extends Attachments
       txId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}tx_id'],
-      )!,
+      ),
       filename: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}filename'],
@@ -3731,6 +3745,10 @@ class $AttachmentsTable extends Attachments
         DriftSqlType.int,
         data['${effectivePrefix}size'],
       )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}data'],
+      ),
     );
   }
 
@@ -3742,26 +3760,30 @@ class $AttachmentsTable extends Attachments
 
 class Attachment extends DataClass implements Insertable<Attachment> {
   final int id;
-  final int txId;
+  final int? txId;
   final String filename;
   final String mime;
   final String? localPath;
   final String? webBlobKey;
   final int size;
+  final Uint8List? data;
   const Attachment({
     required this.id,
-    required this.txId,
+    this.txId,
     required this.filename,
     required this.mime,
     this.localPath,
     this.webBlobKey,
     required this.size,
+    this.data,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['tx_id'] = Variable<int>(txId);
+    if (!nullToAbsent || txId != null) {
+      map['tx_id'] = Variable<int>(txId);
+    }
     map['filename'] = Variable<String>(filename);
     map['mime'] = Variable<String>(mime);
     if (!nullToAbsent || localPath != null) {
@@ -3771,13 +3793,16 @@ class Attachment extends DataClass implements Insertable<Attachment> {
       map['web_blob_key'] = Variable<String>(webBlobKey);
     }
     map['size'] = Variable<int>(size);
+    if (!nullToAbsent || data != null) {
+      map['data'] = Variable<Uint8List>(data);
+    }
     return map;
   }
 
   AttachmentsCompanion toCompanion(bool nullToAbsent) {
     return AttachmentsCompanion(
       id: Value(id),
-      txId: Value(txId),
+      txId: txId == null && nullToAbsent ? const Value.absent() : Value(txId),
       filename: Value(filename),
       mime: Value(mime),
       localPath: localPath == null && nullToAbsent
@@ -3787,6 +3812,7 @@ class Attachment extends DataClass implements Insertable<Attachment> {
           ? const Value.absent()
           : Value(webBlobKey),
       size: Value(size),
+      data: data == null && nullToAbsent ? const Value.absent() : Value(data),
     );
   }
 
@@ -3797,12 +3823,13 @@ class Attachment extends DataClass implements Insertable<Attachment> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Attachment(
       id: serializer.fromJson<int>(json['id']),
-      txId: serializer.fromJson<int>(json['txId']),
+      txId: serializer.fromJson<int?>(json['txId']),
       filename: serializer.fromJson<String>(json['filename']),
       mime: serializer.fromJson<String>(json['mime']),
       localPath: serializer.fromJson<String?>(json['localPath']),
       webBlobKey: serializer.fromJson<String?>(json['webBlobKey']),
       size: serializer.fromJson<int>(json['size']),
+      data: serializer.fromJson<Uint8List?>(json['data']),
     );
   }
   @override
@@ -3810,31 +3837,34 @@ class Attachment extends DataClass implements Insertable<Attachment> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'txId': serializer.toJson<int>(txId),
+      'txId': serializer.toJson<int?>(txId),
       'filename': serializer.toJson<String>(filename),
       'mime': serializer.toJson<String>(mime),
       'localPath': serializer.toJson<String?>(localPath),
       'webBlobKey': serializer.toJson<String?>(webBlobKey),
       'size': serializer.toJson<int>(size),
+      'data': serializer.toJson<Uint8List?>(data),
     };
   }
 
   Attachment copyWith({
     int? id,
-    int? txId,
+    Value<int?> txId = const Value.absent(),
     String? filename,
     String? mime,
     Value<String?> localPath = const Value.absent(),
     Value<String?> webBlobKey = const Value.absent(),
     int? size,
+    Value<Uint8List?> data = const Value.absent(),
   }) => Attachment(
     id: id ?? this.id,
-    txId: txId ?? this.txId,
+    txId: txId.present ? txId.value : this.txId,
     filename: filename ?? this.filename,
     mime: mime ?? this.mime,
     localPath: localPath.present ? localPath.value : this.localPath,
     webBlobKey: webBlobKey.present ? webBlobKey.value : this.webBlobKey,
     size: size ?? this.size,
+    data: data.present ? data.value : this.data,
   );
   Attachment copyWithCompanion(AttachmentsCompanion data) {
     return Attachment(
@@ -3847,6 +3877,7 @@ class Attachment extends DataClass implements Insertable<Attachment> {
           ? data.webBlobKey.value
           : this.webBlobKey,
       size: data.size.present ? data.size.value : this.size,
+      data: data.data.present ? data.data.value : this.data,
     );
   }
 
@@ -3859,14 +3890,23 @@ class Attachment extends DataClass implements Insertable<Attachment> {
           ..write('mime: $mime, ')
           ..write('localPath: $localPath, ')
           ..write('webBlobKey: $webBlobKey, ')
-          ..write('size: $size')
+          ..write('size: $size, ')
+          ..write('data: $data')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, txId, filename, mime, localPath, webBlobKey, size);
+  int get hashCode => Object.hash(
+    id,
+    txId,
+    filename,
+    mime,
+    localPath,
+    webBlobKey,
+    size,
+    $driftBlobEquality.hash(data),
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3877,17 +3917,19 @@ class Attachment extends DataClass implements Insertable<Attachment> {
           other.mime == this.mime &&
           other.localPath == this.localPath &&
           other.webBlobKey == this.webBlobKey &&
-          other.size == this.size);
+          other.size == this.size &&
+          $driftBlobEquality.equals(other.data, this.data));
 }
 
 class AttachmentsCompanion extends UpdateCompanion<Attachment> {
   final Value<int> id;
-  final Value<int> txId;
+  final Value<int?> txId;
   final Value<String> filename;
   final Value<String> mime;
   final Value<String?> localPath;
   final Value<String?> webBlobKey;
   final Value<int> size;
+  final Value<Uint8List?> data;
   const AttachmentsCompanion({
     this.id = const Value.absent(),
     this.txId = const Value.absent(),
@@ -3896,17 +3938,18 @@ class AttachmentsCompanion extends UpdateCompanion<Attachment> {
     this.localPath = const Value.absent(),
     this.webBlobKey = const Value.absent(),
     this.size = const Value.absent(),
+    this.data = const Value.absent(),
   });
   AttachmentsCompanion.insert({
     this.id = const Value.absent(),
-    required int txId,
+    this.txId = const Value.absent(),
     required String filename,
     required String mime,
     this.localPath = const Value.absent(),
     this.webBlobKey = const Value.absent(),
     this.size = const Value.absent(),
-  }) : txId = Value(txId),
-       filename = Value(filename),
+    this.data = const Value.absent(),
+  }) : filename = Value(filename),
        mime = Value(mime);
   static Insertable<Attachment> custom({
     Expression<int>? id,
@@ -3916,6 +3959,7 @@ class AttachmentsCompanion extends UpdateCompanion<Attachment> {
     Expression<String>? localPath,
     Expression<String>? webBlobKey,
     Expression<int>? size,
+    Expression<Uint8List>? data,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3925,17 +3969,19 @@ class AttachmentsCompanion extends UpdateCompanion<Attachment> {
       if (localPath != null) 'local_path': localPath,
       if (webBlobKey != null) 'web_blob_key': webBlobKey,
       if (size != null) 'size': size,
+      if (data != null) 'data': data,
     });
   }
 
   AttachmentsCompanion copyWith({
     Value<int>? id,
-    Value<int>? txId,
+    Value<int?>? txId,
     Value<String>? filename,
     Value<String>? mime,
     Value<String?>? localPath,
     Value<String?>? webBlobKey,
     Value<int>? size,
+    Value<Uint8List?>? data,
   }) {
     return AttachmentsCompanion(
       id: id ?? this.id,
@@ -3945,6 +3991,7 @@ class AttachmentsCompanion extends UpdateCompanion<Attachment> {
       localPath: localPath ?? this.localPath,
       webBlobKey: webBlobKey ?? this.webBlobKey,
       size: size ?? this.size,
+      data: data ?? this.data,
     );
   }
 
@@ -3972,6 +4019,9 @@ class AttachmentsCompanion extends UpdateCompanion<Attachment> {
     if (size.present) {
       map['size'] = Variable<int>(size.value);
     }
+    if (data.present) {
+      map['data'] = Variable<Uint8List>(data.value);
+    }
     return map;
   }
 
@@ -3984,7 +4034,8 @@ class AttachmentsCompanion extends UpdateCompanion<Attachment> {
           ..write('mime: $mime, ')
           ..write('localPath: $localPath, ')
           ..write('webBlobKey: $webBlobKey, ')
-          ..write('size: $size')
+          ..write('size: $size, ')
+          ..write('data: $data')
           ..write(')'))
         .toString();
   }
@@ -9087,22 +9138,24 @@ typedef $$TxTagsTableProcessedTableManager =
 typedef $$AttachmentsTableCreateCompanionBuilder =
     AttachmentsCompanion Function({
       Value<int> id,
-      required int txId,
+      Value<int?> txId,
       required String filename,
       required String mime,
       Value<String?> localPath,
       Value<String?> webBlobKey,
       Value<int> size,
+      Value<Uint8List?> data,
     });
 typedef $$AttachmentsTableUpdateCompanionBuilder =
     AttachmentsCompanion Function({
       Value<int> id,
-      Value<int> txId,
+      Value<int?> txId,
       Value<String> filename,
       Value<String> mime,
       Value<String?> localPath,
       Value<String?> webBlobKey,
       Value<int> size,
+      Value<Uint8List?> data,
     });
 
 final class $$AttachmentsTableReferences
@@ -9112,9 +9165,9 @@ final class $$AttachmentsTableReferences
   static $TransactionsTable _txIdTable(_$AppDatabase db) =>
       db.transactions.createAlias('attachments__tx_id__transactions__id');
 
-  $$TransactionsTableProcessedTableManager get txId {
-    final $_column = $_itemColumn<int>('tx_id')!;
-
+  $$TransactionsTableProcessedTableManager? get txId {
+    final $_column = $_itemColumn<int>('tx_id');
+    if ($_column == null) return null;
     final manager = $$TransactionsTableTableManager(
       $_db,
       $_db.transactions,
@@ -9163,6 +9216,11 @@ class $$AttachmentsTableFilterComposer
 
   ColumnFilters<int> get size => $composableBuilder(
     column: $table.size,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get data => $composableBuilder(
+    column: $table.data,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9229,6 +9287,11 @@ class $$AttachmentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<Uint8List> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TransactionsTableOrderingComposer get txId {
     final $$TransactionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -9281,6 +9344,9 @@ class $$AttachmentsTableAnnotationComposer
 
   GeneratedColumn<int> get size =>
       $composableBuilder(column: $table.size, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
 
   $$TransactionsTableAnnotationComposer get txId {
     final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
@@ -9335,12 +9401,13 @@ class $$AttachmentsTableTableManager
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                Value<int> txId = const Value.absent(),
+                Value<int?> txId = const Value.absent(),
                 Value<String> filename = const Value.absent(),
                 Value<String> mime = const Value.absent(),
                 Value<String?> localPath = const Value.absent(),
                 Value<String?> webBlobKey = const Value.absent(),
                 Value<int> size = const Value.absent(),
+                Value<Uint8List?> data = const Value.absent(),
               }) => AttachmentsCompanion(
                 id: id,
                 txId: txId,
@@ -9349,16 +9416,18 @@ class $$AttachmentsTableTableManager
                 localPath: localPath,
                 webBlobKey: webBlobKey,
                 size: size,
+                data: data,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                required int txId,
+                Value<int?> txId = const Value.absent(),
                 required String filename,
                 required String mime,
                 Value<String?> localPath = const Value.absent(),
                 Value<String?> webBlobKey = const Value.absent(),
                 Value<int> size = const Value.absent(),
+                Value<Uint8List?> data = const Value.absent(),
               }) => AttachmentsCompanion.insert(
                 id: id,
                 txId: txId,
@@ -9367,6 +9436,7 @@ class $$AttachmentsTableTableManager
                 localPath: localPath,
                 webBlobKey: webBlobKey,
                 size: size,
+                data: data,
               ),
           withReferenceMapper: (p0) => p0
               .map(
