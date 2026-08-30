@@ -9,6 +9,7 @@ import '../import_export/alipay_import_panel.dart';
 import '../import_export/export_saver.dart';
 import '../import_export/export_service.dart';
 import '../import_export/import_panel.dart';
+import '../import_export/wechat_import_panel.dart';
 import '../journals/journals_providers.dart';
 import 'accounts_overview.dart';
 import 'budget_vs_actual_chart.dart';
@@ -38,9 +39,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   void _onImport(String kind) {
-    final builder = kind == 'alipay'
-        ? const AlipayImportPanel()
-        : const ImportPanel();
+    final builder = switch (kind) {
+      'alipay' => const AlipayImportPanel(),
+      'wechat' => const WechatImportPanel(),
+      _ => const ImportPanel(),
+    };
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => builder),
     );
@@ -95,6 +98,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             itemBuilder: (context) => const [
               PopupMenuItem(value: 'csv', child: Text('导入 CSV')),
               PopupMenuItem(value: 'alipay', child: Text('导入支付宝账单')),
+              PopupMenuItem(value: 'wechat', child: Text('导入微信账单')),
             ],
           ),
           PopupMenuButton<String>(
