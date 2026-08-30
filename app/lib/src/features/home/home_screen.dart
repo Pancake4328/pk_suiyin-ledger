@@ -15,6 +15,9 @@ import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
+import '../goals/goal_progress_card.dart';
+import '../goals/goals_controller.dart';
+import '../goals/goals_providers.dart';
 import '../journals/journals_providers.dart';
 import '../reports/reports_screen.dart';
 import '../transactions/search_screen.dart';
@@ -68,6 +71,7 @@ class HomeScreen extends ConsumerWidget {
       await ref.read(accountsControllerProvider.notifier).load();
       await ref.read(transactionsControllerProvider.notifier).load();
       await ref.read(budgetsControllerProvider.notifier).load();
+      await ref.read(goalsControllerProvider.notifier).load();
     });
   }
 
@@ -103,6 +107,7 @@ class HomeScreen extends ConsumerWidget {
     final transactions = ref.watch(transactionsControllerProvider);
     final categoryNodes = ref.watch(categoriesControllerProvider);
     final budgets = ref.watch(budgetsControllerProvider);
+    final goals = ref.watch(goalsControllerProvider);
     final db = ref.read(databaseProvider);
 
     final journalName = journals.isEmpty ? '记账' : journals.first.name;
@@ -239,6 +244,33 @@ class HomeScreen extends ConsumerWidget {
                 builder: (context, snapshot) => BudgetProgressCard(
                   budget: b,
                   spent: snapshot.data ?? 0,
+                ),
+              ),
+            ),
+          const Divider(),
+          Row(
+            children: [
+              Text('存钱目标', style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (goals.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('暂无目标'),
+            )
+          else
+            ...goals.map(
+              (g) => FutureBuilder<int>(
+                future: GoalsController.progress(
+                  db,
+                  g.id,
+                  journalId: g.journalId,
+                  accountId: g.accountId,
+                ),
+                builder: (context, snapshot) => GoalProgressCard(
+                  goal: g,
+                  progress: snapshot.data ?? 0,
                 ),
               ),
             ),
