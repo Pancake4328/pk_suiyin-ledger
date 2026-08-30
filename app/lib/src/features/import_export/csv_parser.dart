@@ -9,8 +9,8 @@ const List<String> kCsvColumns = [
   '账本', '账户', '类型', '分类', '标签', '金额(元)', '日期', '备注', '附件',
 ];
 
-/// 缺失也不阻断导入的可选列（仅提示性说明）。
-const List<String> _kCsvOptionalColumns = ['分类', '标签', '备注', '附件'];
+/// 缺失也不阻断导入的可选列（仅提示性说明，不致命）。
+const List<String> _kCsvOptionalColumns = ['附件', '标签'];
 
 const Map<String, String> _kTypeToCode = {
   '支出': 'expense',
@@ -143,8 +143,7 @@ class CsvRowValidator {
 
     final dateText = (raw['日期'] ?? '').trim();
     if (dateText.isEmpty) return '日期缺失';
-    if (!_datePattern.hasMatch(dateText) ||
-        DateTime.tryParse(dateText.replaceFirst(' ', 'T')) == null) {
+    if (!_isValidDatetime(dateText)) {
       return '日期格式错误（应为 yyyy-MM-dd 或 yyyy-MM-dd HH:mm）';
     }
 
@@ -167,6 +166,33 @@ class CsvRowValidator {
 
   static DateTime? parseDatetime(String text) {
     return DateTime.tryParse(text.trim().replaceFirst(' ', 'T'));
+  }
+
+  /// 严格校验：格式命中 + 解析后年月日时分秒与输入回读一致（防止溢出日被归一化）。
+  static bool _isValidDatetime(String text) {
+    final trimmed = text.trim();
+    if (!_datePattern.hasMatch(trimmed)) return false;
+    final date = DateTime.tryParse(trimmed.replaceFirst(' ', 'T'));
+    if (date == null) return false;
+
+    final datePart = trimmed.substring(0, 10);
+    final parts = datePart.split('-');
+    final year = int.parse(parts[0]);
+    final month = int.parse(parts[1]);
+    final day = int.parse(parts[2]);
+    if (date.year != year || date.month != month || date.day != day) {
+      return false;
+    }
+
+    if (trimmed.length > 10) {
+      final timeParts = trimmed.substring(11).split(':');
+      final hour = int.parse(timeParts[0]);
+      final minute = int.parse(timeParts[1]);
+      final second = timeParts.length > 2 ? int.parse(timeParts[2]) : 0;
+      if (date.hour != hour || date.minute != minute) return false;
+      if (timeParts.length > 2 && date.second != second) return false;
+    }
+    return true;
   }
 }
 
