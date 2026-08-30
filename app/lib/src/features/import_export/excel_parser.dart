@@ -31,7 +31,7 @@ class ExcelParseResult {
 class ExcelBillParser {
   const ExcelBillParser._();
 
-  static const List<String> _optionalColumns = ['附件', '标签'];
+  static const List<String> _optionalColumns = ['账本', '附件', '标签'];
 
   static const Map<String, String> _typeToCode = {
     '支出': 'expense',
@@ -137,7 +137,7 @@ class ExcelBillParser {
   static String _cellText(Data? cell) {
     final value = cell?.value;
     if (value == null) return '';
-    if (value is TextCellValue) return value.text;
+    if (value is TextCellValue) return value.value.text ?? '';
     if (value is IntCellValue) return '${value.value}';
     if (value is DoubleCellValue) {
       final d = value.value;
