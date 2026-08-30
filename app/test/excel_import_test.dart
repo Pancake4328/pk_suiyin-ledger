@@ -65,10 +65,11 @@ void main() {
     });
 
     test('日期单元格为 Excel DateTime 值 → 转文本 yyyy-MM-dd', () {
+      final dateX = DateTime(2026, 8, 15);
       final bytes = _buildXlsx([
         ['账户', '类型', '分类', '金额(元)', '日期', '备注'],
         ['现金', '支出', '餐饮', '150.00',
-          const DateTimeCellValue(year: 2026, month: 8, day: 15), 'DT'],
+          DateTimeCellValue(dateX), 'DT'],
       ]);
       final result = ExcelBillParser.parse(bytes);
       expect(result.skippedCount, 0);

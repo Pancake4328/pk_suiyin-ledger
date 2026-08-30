@@ -55,7 +55,7 @@ class ExcelBillParser {
         headerError: '无法解析 Excel 文件',
       );
     }
-    if (excel == null || excel.tables.isEmpty) {
+    if (excel.tables.isEmpty) {
       return ExcelParseResult(
         rows: const [],
         skippedCount: 0,
