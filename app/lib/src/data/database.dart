@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'tables.dart';
 
@@ -10,6 +11,11 @@ part 'database.g.dart';
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
+
+  AppDatabase.forTesting() : super(_testingConnection());
+
+  // 仅测试用：内存库，每实例隔离
+  static QueryExecutor _testingConnection() => NativeDatabase.memory();
 
   @override
   int get schemaVersion => 1;
