@@ -63,7 +63,7 @@ class ExportService {
         attachmentsByTx[tx.id] ?? '',
       ]);
     }
-    final csv = ListToCsvConverter().convert(data);
+    final csv = Csv().encode(data);
     return '\uFEFF$csv';
   }
 
@@ -98,7 +98,7 @@ class ExportService {
             : await (db.select(db.txTags)
                       ..where((t) => t.txId.isIn(txIds)))
                   .get();
-    final tagIds = [for (final t in txTags) t.tagId].toSet().toList();
+    final tagIds = {for (final t in txTags) t.tagId}.toList();
     final tags = journalId == null
         ? await db.select(db.tags).get()
         : tagIds.isEmpty
@@ -183,7 +183,7 @@ class ExportService {
     final txTags = await (db.select(db.txTags)
           ..where((t) => t.txId.isIn(txIds)))
         .get();
-    final tagIds = [for (final t in txTags) t.tagId].toSet().toList();
+    final tagIds = {for (final t in txTags) t.tagId}.toList();
     if (tagIds.isEmpty) return {};
     final tags = await (db.select(db.tags)
           ..where((t) => t.id.isIn(tagIds)))
