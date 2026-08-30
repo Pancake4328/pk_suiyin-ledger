@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:bookkeeping_app/src/shared/amount_format.dart';
+import 'budgets_controller.dart';
+
+/// 预算进度卡片：分类/账本整体名 + 周期 + 进度条（healthy 蓝/warning 橙/exceeded 红）+ 金额文本。
+class BudgetProgressCard extends StatelessWidget {
+  const BudgetProgressCard({
+    super.key,
+    required this.budget,
+    required this.spent,
+  });
+
+  final BudgetBrief budget;
+  final int spent;
+
+  int get _amount => budget.amount;
+
+  BudgetStatus get _status => BudgetsController.statusOf(spent, _amount);
+
+  Color get _barColor => switch (_status) {
+        BudgetStatus.exceeded => Colors.red,
+        BudgetStatus.warning => Colors.orange,
+        BudgetStatus.healthy => Colors.blue,
+      };
+
+  String get _periodText => switch (budget.period) {
+        BudgetPeriod.month => '月',
+        BudgetPeriod.quarter => '季',
+        BudgetPeriod.year => '年',
+      };
+
+  int get _percent {
+    if (_amount <= 0) return 100;
+    return ((spent / _amount) * 100).round();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${budget.categoryName}预算（$_periodText）',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              if (_status == BudgetStatus.exceeded)
+                const Padding(
+                  padding: EdgeInsets.only(left: 4),
+                  child: Text(
+                    '已超支',
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            value: _amount <= 0 ? 1 : (spent / _amount).clamp(0.0, 1.0),
+            color: _barColor,
+            backgroundColor: _barColor.withValues(alpha: 0.15),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '已用 ${formatFen(spent)} / 预算 ${formatFen(_amount)}（$_percent%）',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
