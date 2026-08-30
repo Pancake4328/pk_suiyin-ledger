@@ -1,8 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:drift/drift.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../data/database.dart';
 import 'attachment_io.dart'
@@ -32,43 +31,41 @@ class AttachmentData {
   bool get isRejected => rejectedReason != null;
 }
 
+/// 附件存储：非 Web 存应用私有目录（卸载即清）+ 库记录；Web 字节存 blob 列。
 class AttachmentStore {
-  AttachmentStore(this._db);
+  AttachmentStore(this._db, {Future<String> Function()? dirProvider})
+      : _dirProvider = dirProvider ?? _defaultDir;
 
   final AppDatabase _db;
+  final Future<String> Function() _dirProvider;
 
   static const int maxBytes = 10 * 1024 * 1024;
   static const String maxBytesMessage = '单个文件不能超过 10MB';
 
+  static Future<String> _defaultDir() async {
+    final docs = await getApplicationDocumentsDirectory();
+    return '${docs.path}/attachments';
+  }
+
   /// 多选图片：校验 ≤10MB（超限跳过并记录原因）→ 保存。
-  /// 移动端/桌面写应用私有目录 attachments/；Web 字节存数据库 blob 列。
   Future<List<AttachmentData>> pickAndSave(List<PlatformFile> files) async {
     if (files.isEmpty) return const [];
     final results = <AttachmentData>[];
     for (final file in files) {
       final bytes = await file.readAsBytes();
-      if (bytes == null) {
-        results.add(AttachmentData(
-          name: file.name,
-          size: file.size,
-          type: _inferMime(file.name),
-          rejectedReason: '无法读取文件',
-        ));
-        continue;
-      }
       results.add(await saveBytes(
-        name: file.name,
-        bytes: bytes,
+        file.name,
+        bytes,
         type: _inferMime(file.name),
       ));
     }
     return results;
   }
 
-  /// 校验并保存单个附件；超限返回带 rejectedReason 的结果。
-  Future<AttachmentData> saveBytes({
-    required String name,
-    required Uint8List bytes,
+  /// 校验并保存单个附件：超限返回带 rejectedReason 的结果。
+  Future<AttachmentData> saveBytes(
+    String name,
+    Uint8List bytes, {
     String? type,
   }) async {
     if (bytes.length > maxBytes) {
@@ -100,9 +97,9 @@ class AttachmentStore {
         data: bytes,
       );
     }
-    final docDir = await privateDocumentsPath;
+    final dir = await _dirProvider();
     final path =
-        '$docDir/attachments/${DateTime.now().millisecondsSinceEpoch}_$name';
+        '$dir/${DateTime.now().millisecondsSinceEpoch}_$name';
     await writeAttachmentFile(path, bytes);
     final id = await _db.into(_db.attachments).insert(
           AttachmentsCompanion.insert(
@@ -111,28 +108,29 @@ class AttachmentStore {
             localPath: Value(path),
             webBlobKey: const Value.absent(),
             size: Value(bytes.length),
+            data: const Value.absent(),
           ),
         );
+    // 返回对象总携带内存字节（展示用）；库内仅 Web 存 blob 列。
     return AttachmentData(
       id: '$id',
       name: name,
       size: bytes.length,
       type: mime,
       path: path,
+      data: bytes,
     );
   }
 
-  /// 提交流水后把已保存附件与该流水关联。
-  Future<void> attachToTx(int txId, List<String> ids) async {
-    for (final id in ids) {
-      final intId = int.tryParse(id);
-      if (intId == null) continue;
-      await (_db.update(_db.attachments)..where((t) => t.id.equals(intId)))
-          .write(AttachmentsCompanion(txId: Value(txId)));
-    }
+  /// 把已保存附件与流水关联。
+  Future<void> attachToTx(String attachmentId, int txId) async {
+    final intId = int.tryParse(attachmentId);
+    if (intId == null) return;
+    await (_db.update(_db.attachments)..where((t) => t.id.equals(intId)))
+        .write(AttachmentsCompanion(txId: Value(txId)));
   }
 
-  /// 读取某流水全部附件。Web 用 data（blob），非 Web 用 localPath。
+  /// 读取某流水全部附件。
   Future<List<AttachmentData>> listForTx(int txId) async {
     final rows = await (_db.select(_db.attachments)
           ..where((t) => t.txId.equals(txId)))

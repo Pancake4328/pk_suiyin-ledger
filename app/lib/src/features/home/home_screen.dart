@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -16,6 +19,7 @@ import '../journals/journals_providers.dart';
 import '../reports/reports_screen.dart';
 import '../transactions/search_screen.dart';
 import '../transactions/transactions_providers.dart';
+import '../transactions/attachment_store.dart';
 
 /// 主页数据加载只触发一次，避免空态反复 reload 造成重建循环。
 final _homeDataLoadedProvider = StateProvider<bool>((ref) => false);
@@ -303,7 +307,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// 记账对话框：金额（元）/类型/账户/分类/备注。
+/// 记账对话框：金额（元）/类型/账户/分类/备注/附件。
 class AddTransactionDialog extends ConsumerStatefulWidget {
   const AddTransactionDialog({super.key});
 
@@ -320,6 +324,9 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
   int? _accountId;
   int? _categoryId;
   bool _submitting = false;
+  final _pendingAttachments = <AttachmentData>[];
+  AttachmentStore? _attachmentStore;
+  bool _picking = false;
 
   @override
   void dispose() {
@@ -355,7 +362,7 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _submitting = true);
     try {
-      await ref.read(transactionsControllerProvider.notifier).add(
+      final tx = await ref.read(transactionsControllerProvider.notifier).add(
             journalId: journalId,
             accountId: accountId,
             type: _type,
@@ -364,6 +371,9 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
             datetime: DateTime.now(),
             note: _noteCtrl.text.trim(),
           );
+      for (final att in _pendingAttachments) {
+        await _attachmentStore!.attachToTx(att.id, tx.id);
+      }
       // 记账后余额已在库中重算：显式重载账户、流水与预算，主页总资产/近期流水/预算进度立即刷新。
       await ref.read(accountsControllerProvider.notifier).load();
       await ref.read(transactionsControllerProvider.notifier).load();
@@ -377,6 +387,38 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<void> _pickAttachments() async {
+    final picks = await FilePicker.pickFiles(
+      type: FileType.image,
+      // ignore: deprecated_member_use (12.x 多选弃用提示；功能不受影响)
+      allowMultiple: true,
+    );
+    if (picks.isEmpty) return;
+    setState(() => _picking = true);
+    try {
+      _attachmentStore ??= AttachmentStore(ref.read(databaseProvider));
+      for (final file in picks) {
+        final bytes = await file.readAsBytes();
+        try {
+          final att = await _attachmentStore!.saveBytes(file.name, bytes);
+          if (mounted) setState(() => _pendingAttachments.add(att));
+        } on StateError catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(e.message)));
+          }
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  void _removeAttachment(AttachmentData att) {
+    setState(() => _pendingAttachments.remove(att));
+    _attachmentStore?.delete(att.id);
   }
 
   void _showMessage(String message) {
@@ -465,6 +507,53 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _picking ? null : _pickAttachments,
+                  icon: const Icon(Icons.attach_file, size: 18),
+                  label: const Text('添加附件'),
+                ),
+              ),
+              if (_pendingAttachments.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final att in _pendingAttachments)
+                      Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.memory(
+                              att.data ?? Uint8List(0),
+                              width: 72,
+                              height: 72,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox(width: 72, height: 72),
+                            ),
+                          ),
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: InkWell(
+                              onTap: () => _removeAttachment(att),
+                              child: const CircleAvatar(
+                                radius: 10,
+                                backgroundColor: Colors.black54,
+                                child: Icon(Icons.close,
+                                    size: 14, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

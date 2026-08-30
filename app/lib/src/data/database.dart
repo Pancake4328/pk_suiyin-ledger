@@ -38,11 +38,12 @@ CREATE TABLE attachments (
   size INTEGER NOT NULL DEFAULT 0,
   data BLOB
 )''');
-            await migrator.db.customStatement('''
+            await migrator.database.customStatement('''
 INSERT INTO attachments (id, tx_id, filename, mime, local_path, web_blob_key, size)
 SELECT id, tx_id, filename, mime, local_path, web_blob_key, size
 FROM attachments_old''');
-            await migrator.db.customStatement('DROP TABLE attachments_old');
+            await migrator.database
+                .customStatement('DROP TABLE attachments_old');
           }
         },
       );
