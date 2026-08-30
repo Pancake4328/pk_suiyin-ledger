@@ -44,7 +44,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    db = AppDatabase();
+    db = AppDatabase.forTesting();
     await db.delete(db.txTags).go();
     await db.delete(db.tags).go();
     await db.delete(db.categories).go();

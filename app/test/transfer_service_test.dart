@@ -24,7 +24,7 @@ void main() {
   late int journalId;
 
   setUp(() async {
-    db = AppDatabase();
+    db = AppDatabase.forTesting();
     await db.delete(db.transactions).go();
     await db.delete(db.accounts).go();
     await db.delete(db.journals).go();

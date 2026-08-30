@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'testing_connection_io.dart'
+    if (dart.library.html) 'testing_connection_stub.dart';
 import 'tables.dart';
 
 part 'database.g.dart';
@@ -10,6 +12,8 @@ part 'database.g.dart';
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
+
+  AppDatabase.forTesting() : super(testingConnection());
 
   @override
   int get schemaVersion => 1;
