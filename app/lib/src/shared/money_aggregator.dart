@@ -13,14 +13,14 @@ class MoneyAggregator {
     required DateTime end,
   }) async {
     final rows = await (db.select(db.transactions)
-          ..where((t) =>
-              t.journalId.equals(journalId) &
-              t.datetime.isBiggerOrEqualValue(start) &
-              t.datetime.isSmallerOrEqualValue(end)))
+          ..where((t) => t.journalId.equals(journalId)))
         .get();
     var expense = 0;
     var income = 0;
     for (final row in rows) {
+      if (row.datetime.isBefore(start) || row.datetime.isAfter(end)) {
+        continue;
+      }
       if (row.type == 'expense') expense += row.amount;
       if (row.type == 'income') income += row.amount;
     }
