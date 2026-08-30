@@ -95,7 +95,7 @@ class GoalsController extends Notifier<List<Goal>> {
     }
   }
 
-  /// 定向流水累计：#goal:<id> 标记的收入与转入合计（accountId 非空时限定该账户）。
+  /// 定向流水累计：`#goal:<id>` 标记的收入与转入合计（accountId 非空时限定该账户）。
   static Future<int> progress(
     AppDatabase db,
     int goalId, {

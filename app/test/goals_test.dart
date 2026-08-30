@@ -83,15 +83,6 @@ void main() {
     return account.id;
   }
 
-  Future<int> createIncomeCategory(String name) async {
-    final category = await categories.create(
-      journalId: journalId,
-      name: name,
-      type: 'income',
-    );
-    return category.id;
-  }
-
   /// 直接插入一笔流水（不建成对，简化转账场景）。
   Future<void> insertTx({
     required int accountId,
