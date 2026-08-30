@@ -101,8 +101,15 @@ class AlipayParser {
       final cells = rows[i];
       final raw = <String, String>{};
       for (final entry in colIndex.entries) {
-        raw[entry.value] =
-            entry.key < cells.length ? cells[entry.key].trim() : '';
+        var value = entry.key < cells.length ? cells[entry.key].trim() : '';
+        if (entry.value == 'amountRaw') {
+          for (var j = entry.key + 1;
+              j < cells.length && _isAmountFragment(cells[j]);
+              j++) {
+            value += cells[j].trim();
+          }
+        }
+        raw[entry.value] = value;
       }
 
       final direction = raw['direction'] ?? '';
@@ -131,9 +138,16 @@ class AlipayParser {
     return AlipayParseResult(rows: resultRows, skippedCount: skippedCount, headerError: headerError);
   }
 
+  static final RegExp _amountFragmentPattern = RegExp(r'^[\d,.\-]+$');
+
+  static bool _isAmountFragment(String cell) {
+    final s = cell.trim();
+    return s.isNotEmpty && _amountFragmentPattern.hasMatch(s);
+  }
+
   /// 金额清理：仅保留数字、`.` 与 `-`，负号取绝对值，转分字符串。
   static String _cleanAmount(String text) {
-    var value = (text ?? '').replaceAll(_amountCleanPattern, '');
+    var value = text.replaceAll(_amountCleanPattern, '');
     if (value.isEmpty) return '';
     final num = double.parse(value).abs();
     return '${(num * 100).round()}';
