@@ -23,19 +23,18 @@ class _AlipayImportPanelState extends ConsumerState<AlipayImportPanel> {
 
   Future<void> _pickFile() async {
     final messenger = ScaffoldMessenger.of(context);
-    FilePickerResult? picked;
+    List<PlatformFile> picked;
     try {
       picked = await FilePicker.pickFiles(
-        withData: true,
         dialogTitle: '选择支付宝账单 CSV',
       );
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('选择文件失败：$e')));
       return;
     }
-    if (picked == null || picked.files.isEmpty) return;
-    final bytes = picked.files.first.bytes;
-    if (bytes == null || bytes.isEmpty) {
+    if (picked.isEmpty) return;
+    final bytes = await picked.first.readAsBytes();
+    if (bytes.isEmpty) {
       messenger.showSnackBar(const SnackBar(content: Text('文件内容为空')));
       return;
     }
