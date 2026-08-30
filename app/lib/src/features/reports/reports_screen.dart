@@ -1,7 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../data/database_provider.dart';
 import '../../shared/time_range_selector.dart';
+import '../import_export/export_saver.dart';
+import '../import_export/export_service.dart';
 import '../journals/journals_providers.dart';
 import 'accounts_overview.dart';
 import 'budget_vs_actual_chart.dart';
@@ -30,6 +35,37 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     });
   }
 
+  Future<void> _onExport(String format) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) {
+      messenger
+          .showSnackBar(const SnackBar(content: Text('未选择账本，无法导出')));
+      return;
+    }
+    final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+    final filename = '流水导出_$stamp.$format';
+    String content;
+    try {
+      final service = ExportService(ref.read(databaseProvider));
+      content = format == 'json'
+          ? await service.exportJson(journalId: journalId)
+          : await service.exportCsv(journalId: journalId);
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('导出失败：$e')));
+      return;
+    }
+    if (!mounted) return;
+    final path = await saveToFile(context, filename, content);
+    if (!mounted) return;
+    final message = kIsWeb
+        ? '已开始下载'
+        : (path != null ? '已导出到：$path' : '已取消导出');
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     _ensureJournalsLoaded();
@@ -38,7 +74,20 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final journalId = journalController.currentJournalId;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('报表')),
+      appBar: AppBar(
+        title: const Text('报表'),
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.file_download),
+            tooltip: '导出',
+            onSelected: _onExport,
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: 'csv', child: Text('导出 CSV')),
+              PopupMenuItem(value: 'json', child: Text('导出 JSON')),
+            ],
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
