@@ -127,9 +127,9 @@ void main() {
   Future<List<SearchResultRow>> search(SearchCriteria criteria) =>
       TransactionSearch.search(db, criteria);
 
-  DateTime _d1() => DateTime(2026, 8, 1);
-  DateTime _day(int day, [int h = 0]) => DateTime(2026, 8, day, h);
-  DateTime _endDay(int day) => DateTime(2026, 8, day, 23, 59, 59);
+  DateTime d1() => DateTime(2026, 8, 1);
+  DateTime day(int day, [int h = 0]) => DateTime(2026, 8, day, h);
+  DateTime endDay(int day) => DateTime(2026, 8, day, 23, 59, 59);
 
   // 造数：12 笔，覆盖 note/分类/标签/金额/时间/类型混合。
   Future<void> seedData() async {
@@ -147,75 +147,75 @@ void main() {
         accountId: accountA,
         categoryId: diningId,
         amount: 8000,
-        datetime: _day(2, 12),
+        datetime: day(2, 12),
         note: '午餐');
     await addTx(
         accountId: accountA,
         categoryId: diningId,
         amount: 5000,
-        datetime: _day(12, 12),
+        datetime: day(12, 12),
         note: '午餐');
     await addTx(
         accountId: accountB,
         categoryId: diningId,
         amount: 40000,
-        datetime: _day(18, 19),
+        datetime: day(18, 19),
         note: '团建聚餐');
     await addTx(
         accountId: accountA,
         categoryId: trafficId,
         amount: 30000,
-        datetime: _day(5, 8),
+        datetime: day(5, 8),
         note: '高铁',
         tagIds: [travelTagId]);
     await addTx(
         accountId: accountB,
         categoryId: trafficId,
         amount: 20000,
-        datetime: _day(19, 22),
+        datetime: day(19, 22),
         note: '打车',
         tagIds: [travelTagId]);
     await addTx(
         accountId: accountA,
         categoryId: trafficId,
         amount: 3000,
-        datetime: _day(9, 9),
+        datetime: day(9, 9),
         note: '地铁');
     await addTx(
         accountId: accountB,
         type: 'income',
         categoryId: workId,
         amount: 120000,
-        datetime: _day(3, 10),
+        datetime: day(3, 10),
         note: '工资入账');
     await addTx(
         accountId: accountA,
         type: 'income',
         amount: 50000,
-        datetime: _day(21, 15),
+        datetime: day(21, 15),
         note: '退款');
     await addTx(
         accountId: accountB,
         categoryId: trafficId,
         amount: 3200,
-        datetime: _day(1, 7),
+        datetime: day(1, 7),
         note: '公交');
     await addTx(
         accountId: accountA,
         amount: 50100,
-        datetime: _day(25, 20),
+        datetime: day(25, 20),
         note: '零食');
     await addTx(
         accountId: accountB,
         type: 'income',
         amount: 25000,
-        datetime: _day(28, 16),
+        datetime: day(28, 16),
         note: '理财收益');
     await addTx(
         accountId: accountA,
         categoryId: trafficId,
         amount: 2500,
-        datetime: _day(26, 18),
+        datetime: day(26, 18),
         note: '停车');
   }
 
@@ -251,11 +251,11 @@ void main() {
       await register();
       await seedData();
       final rows = await search(SearchCriteria(
-          journalId: journalId, start: _d1(), end: _endDay(15)));
+          journalId: journalId, start: d1(), end: endDay(15)));
       expect(rows, hasLength(6));
       expect(
         rows.every(
-            (r) => !r.datetime.isBefore(_d1()) && !r.datetime.isAfter(_endDay(15))),
+            (r) => !r.datetime.isBefore(d1()) && !r.datetime.isAfter(endDay(15))),
         isTrue,
       );
     });
@@ -323,8 +323,8 @@ void main() {
       await seedData();
       final rows = await search(SearchCriteria(
           journalId: journalId,
-          start: _d1(),
-          end: _endDay(10),
+          start: d1(),
+          end: endDay(10),
           accountId: accountA,
           type: 'expense'));
       expect(rows, hasLength(3));
@@ -347,7 +347,7 @@ void main() {
           isTrue,
         );
       }
-      expect(rows.first.datetime, _day(28, 16));
+      expect(rows.first.datetime, day(28, 16));
       expect(rows.first.note, '理财收益');
     });
   });
