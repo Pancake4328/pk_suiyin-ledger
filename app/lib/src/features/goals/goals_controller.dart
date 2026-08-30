@@ -42,7 +42,7 @@ class GoalsController extends Notifier<List<Goal>> {
           name: name,
           targetAmount: targetAmount,
           deadline: Value(deadline),
-          icon: icon,
+          icon: Value(icon),
           accountId: Value(accountId),
         ));
     await load();
