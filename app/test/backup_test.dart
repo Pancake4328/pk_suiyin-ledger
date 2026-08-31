@@ -10,17 +10,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:bookkeeping_app/src/data/database.dart';
 import 'package:bookkeeping_app/src/data/database_provider.dart';
-import 'package:bookkeeping_app/src/features/accounts/accounts_controller.dart';
 import 'package:bookkeeping_app/src/features/accounts/accounts_providers.dart';
-import 'package:bookkeeping_app/src/features/auth/auth_controller.dart';
 import 'package:bookkeeping_app/src/features/auth/auth_providers.dart';
-import 'package:bookkeeping_app/src/features/categories/categories_controller.dart';
 import 'package:bookkeeping_app/src/features/categories/categories_providers.dart';
 import 'package:bookkeeping_app/src/features/import_export/backup_service.dart';
-import 'package:bookkeeping_app/src/features/journals/journals_controller.dart';
 import 'package:bookkeeping_app/src/features/journals/journals_providers.dart';
 import 'package:bookkeeping_app/src/features/transactions/attachment_store.dart';
-import 'package:bookkeeping_app/src/features/transactions/transactions_controller.dart';
 import 'package:bookkeeping_app/src/features/transactions/transactions_providers.dart';
 
 class FakePathProviderPlatform extends PathProviderPlatform {
@@ -171,7 +166,7 @@ void main() {
         final expense = txRows.singleWhere(
             (t) => t.note == '中午吃饭' && t.type == 'expense');
         expect(expense.amount, 15000);
-        expect(expense.categoryId, seedInfo['food']!.id);
+        expect(expense.categoryId, seedInfo['food'].id);
         expect(expense.note, '中午吃饭');
         expect(expense.datetime, DateTime(2026, 8, 15, 12, 30));
         final income = txRows.singleWhere((t) => t.type == 'income');
@@ -198,7 +193,7 @@ void main() {
         }
 
         final tx1 = await (db2.select(db2.transactions)
-              ..where((t) => t.id.equals(seedInfo['tx1']!.id)))
+              ..where((t) => t.id.equals(seedInfo['tx1'].id)))
             .getSingle();
         final tx1Atts = (db2.select(db2.attachments)
               ..where((t) => t.txId.equals(tx1.id)))
