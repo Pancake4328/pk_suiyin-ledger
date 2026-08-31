@@ -70,14 +70,33 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   bool _expanded = false;
   bool _loading = false;
   List<SearchResultRow> _results = const [];
+  final _scrollController = ScrollController();
+  int _loadedCount = 0;
+  static const _pageSize = 50;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _debounce?.cancel();
     _keywordCtrl.dispose();
     _minCtrl.dispose();
     _maxCtrl.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200 &&
+        _results.length > _loadedCount) {
+      setState(() => _loadedCount += _pageSize);
+    }
   }
 
   SearchCriteria get _criteria => SearchCriteria(
@@ -108,6 +127,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     setState(() {
       _loading = false;
       _results = results;
+      _loadedCount = _pageSize;
     });
   }
 
@@ -324,7 +344,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   : _results.isEmpty
                       ? const Center(child: Text('未找到匹配流水'))
                       : ListView.separated(
-                          itemCount: _results.length,
+                          controller: _scrollController,
+                          itemCount: _loadedCount,
                           separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (context, index) {
                             final row = _results[index];
