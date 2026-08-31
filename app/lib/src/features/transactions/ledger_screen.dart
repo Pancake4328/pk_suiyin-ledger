@@ -150,15 +150,11 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                           () => _month = DateTime(_month.year, _month.month - 1))
                       : null,
                 ),
-                Expanded(
-                  child: InkWell(
-                    onTap: _pickMonth,
-                    child: Center(
-                      child: Text(
-                        '${_month.year}-${_month.month.toString().padLeft(2, '0')}',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
+                InkWell(
+                  onTap: _pickMonth,
+                  child: Text(
+                    '${_month.year}-${_month.month.toString().padLeft(2, '0')}',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 IconButton(
@@ -169,16 +165,11 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                           () => _month = DateTime(_month.year, _month.month + 1))
                       : null,
                 ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
+                const Spacer(),
                 _stat('收入', income, Colors.green),
+                const SizedBox(width: 12),
                 _stat('支出', expense, Colors.red),
+                const SizedBox(width: 12),
                 _stat('结余', balance,
                     balance >= 0 ? Colors.teal : Colors.orange),
               ],
