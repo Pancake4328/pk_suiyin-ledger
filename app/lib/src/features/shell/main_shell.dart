@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../accounts/accounts_providers.dart';
 import '../accounts/assets_screen.dart';
-import '../transactions/ledger_screen.dart';
-import '../transactions/quick_entry_screen.dart';
+import '../budgets/budgets_providers.dart';
+import '../categories/categories_providers.dart';
+import '../goals/goals_providers.dart';
+import '../journals/journals_providers.dart';
 import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
+import '../transactions/transactions_providers.dart';
+import '../transactions/ledger_screen.dart';
+import '../transactions/quick_entry_screen.dart';
 
 /// 底部胶囊导航主壳：五页（账单/洞察/记账/资产/设置）。P2 账单实做；P3 记账实做。
 class MainShell extends ConsumerStatefulWidget {
@@ -17,6 +23,28 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
+  bool _loadedOnce = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadInitial());
+  }
+
+  /// 启动首载：登录进入主壳后加载全部数据（旧主页此职责由 HomeScreen._ensureLoaded 承担，
+  /// 改版后改为 MainShell 统一触发）。仅执行一次。
+  Future<void> _loadInitial() async {
+    if (_loadedOnce) return;
+    _loadedOnce = true;
+    final j = ref.read(journalsControllerProvider.notifier);
+    await j.load(); // 先定当前账本
+    await ref.read(accountsControllerProvider.notifier).load();
+    await ref.read(transactionsControllerProvider.notifier).load();
+    await ref.read(budgetsControllerProvider.notifier).load();
+    await ref.read(goalsControllerProvider.notifier).load();
+    await ref.read(categoriesControllerProvider.notifier).load();
+    await ref.read(tagsControllerProvider.notifier).load();
+  }
 
   @override
   Widget build(BuildContext context) {
