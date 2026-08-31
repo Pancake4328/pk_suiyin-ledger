@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,9 @@ import '../accounts/accounts_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
+import 'attachment_store.dart';
+import 'transactions_providers.dart';
+import 'tx_edit_dialog.dart';
 
 const _typeChinese = {
   'expense': '支出',
@@ -422,11 +426,91 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Text('时间：${_formatDateTime(tx.datetime)}'),
             if (tx.note.isNotEmpty) Text('备注：${tx.note}'),
             const SizedBox(height: 8),
-            const Text('编辑功能将在后续版本提供',
-                style: TextStyle(color: Colors.grey)),
+            FutureBuilder<List<AttachmentData>>(
+              future: AttachmentStore(ref.read(databaseProvider))
+                  .listForTxWithBytes(row.id),
+              builder: (context, snapshot) {
+                final list = snapshot.data ?? const [];
+                if (list.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('附件：'),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final att in list)
+                          InkWell(
+                            onTap: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => Dialog(
+                                child: Image.memory(
+                                  att.data ?? Uint8List(0),
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.memory(
+                                att.data ?? Uint8List(0),
+                                width: 72,
+                                height: 72,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox(
+                                    width: 72, height: 72),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
           ],
         ),
         actions: [
+          TextButton(
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: ctx,
+                builder: (c) => AlertDialog(
+                  title: const Text('删除流水'),
+                  content: const Text('确定删除这笔流水？余额将自动回算。'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(c).pop(false),
+                        child: const Text('取消')),
+                    FilledButton(
+                        onPressed: () => Navigator.of(c).pop(true),
+                        child: const Text('删除')),
+                  ],
+                ),
+              );
+              if (ok == true && context.mounted) {
+                Navigator.of(context).pop(); // 关详情
+                try {
+                  await ref.read(transactionsControllerProvider.notifier).delete(row.id);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('流水已删除')));
+                } on StateError catch (e) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(e.message)));
+                }
+              }
+            },
+            child: const Text('删除'),
+          ),
+          TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => TxEditDialog(tx: tx),
+            ),
+            child: const Text('编辑'),
+          ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('关闭'),
