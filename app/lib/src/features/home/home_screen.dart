@@ -13,6 +13,7 @@ import '../accounts/accounts_providers.dart';
 import '../auth/auth_providers.dart';
 import '../budgets/budget_progress_card.dart';
 import '../budgets/budgets_controller.dart';
+import '../budgets/budgets_management_screen.dart';
 import '../budgets/budgets_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
@@ -249,6 +250,16 @@ class HomeScreen extends ConsumerWidget {
           Row(
             children: [
               Text('本月预算', style: Theme.of(context).textTheme.titleMedium),
+              const Spacer(),
+              IconButton(
+                tooltip: '预算管理',
+                icon: const Icon(Icons.settings),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BudgetsManagementScreen(),
+                  ),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),
