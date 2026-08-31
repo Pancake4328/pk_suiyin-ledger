@@ -20,6 +20,7 @@ import '../categories/management_tabs_screen.dart';
 import '../goals/goal_progress_card.dart';
 import '../goals/goals_controller.dart';
 import '../goals/goals_providers.dart';
+import '../journals/journals_management_screen.dart';
 import '../journals/journals_providers.dart';
 import '../reports/reports_screen.dart';
 import '../transactions/search_screen.dart';
@@ -133,7 +134,21 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(journalName),
+        title: InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const JournalsManagementScreen(),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.book, size: 20),
+              const SizedBox(width: 4),
+              Text(journalName),
+            ],
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: '搜索',
