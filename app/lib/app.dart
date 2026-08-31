@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/features/auth/auth_providers.dart';
 import 'src/features/auth/login_screen.dart';
-import 'src/features/home/home_screen.dart';
+import 'src/features/shell/main_shell.dart';
 
 class App extends ConsumerWidget {
   const App({super.key});
@@ -23,7 +23,7 @@ class App extends ConsumerWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('zh'), Locale('en')],
       locale: const Locale('zh'),
-      home: authState.isLoggedIn ? const HomeScreen() : const LoginScreen(),
+      home: authState.isLoggedIn ? const MainShell() : const LoginScreen(),
     );
   }
 }

@@ -4,6 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
+import '../budgets/budget_progress_card.dart';
+import '../budgets/budgets_providers.dart';
+import '../goals/goal_progress_card.dart';
+import '../goals/goals_controller.dart';
+import '../goals/goals_providers.dart';
+import '../home/home_screen.dart' show GoalCreateDialog;
 import '../../shared/report_cache.dart';
 import '../../shared/time_range_selector.dart';
 import '../import_export/alipay_import_panel.dart';
@@ -96,7 +102,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('报表'),
+        title: const Text('洞察'),
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_upload),
@@ -180,8 +186,106 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           YearCompareChart(journalId: journalId),
           const SizedBox(height: 8),
           BudgetVsActualChart(journalId: journalId),
+          const SizedBox(height: 8),
+          // 预算进度（并入：原主页「本月预算」区）
+          ..._buildBudgetSection(context),
+          const SizedBox(height: 8),
+          // 存钱目标（并入：原主页「存钱目标」区）
+          ..._buildGoalSection(context),
         ],
       ),
     );
+  }
+
+  /// 本月预算进度卡（空态含去设置页引导）。
+  List<Widget> _buildBudgetSection(BuildContext context) {
+    final budgets = ref.watch(budgetsControllerProvider);
+    if (budgets.isEmpty) {
+      return const [
+        Card(
+          child: Padding(
+            padding: EdgeInsets.all(12),
+            child: Text('暂无预算，可在设置/洞察右上导入后前往预算设置创建'),
+          ),
+        ),
+      ];
+    }
+    // 当前周期预算：取当前月所在周期的 budget（spent 由卡片内 statusOf 计算所需——实际 spent 需按周期聚合，简化为当前月支出合计）
+    final month = DateTime(DateTime.now().year, DateTime.now().month);
+    final currentSpent = _monthSpent(month);
+    return [
+      for (final b in budgets)
+        BudgetProgressCard(budget: b, spent: currentSpent),
+    ];
+  }
+
+  /// 当前账本当月支出合计（分）。
+  int _monthSpent(DateTime month) {
+    // 简化：报表主体已展示当月支出，此处直接按流水 controller 聚合
+    return ref.read(transactionsControllerProvider).where((tx) {
+          if (tx.type != 'expense' && tx.type != 'transfer_out') return false;
+          return tx.datetime.year == month.year &&
+              tx.datetime.month == month.month;
+        }).fold<int>(0, (sum, tx) => sum + tx.amount);
+  }
+
+  /// 存钱目标进度卡（空态含新建入口）。
+  List<Widget> _buildGoalSection(BuildContext context) {
+    final goals = ref.watch(goalsControllerProvider);
+    if (goals.isEmpty) {
+      return [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Expanded(child: Text('暂无目标')),
+                FilledButton.tonalIcon(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const GoalCreateDialog(),
+                  ),
+                  icon: const Icon(Icons.add),
+                  label: const Text('新建目标'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+    final db = ref.read(databaseProvider);
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    return [
+      for (final g in goals)
+        FutureBuilder<int>(
+          future: GoalsController.progress(
+            db,
+            g.id,
+            journalId: g.journalId,
+            accountId: g.accountId,
+          ),
+          builder: (context, snapshot) =>
+              GoalProgressCard(goal: g, progress: snapshot.data ?? 0),
+        ),
+      if (journalId == null)
+        const SizedBox.shrink()
+      else
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const GoalCreateDialog(),
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text('新建目标'),
+            ),
+          ),
+        ),
+    ];
   }
 }
