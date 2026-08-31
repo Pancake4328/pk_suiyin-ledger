@@ -103,7 +103,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('洞察'),
+        title: Text(
+          '洞察-${_currentJournalName(journals, journalController)}',
+        ),
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_upload),
@@ -130,29 +132,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (journals.length > 1)
-            DropdownButtonFormField<int>(
-              initialValue: journalId,
-              decoration: const InputDecoration(labelText: '账本'),
-              items: [
-                for (final journal in journals)
-                  DropdownMenuItem(
-                    value: journal.id,
-                    child: Text(journal.name),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  journalController.setCurrentJournal(value);
-                }
-              },
-            )
-          else if (journals.isNotEmpty && journalId != null)
-            Text(
-              '账本：${journals.firstWhere((j) => j.id == journalId).name}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          const SizedBox(height: 8),
           TimeRangeSelector(
             initialMonth: DateTime(_month.year, _month.month),
             onMonthChanged: (month) => setState(() => _month = month),
@@ -204,6 +183,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ],
       ),
     );
+  }
+
+  String _currentJournalName(dynamic journals, dynamic journalController) {
+    final id = journalController.currentJournalId;
+    if (journals.isEmpty) return '未选账本';
+    return (journals.firstWhere(
+      (j) => j.id == id,
+      orElse: () => journals.first,
+    )).name;
   }
 
   /// 本月预算进度卡（空态含去设置页引导）。
