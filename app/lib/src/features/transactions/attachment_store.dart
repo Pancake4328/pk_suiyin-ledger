@@ -138,6 +138,24 @@ class AttachmentStore {
     return rows.map(_rowToData).toList();
   }
 
+  /// 读取某流水全部附件并补齐字节（非 Web 从文件读，供缩略图/大图展示）。
+  Future<List<AttachmentData>> listForTxWithBytes(int txId) async {
+    final list = await listForTx(txId);
+    return Future.wait(list.map((att) async {
+      if (att.data != null) return att;
+      final bytes = await readBytes(att);
+      return AttachmentData(
+        id: att.id,
+        txId: att.txId,
+        path: att.path,
+        name: att.name,
+        size: att.size,
+        type: att.type,
+        data: bytes,
+      );
+    }));
+  }
+
   /// 删除附件：非 Web 同时删除磁盘文件；Web 删除库行即移除 blob。
   Future<void> delete(String id) async {
     final intId = int.tryParse(id);
