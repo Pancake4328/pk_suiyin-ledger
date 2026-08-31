@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/category_aggregator.dart';
+import '../../shared/report_cache.dart';
 
 /// 分类占比饼图：按分类 SUM 支出/收入画饼图，可切换支出/收入，展示图例与占比总和。
 class CategoryPieChart extends ConsumerStatefulWidget {
@@ -43,12 +44,17 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
 
   Future<List<({int categoryId, int amount, String name})>> _load() {
     final (start, end) = _range;
-    return CategoryAggregator.sumWithNames(
-      ref.read(databaseProvider),
-      journalId: widget.journalId!,
-      type: _type,
-      start: start,
-      end: end,
+    final month = widget.month;
+    return cachedReportAggregate(
+      reportCacheKey('category-$_type', widget.journalId!,
+          year: month.year, month: month.month),
+      () => CategoryAggregator.sumWithNames(
+        ref.read(databaseProvider),
+        journalId: widget.journalId!,
+        type: _type,
+        start: start,
+        end: end,
+      ),
     );
   }
 

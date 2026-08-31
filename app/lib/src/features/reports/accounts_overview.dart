@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/report_cache.dart';
 
 /// 单个账户的一览行数据（含停用标记）。
 class AccountOverviewItem {
@@ -91,7 +92,10 @@ class AccountsOverview extends ConsumerWidget {
     }
     final db = ref.watch(databaseProvider);
     return FutureBuilder<AccountsOverviewData>(
-      future: AccountsOverviewData.compute(db, journalId: journalId),
+      future: cachedReportAggregate(
+        reportCacheKey('accounts', journalId),
+        () => AccountsOverviewData.compute(db, journalId: journalId),
+      ),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Card(

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/report_cache.dart';
 import '../../shared/trend_aggregator.dart';
 
 /// 收支趋势折线图：按日/周/月粒度聚合某账本区间，绘制支出（蓝）/收入（绿）双序列折线，
@@ -34,12 +35,20 @@ class _TrendChartState extends ConsumerState<TrendChart> {
   TrendGranularity _granularity = TrendGranularity.month;
 
   Future<List<TrendPoint>> _load() {
-    return TrendAggregator.aggregate(
-      ref.read(databaseProvider),
-      journalId: widget.journalId!,
-      start: widget.start,
-      end: widget.end,
-      granularity: _granularity,
+    return cachedReportAggregate(
+      reportCacheKey(
+        'trend-${_granularity.name}',
+        widget.journalId!,
+        year: widget.start.year,
+        month: widget.start.month,
+      ),
+      () => TrendAggregator.aggregate(
+        ref.read(databaseProvider),
+        journalId: widget.journalId!,
+        start: widget.start,
+        end: widget.end,
+        granularity: _granularity,
+      ),
     );
   }
 

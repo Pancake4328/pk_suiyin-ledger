@@ -7,6 +7,7 @@ import 'package:bookkeeping_app/src/data/database.dart';
 import 'package:bookkeeping_app/src/data/database_provider.dart';
 import 'package:bookkeeping_app/src/features/budgets/budgets_controller.dart';
 import 'package:bookkeeping_app/src/features/budgets/budgets_providers.dart';
+import 'package:bookkeeping_app/src/shared/report_cache.dart';
 
 /// 单条预算的实际支出数据。
 class BudgetVsActualItem {
@@ -133,10 +134,13 @@ class _BudgetVsActualChartState extends ConsumerState<BudgetVsActualChart> {
             Text('预算 vs 实际', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             FutureBuilder<BudgetVsActualData>(
-              future: BudgetVsActualData.compute(
-                ref.read(databaseProvider),
-                journalId: journalId,
-                budgets: budgets,
+              future: cachedReportAggregate(
+                reportCacheKey('budgetVsActual-${budgets.length}', journalId),
+                () => BudgetVsActualData.compute(
+                  ref.read(databaseProvider),
+                  journalId: journalId,
+                  budgets: budgets,
+                ),
               ),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
