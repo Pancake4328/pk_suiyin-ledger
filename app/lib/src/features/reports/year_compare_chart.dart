@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:bookkeeping_app/src/data/database.dart';
 import 'package:bookkeeping_app/src/data/database_provider.dart';
 import 'package:bookkeeping_app/src/shared/amount_format.dart';
+import 'package:bookkeeping_app/src/shared/report_cache.dart';
 import 'package:bookkeeping_app/src/shared/trend_aggregator.dart';
 
 /// 某年某月的对比点（金额单位：分）。
@@ -127,11 +128,18 @@ class YearCompareChart extends ConsumerStatefulWidget {
 class _YearCompareChartState extends ConsumerState<YearCompareChart> {
   Future<YearCompareData> _load() {
     final now = DateTime.now();
-    return YearCompareData.compute(
-      ref.read(databaseProvider),
-      journalId: widget.journalId!,
-      startYear: now.year - (widget.years - 1),
-      endYear: now.year,
+    return cachedReportAggregate(
+      reportCacheKey(
+        'yearCompare-${widget.years}',
+        widget.journalId!,
+        year: now.year,
+      ),
+      () => YearCompareData.compute(
+        ref.read(databaseProvider),
+        journalId: widget.journalId!,
+        startYear: now.year - (widget.years - 1),
+        endYear: now.year,
+      ),
     );
   }
 
