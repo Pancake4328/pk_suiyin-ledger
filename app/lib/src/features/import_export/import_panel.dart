@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database_provider.dart';
+import '../accounts/accounts_providers.dart';
+import '../budgets/budgets_providers.dart';
+import '../categories/categories_providers.dart';
+import '../goals/goals_providers.dart';
 import '../journals/journals_providers.dart';
+import '../transactions/transactions_providers.dart';
 import 'csv_parser.dart';
 
 /// 导入 CSV 预览面板：选文件 → 预览前 10 条 + 逐行错误明细 → 确认导入。
@@ -86,6 +91,15 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
         [for (final row in parsed.rows) row.raw],
         journalId: journalId,
       );
+
+      // 导入直接写库，联动刷新主页可见数据
+      if (mounted) {
+        await ref.read(accountsControllerProvider.notifier).load();
+        await ref.read(transactionsControllerProvider.notifier).load();
+        await ref.read(budgetsControllerProvider.notifier).load();
+        await ref.read(goalsControllerProvider.notifier).load();
+        await ref.read(categoriesControllerProvider.notifier).load();
+      }
       if (!mounted) return;
       final attachmentNote =
           result.attachmentNote ? '\n附件列暂不支持（已忽略附件数据）' : '';
