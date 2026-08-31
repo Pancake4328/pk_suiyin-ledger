@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../accounts/accounts_management_screen.dart';
 import '../accounts/accounts_providers.dart';
 import '../auth/auth_providers.dart';
 import '../budgets/budget_progress_card.dart';
@@ -187,6 +188,15 @@ class HomeScreen extends ConsumerWidget {
             children: [
               Text('账户', style: Theme.of(context).textTheme.titleMedium),
               const Spacer(),
+              IconButton(
+                tooltip: '账户管理',
+                icon: const Icon(Icons.manage_accounts),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AccountsManagementScreen(),
+                  ),
+                ),
+              ),
               IconButton(
                 tooltip: '新建账户',
                 icon: const Icon(Icons.add_circle_outline),
