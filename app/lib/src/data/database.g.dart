@@ -4534,6 +4534,18 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
       'REFERENCES accounts (id)',
     ),
   );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: Constant(DateTime.utc(1970)),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4543,6 +4555,7 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
     deadline,
     icon,
     accountId,
+    createdAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4604,6 +4617,12 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
         accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
       );
     }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
     return context;
   }
 
@@ -4641,6 +4660,10 @@ class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
         DriftSqlType.int,
         data['${effectivePrefix}account_id'],
       ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
     );
   }
 
@@ -4658,6 +4681,7 @@ class Goal extends DataClass implements Insertable<Goal> {
   final DateTime? deadline;
   final String icon;
   final int? accountId;
+  final DateTime createdAt;
   const Goal({
     required this.id,
     required this.journalId,
@@ -4666,6 +4690,7 @@ class Goal extends DataClass implements Insertable<Goal> {
     this.deadline,
     required this.icon,
     this.accountId,
+    required this.createdAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4681,6 +4706,7 @@ class Goal extends DataClass implements Insertable<Goal> {
     if (!nullToAbsent || accountId != null) {
       map['account_id'] = Variable<int>(accountId);
     }
+    map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
 
@@ -4697,6 +4723,7 @@ class Goal extends DataClass implements Insertable<Goal> {
       accountId: accountId == null && nullToAbsent
           ? const Value.absent()
           : Value(accountId),
+      createdAt: Value(createdAt),
     );
   }
 
@@ -4713,6 +4740,7 @@ class Goal extends DataClass implements Insertable<Goal> {
       deadline: serializer.fromJson<DateTime?>(json['deadline']),
       icon: serializer.fromJson<String>(json['icon']),
       accountId: serializer.fromJson<int?>(json['accountId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
   @override
@@ -4726,6 +4754,7 @@ class Goal extends DataClass implements Insertable<Goal> {
       'deadline': serializer.toJson<DateTime?>(deadline),
       'icon': serializer.toJson<String>(icon),
       'accountId': serializer.toJson<int?>(accountId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
 
@@ -4737,6 +4766,7 @@ class Goal extends DataClass implements Insertable<Goal> {
     Value<DateTime?> deadline = const Value.absent(),
     String? icon,
     Value<int?> accountId = const Value.absent(),
+    DateTime? createdAt,
   }) => Goal(
     id: id ?? this.id,
     journalId: journalId ?? this.journalId,
@@ -4745,6 +4775,7 @@ class Goal extends DataClass implements Insertable<Goal> {
     deadline: deadline.present ? deadline.value : this.deadline,
     icon: icon ?? this.icon,
     accountId: accountId.present ? accountId.value : this.accountId,
+    createdAt: createdAt ?? this.createdAt,
   );
   Goal copyWithCompanion(GoalsCompanion data) {
     return Goal(
@@ -4757,6 +4788,7 @@ class Goal extends DataClass implements Insertable<Goal> {
       deadline: data.deadline.present ? data.deadline.value : this.deadline,
       icon: data.icon.present ? data.icon.value : this.icon,
       accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
 
@@ -4769,14 +4801,23 @@ class Goal extends DataClass implements Insertable<Goal> {
           ..write('targetAmount: $targetAmount, ')
           ..write('deadline: $deadline, ')
           ..write('icon: $icon, ')
-          ..write('accountId: $accountId')
+          ..write('accountId: $accountId, ')
+          ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, journalId, name, targetAmount, deadline, icon, accountId);
+  int get hashCode => Object.hash(
+    id,
+    journalId,
+    name,
+    targetAmount,
+    deadline,
+    icon,
+    accountId,
+    createdAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4787,7 +4828,8 @@ class Goal extends DataClass implements Insertable<Goal> {
           other.targetAmount == this.targetAmount &&
           other.deadline == this.deadline &&
           other.icon == this.icon &&
-          other.accountId == this.accountId);
+          other.accountId == this.accountId &&
+          other.createdAt == this.createdAt);
 }
 
 class GoalsCompanion extends UpdateCompanion<Goal> {
@@ -4798,6 +4840,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
   final Value<DateTime?> deadline;
   final Value<String> icon;
   final Value<int?> accountId;
+  final Value<DateTime> createdAt;
   const GoalsCompanion({
     this.id = const Value.absent(),
     this.journalId = const Value.absent(),
@@ -4806,6 +4849,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     this.deadline = const Value.absent(),
     this.icon = const Value.absent(),
     this.accountId = const Value.absent(),
+    this.createdAt = const Value.absent(),
   });
   GoalsCompanion.insert({
     this.id = const Value.absent(),
@@ -4815,6 +4859,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     this.deadline = const Value.absent(),
     this.icon = const Value.absent(),
     this.accountId = const Value.absent(),
+    this.createdAt = const Value.absent(),
   }) : journalId = Value(journalId),
        name = Value(name),
        targetAmount = Value(targetAmount);
@@ -4826,6 +4871,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     Expression<DateTime>? deadline,
     Expression<String>? icon,
     Expression<int>? accountId,
+    Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4835,6 +4881,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
       if (deadline != null) 'deadline': deadline,
       if (icon != null) 'icon': icon,
       if (accountId != null) 'account_id': accountId,
+      if (createdAt != null) 'created_at': createdAt,
     });
   }
 
@@ -4846,6 +4893,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     Value<DateTime?>? deadline,
     Value<String>? icon,
     Value<int?>? accountId,
+    Value<DateTime>? createdAt,
   }) {
     return GoalsCompanion(
       id: id ?? this.id,
@@ -4855,6 +4903,7 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
       deadline: deadline ?? this.deadline,
       icon: icon ?? this.icon,
       accountId: accountId ?? this.accountId,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 
@@ -4882,6 +4931,9 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
     if (accountId.present) {
       map['account_id'] = Variable<int>(accountId.value);
     }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
     return map;
   }
 
@@ -4894,7 +4946,8 @@ class GoalsCompanion extends UpdateCompanion<Goal> {
           ..write('targetAmount: $targetAmount, ')
           ..write('deadline: $deadline, ')
           ..write('icon: $icon, ')
-          ..write('accountId: $accountId')
+          ..write('accountId: $accountId, ')
+          ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
@@ -9841,6 +9894,7 @@ typedef $$GoalsTableCreateCompanionBuilder = GoalsCompanion Function({
   Value<DateTime?> deadline,
   Value<String> icon,
   Value<int?> accountId,
+  Value<DateTime> createdAt,
 });
 typedef $$GoalsTableUpdateCompanionBuilder = GoalsCompanion Function({
   Value<int> id,
@@ -9850,6 +9904,7 @@ typedef $$GoalsTableUpdateCompanionBuilder = GoalsCompanion Function({
   Value<DateTime?> deadline,
   Value<String> icon,
   Value<int?> accountId,
+  Value<DateTime> createdAt,
 });
 
 final class $$GoalsTableReferences
@@ -9921,6 +9976,11 @@ class $$GoalsTableFilterComposer extends Composer<_$AppDatabase, $GoalsTable> {
 
   ColumnFilters<String> get icon => $composableBuilder(
     column: $table.icon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10005,6 +10065,11 @@ class $$GoalsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$JournalsTableOrderingComposer get journalId {
     final $$JournalsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10077,6 +10142,9 @@ class $$GoalsTableAnnotationComposer
 
   GeneratedColumn<String> get icon =>
       $composableBuilder(column: $table.icon, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
   $$JournalsTableAnnotationComposer get journalId {
     final $$JournalsTableAnnotationComposer composer = $composerBuilder(
@@ -10160,6 +10228,7 @@ class $$GoalsTableTableManager
                 Value<DateTime?> deadline = const Value.absent(),
                 Value<String> icon = const Value.absent(),
                 Value<int?> accountId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
               }) => GoalsCompanion(
                 id: id,
                 journalId: journalId,
@@ -10168,6 +10237,7 @@ class $$GoalsTableTableManager
                 deadline: deadline,
                 icon: icon,
                 accountId: accountId,
+                createdAt: createdAt,
               ),
           createCompanionCallback:
               ({
@@ -10178,6 +10248,7 @@ class $$GoalsTableTableManager
                 Value<DateTime?> deadline = const Value.absent(),
                 Value<String> icon = const Value.absent(),
                 Value<int?> accountId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
               }) => GoalsCompanion.insert(
                 id: id,
                 journalId: journalId,
@@ -10186,6 +10257,7 @@ class $$GoalsTableTableManager
                 deadline: deadline,
                 icon: icon,
                 accountId: accountId,
+                createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(

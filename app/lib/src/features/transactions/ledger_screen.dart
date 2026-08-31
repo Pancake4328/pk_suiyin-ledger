@@ -14,6 +14,8 @@ import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 import 'attachment_store.dart';
 import 'search_screen.dart';
+import 'recurrence.dart';
+import 'recurrence_service.dart';
 import 'tx_edit_dialog.dart';
 
 const _ledgerTypeIcons = {
@@ -367,6 +369,84 @@ Future<void> showLedgerDetail(
         ],
       ),
       actions: [
+        TextButton(
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            final freq = await showDialog<String>(
+              context: context,
+              builder: (ctx) => SimpleDialog(
+                title: const Text('设为周期'),
+                children: [
+                  for (final f in const [
+                    ('monthly', '每月'),
+                    ('weekly', '每周'),
+                    ('yearly', '每年'),
+                  ])
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.of(ctx).pop(f.$1),
+                      child: Text(f.$2),
+                    ),
+                ],
+              ),
+            );
+            if (freq == null || !context.mounted) return;
+            final dayCtrl = TextEditingController();
+            final hint = freq == 'weekly'
+                ? '星期几（1-7，周一=1）'
+                : freq == 'yearly'
+                    ? '月日（如 815 = 8月15日）'
+                    : '每月第几天（1-31）';
+            final day = await showDialog<int?>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(hint),
+                content: TextField(
+                  controller: dayCtrl,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                ),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(null),
+                      child: const Text('取消')),
+                  FilledButton(
+                      onPressed: () =>
+                          Navigator.of(ctx).pop(int.tryParse(dayCtrl.text)),
+                      child: const Text('确定')),
+                ],
+              ),
+            );
+            dayCtrl.dispose();
+            if (day == null || !context.mounted) return;
+            try {
+              await RecurrenceService(ref.read(databaseProvider))
+                  .setRecurrence(t.id, Recurrence(freq: freq, day: day));
+              messenger.showSnackBar(
+                  const SnackBar(content: Text('已设为周期')));
+            } on StateError catch (e) {
+              messenger.showSnackBar(SnackBar(content: Text(e.message)));
+            }
+          },
+          child: const Text('设为周期'),
+        ),
+        TextButton(
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            try {
+              await RecurrenceService(ref.read(databaseProvider))
+                  .generateNext(t.id);
+              await ref
+                  .read(transactionsControllerProvider.notifier)
+                  .load();
+              await ref.read(accountsControllerProvider.notifier).load();
+              messenger.showSnackBar(
+                  const SnackBar(content: Text('已生成下一笔')));
+            } on StateError catch (e) {
+              messenger.showSnackBar(SnackBar(content: Text(e.message)));
+            }
+          },
+          child: const Text('生成下一笔'),
+        ),
         TextButton(
           onPressed: () async {
             final nav = Navigator.of(context);

@@ -113,4 +113,6 @@ class Goals extends Table {
   DateTimeColumn get deadline => dateTime().nullable()();
   TextColumn get icon => text().withDefault(const Constant('🎯'))();
   IntColumn get accountId => integer().nullable().references(Accounts, #id)();
+  DateTimeColumn get createdAt =>
+      dateTime().withDefault(Constant(DateTime.utc(1970)))();
 }
