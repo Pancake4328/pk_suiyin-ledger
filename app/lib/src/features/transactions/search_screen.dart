@@ -490,15 +490,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ],
                 ),
               );
-              if (ok == true && context.mounted) {
-                Navigator.of(context).pop(); // 关详情
+              if (ok == true) {
+                final nav = Navigator.of(context);
+                final messenger = ScaffoldMessenger.of(context);
+                nav.pop(); // 关详情（同步，await 前）
                 try {
                   await ref.read(transactionsControllerProvider.notifier).delete(row.id);
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                       const SnackBar(content: Text('流水已删除')));
                 } on StateError catch (e) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(e.message)));
+                  messenger.showSnackBar(SnackBar(content: Text(e.message)));
                 }
               }
             },

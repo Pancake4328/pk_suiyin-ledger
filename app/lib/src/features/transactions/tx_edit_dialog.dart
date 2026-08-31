@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../accounts/accounts_providers.dart';
+import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import 'transactions_providers.dart';
 
@@ -24,14 +25,23 @@ class TxEditDialog extends ConsumerStatefulWidget {
 
 class _TxEditDialogState extends ConsumerState<TxEditDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _amountCtrl =
-      TextEditingController(text: (widget.tx.amount / 100).toStringAsFixed(2));
-  late final TextEditingController _noteCtrl =
-      TextEditingController(text: widget.tx.note);
-  late String _type = widget.tx.type;
-  int? _accountId = widget.tx.accountId;
-  int? _categoryId = widget.tx.categoryId;
+  late final TextEditingController _amountCtrl;
+  late final TextEditingController _noteCtrl;
+  late final String _type;
+  int? _accountId;
+  int? _categoryId;
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _amountCtrl = TextEditingController(
+        text: (widget.tx.amount / 100).toStringAsFixed(2));
+    _noteCtrl = TextEditingController(text: widget.tx.note);
+    _type = widget.tx.type;
+    _accountId = widget.tx.accountId;
+    _categoryId = widget.tx.categoryId;
+  }
 
   @override
   void dispose() {
