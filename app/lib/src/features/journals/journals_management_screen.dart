@@ -44,13 +44,14 @@ class JournalsManagementScreen extends ConsumerWidget {
                           icon: const Icon(Icons.swap_horiz),
                           onPressed: () async {
                             controller.setCurrentJournal(j.id);
+                            final messenger = ScaffoldMessenger.of(context);
                             await ref.read(journalsControllerProvider.notifier).load();
                             await ref.read(accountsControllerProvider.notifier).load();
                             await ref.read(transactionsControllerProvider.notifier).load();
                             await ref.read(budgetsControllerProvider.notifier).load();
                             await ref.read(goalsControllerProvider.notifier).load();
                             await ref.read(categoriesControllerProvider.notifier).load();
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            messenger.showSnackBar(
                                 SnackBar(content: Text('已切换到「${j.name}」')));
                           },
                         ),
