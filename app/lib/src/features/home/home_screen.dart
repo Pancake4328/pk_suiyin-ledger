@@ -27,6 +27,7 @@ import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/wipe_service.dart';
 import '../transactions/search_screen.dart';
+import '../transactions/tx_edit_dialog.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/attachment_store.dart';
 
@@ -100,6 +101,153 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
+  /// 近期流水点击查看详情（与搜索页一致：字段+附件+编辑/删除）。
+  Future<void> _showTxDetail(
+      BuildContext context, WidgetRef ref, int txId) async {
+    const typeNames = {
+      'expense': '支出',
+      'income': '收入',
+      'transfer': '转账',
+      'adjust': '调账',
+    };
+    final db = ref.read(databaseProvider);
+    final tx = await (db.select(db.transactions)
+          ..where((t) => t.id.equals(txId)))
+        .getSingleOrNull();
+    if (tx == null || !context.mounted) return;
+    final categoryMap = <int, CategoryNode>{
+      for (final node in ref.read(categoriesControllerProvider)) ..._flatten(node),
+    };
+    final tagRefs = await (db.select(db.txTags)
+          ..where((t) => t.txId.equals(txId)))
+        .get();
+    final tagNames = <String>[];
+    for (final r in tagRefs) {
+      final tag =
+          await (db.select(db.tags)..where((t) => t.id.equals(r.tagId)))
+              .getSingleOrNull();
+      if (tag != null) tagNames.add(tag.name);
+    }
+    final account = ref
+        .read(accountsControllerProvider)
+        .where((a) => a.id == tx.accountId)
+        .firstOrNull;
+    if (!context.mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(typeNames[tx.type] ?? tx.type),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _amountText(tx.type, tx.amount),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            if (categoryMap[tx.categoryId] != null)
+              Text('分类：${categoryMap[tx.categoryId]!.category.name}'),
+            if (account != null) Text('账户：${account.name}'),
+            if (tagNames.isNotEmpty) Text('标签：${tagNames.join('、')}'),
+            Text('时间：${DateFormat('yyyy-MM-dd HH:mm').format(tx.datetime)}'),
+            if (tx.note.isNotEmpty) Text('备注：${tx.note}'),
+            const SizedBox(height: 8),
+            FutureBuilder<List<AttachmentData>>(
+              future: AttachmentStore(ref.read(databaseProvider))
+                  .listForTxWithBytes(txId),
+              builder: (context, snapshot) {
+                final list = snapshot.data ?? const [];
+                if (list.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('附件：'),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final att in list)
+                          InkWell(
+                            onTap: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => Dialog(
+                                child: Image.memory(
+                                  att.data ?? Uint8List(0),
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.memory(
+                                att.data ?? Uint8List(0),
+                                width: 72,
+                                height: 72,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox(
+                                    width: 72, height: 72),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              final nav = Navigator.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+              final ok = await showDialog<bool>(
+                context: ctx,
+                builder: (c) => AlertDialog(
+                  title: const Text('删除流水'),
+                  content: const Text('确定删除这笔流水？余额将自动回算。'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(c).pop(false),
+                        child: const Text('取消')),
+                    FilledButton(
+                        onPressed: () => Navigator.of(c).pop(true),
+                        child: const Text('删除')),
+                  ],
+                ),
+              );
+              if (ok == true) {
+                nav.pop(); // 关详情
+                try {
+                  await ref.read(transactionsControllerProvider.notifier).delete(txId);
+                  messenger.showSnackBar(
+                      const SnackBar(content: Text('流水已删除')));
+                } on StateError catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                }
+              }
+            },
+            child: const Text('删除'),
+          ),
+          TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => TxEditDialog(tx: tx),
+            ),
+            child: const Text('编辑'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
@@ -120,7 +268,14 @@ class HomeScreen extends ConsumerWidget {
     final goals = ref.watch(goalsControllerProvider);
     final db = ref.read(databaseProvider);
 
-    final journalName = journals.isEmpty ? '记账' : journals.first.name;
+    final journalCtrl =
+        ref.read(journalsControllerProvider.notifier);
+    final journalName = journals.isEmpty
+        ? '记账'
+        : (journals.firstWhere(
+            (j) => j.id == journalCtrl.currentJournalId,
+            orElse: () => journals.first,
+          )).name;
 
     final totalAssets = accounts.fold<int>(0, (sum, a) => sum + a.balance);
 
@@ -316,9 +471,16 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           if (goals.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('暂无目标'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => GoalCreateDialog(),
+                ),
+                icon: const Icon(Icons.add),
+                label: const Text('新建目标'),
+              ),
             )
           else
             ...goals.map(
@@ -368,6 +530,7 @@ class HomeScreen extends ConsumerWidget {
                     color: _typeColor(t.type),
                   ),
                 ),
+                onTap: () => _showTxDetail(context, ref, t.id),
               ),
             ),
         ],
@@ -845,6 +1008,122 @@ initialBalance:
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Text('确认'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 新建存钱目标对话框（名称/金额/图标；账户与期限可选，暂不提供）。
+class GoalCreateDialog extends ConsumerStatefulWidget {
+  const GoalCreateDialog({super.key});
+
+  @override
+  ConsumerState<GoalCreateDialog> createState() => _GoalCreateDialogState();
+}
+
+class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _amountCtrl;
+  late final TextEditingController _iconCtrl;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController();
+    _amountCtrl = TextEditingController();
+    _iconCtrl = TextEditingController(text: '🎯');
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _amountCtrl.dispose();
+    _iconCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('请输入目标名称')));
+      return;
+    }
+    final amountYuan = double.tryParse(_amountCtrl.text.trim());
+    if (amountYuan == null || amountYuan <= 0) {
+      messenger.showSnackBar(const SnackBar(content: Text('请输入正确的目标金额')));
+      return;
+    }
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) {
+      messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      await ref.read(goalsControllerProvider.notifier).create(
+            journalId: journalId,
+            name: name,
+            targetAmount: (amountYuan * 100).round(),
+            icon: _iconCtrl.text.trim().isEmpty ? '🎯' : _iconCtrl.text.trim(),
+          );
+      if (mounted) Navigator.of(context).pop();
+      messenger.showSnackBar(const SnackBar(content: Text('目标已创建')));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('新建目标'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                  labelText: '名称', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _amountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                  labelText: '目标金额（元）', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _iconCtrl,
+              decoration: const InputDecoration(
+                  labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Text('保存'),
         ),
       ],
     );

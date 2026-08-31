@@ -277,7 +277,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               const SizedBox(height: 8),
               _FilterDropdown<int>(
                 label: '账户',
-                value: _accountId,
+                value: accounts.any((a) => a.id == _accountId)
+                    ? _accountId
+                    : null,
                 items: [
                   const DropdownMenuItem<int?>(value: null, child: Text('全部')),
                   for (final a in accounts)

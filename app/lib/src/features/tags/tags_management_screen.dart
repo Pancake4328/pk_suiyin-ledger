@@ -13,79 +13,95 @@ class TagsManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tags = ref.watch(tagsControllerProvider);
     final controller = ref.read(tagsControllerProvider.notifier);
-    return Scaffold(
-      appBar: AppBar(title: const Text('标签管理')),
-      body: tags.isEmpty
-          ? const Center(child: Text('暂无标签'))
-          : ListView.separated(
-              padding: const EdgeInsets.all(8),
-              itemCount: tags.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final tag = tags[index];
-                return ListTile(
-                  leading: CircleAvatar(
-                    radius: 12,
-                    backgroundColor:
-                        tag.color == null ? Colors.grey : _parseColor(tag.color!),
-                  ),
-                  title: Text(tag.name),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: '编辑',
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => TagEditDialog(controller: controller, tag: tag),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: '删除',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          final ok = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('删除标签'),
-                              content: Text('确定删除标签「${tag.name}」？关联流水中的该标签将一并移除。'),
-                              actions: [
-                                TextButton(
-                                    onPressed: () => Navigator.of(ctx).pop(false),
-                                    child: const Text('取消')),
-                                FilledButton(
-                                    onPressed: () => Navigator.of(ctx).pop(true),
-                                    child: const Text('删除')),
-                              ],
-                            ),
-                          );
-                          if (ok == true) {
-                            try {
-                              await controller.delete(tag.id);
-                              messenger.showSnackBar(
-                                  SnackBar(content: Text('已删除「${tag.name}」')));
-                            } on StateError catch (e) {
-                              messenger.showSnackBar(
-                                  SnackBar(content: Text(e.message)));
-                            }
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              },
+    if (tags.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(8),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.add),
+            title: const Text('新建标签'),
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => TagEditDialog(controller: controller),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => TagEditDialog(controller: controller),
-        ),
-        icon: const Icon(Icons.add),
-        label: const Text('新建标签'),
-      ),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: Text('暂无标签')),
+          ),
+        ],
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(8),
+      itemCount: tags.length + 1,
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return ListTile(
+            leading: const Icon(Icons.add),
+            title: const Text('新建标签'),
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => TagEditDialog(controller: controller),
+            ),
+          );
+        }
+        final tag = tags[index - 1];
+        return ListTile(
+          leading: CircleAvatar(
+            radius: 12,
+            backgroundColor:
+                tag.color == null ? Colors.grey : _parseColor(tag.color!),
+          ),
+          title: Text(tag.name),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: '编辑',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => TagEditDialog(controller: controller, tag: tag),
+                ),
+              ),
+              IconButton(
+                tooltip: '删除',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('删除标签'),
+                      content: Text('确定删除标签「${tag.name}」？关联流水中的该标签将一并移除。'),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('取消')),
+                        FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('删除')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) {
+                    try {
+                      await controller.delete(tag.id);
+                      messenger.showSnackBar(
+                          SnackBar(content: Text('已删除「${tag.name}」')));
+                    } on StateError catch (e) {
+                      messenger.showSnackBar(
+                          SnackBar(content: Text(e.message)));
+                    }
+                  }
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/balance_calculator.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
+import '../accounts/accounts_providers.dart';
 import '../journals/journals_providers.dart';
 
 class TransactionBrief {
@@ -182,6 +183,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
       await recalcAccountBalance(_db, tx.accountId);
     });
     await load();
+    await ref.read(accountsControllerProvider.notifier).load();
   }
 
   void _validateType(String type) {

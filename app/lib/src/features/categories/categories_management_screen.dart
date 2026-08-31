@@ -14,35 +14,50 @@ class CategoriesManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final nodes = ref.watch(categoriesControllerProvider);
     final controller = ref.read(categoriesControllerProvider.notifier);
-    return Scaffold(
-      appBar: AppBar(title: const Text('分类管理')),
-      body: nodes.isEmpty
-          ? const Center(child: Text('暂无分类'))
-          : ListView(
-              padding: const EdgeInsets.all(8),
-              children: [
-                for (final node in nodes) ...[
-                  _CategoryTile(node: node, controller: controller),
-                  for (final child in node.children)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 24),
-                      child: _CategoryTile(
-                        node: CategoryNode(child.category, []),
-                        controller: controller,
-                      ),
+    return nodes.isEmpty
+        ? ListView(
+            padding: const EdgeInsets.all(8),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: const Text('新建分类'),
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (_) =>
+                      CategoryEditDialog(controller: controller),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: Text('暂无分类')),
+              ),
+            ],
+          )
+        : ListView(
+            padding: const EdgeInsets.all(8),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.add),
+                title: const Text('新建分类'),
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (_) =>
+                      CategoryEditDialog(controller: controller),
+                ),
+              ),
+              for (final node in nodes) ...[
+                _CategoryTile(node: node, controller: controller),
+                for (final child in node.children)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 24),
+                    child: _CategoryTile(
+                      node: CategoryNode(child.category, []),
+                      controller: controller,
                     ),
-                ],
+                  ),
               ],
-            ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (_) => CategoryEditDialog(controller: controller),
-        ),
-        icon: const Icon(Icons.add),
-        label: const Text('新建分类'),
-      ),
-    );
+            ],
+          );
   }
 }
 
