@@ -13,9 +13,11 @@ class AssetsScreen extends ConsumerWidget {
 
   static const _typeNames = {
     'cash': '现金',
-    'savings': '储蓄卡',
+    'savings': '银行卡',
     'credit': '信用卡',
-    'ewallet': '电子钱包',
+    'wechat': '微信',
+    'alipay': '支付宝',
+    'other': '其他',
   };
 
   String _typeName(String type) => _typeNames[type] ?? type;

@@ -48,9 +48,11 @@ const _typeIcons = {
 
 const _accountTypes = {
   '现金': 'cash',
-  '储蓄卡': 'savings',
+  '银行卡': 'savings',
   '信用卡': 'credit',
-  '电子钱包': 'ewallet',
+  '微信': 'wechat',
+  '支付宝': 'alipay',
+  '其他': 'other',
 };
 
 Color _typeColor(String type) => switch (type) {
