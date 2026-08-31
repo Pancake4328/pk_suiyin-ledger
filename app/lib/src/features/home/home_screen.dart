@@ -16,6 +16,7 @@ import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
+import '../categories/management_tabs_screen.dart';
 import '../goals/goal_progress_card.dart';
 import '../goals/goals_controller.dart';
 import '../goals/goals_providers.dart';
@@ -140,6 +141,15 @@ class HomeScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const SearchScreen(),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '分类/标签',
+            icon: const Icon(Icons.category),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ManagementTabsScreen(),
               ),
             ),
           ),
