@@ -35,7 +35,23 @@ class AssetsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('资产')),
       body: accounts.isEmpty
-          ? const Center(child: Text('还没有账户，点下方新建'))
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('还没有账户'),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const AddAccountDialog(),
+                    ),
+                    icon: const Icon(Icons.add),
+                    label: const Text('新建账户'),
+                  ),
+                ],
+              ),
+            )
           : ListView(
               padding: const EdgeInsets.all(12),
               children: [
