@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database_provider.dart';
 import '../auth/auth_providers.dart';
+import '../categories/categories_management_screen.dart';
+import '../tags/tags_management_screen.dart';
 import 'wipe_service.dart';
 
 /// 设置页：自动备份开关 + 一键清除。
@@ -17,6 +19,34 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(8),
         children: [
+          const Text('分类与标签', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          ListTile(
+            leading: const Icon(Icons.category_outlined),
+            title: const Text('分类管理'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('分类管理')),
+                  body: const CategoriesManagementScreen(),
+                ),
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.label_outline),
+            title: const Text('标签管理'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(title: const Text('标签管理')),
+                  body: const TagsManagementScreen(),
+                ),
+              ),
+            ),
+          ),
+          const Divider(),
           FutureBuilder<bool>(
             future: AutoBackupService.isEnabled(),
             builder: (context, snapshot) {
@@ -59,6 +89,36 @@ class SettingsScreen extends ConsumerWidget {
                 nav.pop();
                 messenger.showSnackBar(
                     const SnackBar(content: Text('已清除全部数据')));
+              }
+            },
+          ),
+          const Divider(),
+          const Text('账户', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          ListTile(
+            leading: const Icon(Icons.logout, color: Colors.red),
+            title: const Text('退出登录', style: TextStyle(color: Colors.red)),
+            onTap: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final nav = Navigator.of(context);
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('退出登录'),
+                  content: const Text('确定退出当前账号？'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('取消')),
+                    FilledButton(
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: const Text('退出')),
+                  ],
+                ),
+              );
+              if (ok == true) {
+                nav.popUntil((r) => r.isFirst);
+                ref.read(authControllerProvider.notifier).logout();
+                messenger.showSnackBar(const SnackBar(content: Text('已退出登录')));
               }
             },
           ),
