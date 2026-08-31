@@ -181,8 +181,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ).subtract(const Duration(microseconds: 1)),
           ),
           const SizedBox(height: 8),
-          AccountsOverview(journalId: journalId),
-          const SizedBox(height: 8),
           YearCompareChart(journalId: journalId),
           const SizedBox(height: 8),
           BudgetVsActualChart(journalId: journalId),
