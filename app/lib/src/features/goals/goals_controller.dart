@@ -43,6 +43,7 @@ class GoalsController extends Notifier<List<Goal>> {
           targetAmount: targetAmount,
           deadline: Value(deadline),
           icon: Value(icon),
+          createdAt: Value(DateTime.now()),
           accountId: Value(accountId),
         ));
     await load();
@@ -95,21 +96,25 @@ class GoalsController extends Notifier<List<Goal>> {
     }
   }
 
-  /// 定向流水累计：`#goal:<id>` 标记的收入与转入合计（accountId 非空时限定该账户）。
+  /// 目标进度：目标账户在「创建日 → 截止日（含）」内的 income/transfer_in 合计。
   static Future<int> progress(
     AppDatabase db,
     int goalId, {
     required int journalId,
     int? accountId,
   }) async {
+    final goal = await (db.select(db.goals)..where((t) => t.id.equals(goalId)))
+        .getSingleOrNull();
+    if (goal == null) return 0;
     final rows = await (db.select(db.transactions)
           ..where((t) => t.journalId.equals(journalId)))
         .get();
     var sum = 0;
     for (final row in rows) {
       if (row.type != 'income' && row.type != 'transfer_in') continue;
-      if (accountId != null && row.accountId != accountId) continue;
-      if (!row.note.contains('#goal:$goalId')) continue;
+      if (goal.accountId != null && row.accountId != goal.accountId) continue;
+      if (row.datetime.isBefore(goal.createdAt)) continue;
+      if (goal.deadline != null && row.datetime.isAfter(goal.deadline!)) continue;
       sum += row.amount;
     }
     return sum;
