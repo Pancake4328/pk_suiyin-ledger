@@ -158,7 +158,7 @@ class _BudgetVsActualChartState extends ConsumerState<BudgetVsActualChart> {
                 if (data.isEmpty) {
                   return const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: Text('暂无预算，前往设置（后续 M3.1 界面完善）')),
+                    child: Center(child: Text('暂无预算')),
                   );
                 }
                 return Column(
