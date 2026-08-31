@@ -16,7 +16,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(testingConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -44,6 +44,10 @@ SELECT id, tx_id, filename, mime, local_path, web_blob_key, size
 FROM attachments_old''');
             await migrator.database
                 .customStatement('DROP TABLE attachments_old');
+          }
+          if (from < 3) {
+            await migrator.database.customStatement(
+                "ALTER TABLE goals ADD COLUMN created_at TEXT NOT NULL DEFAULT '1970-01-01T00:00:00.000';");
           }
         },
       );
