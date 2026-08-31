@@ -8,9 +8,11 @@ import 'accounts_providers.dart';
 
 const _accountTypes = {
   '现金': 'cash',
-  '储蓄卡': 'savings',
+  '银行卡': 'savings',
   '信用卡': 'credit',
-  '电子钱包': 'ewallet',
+  '微信': 'wechat',
+  '支付宝': 'alipay',
+  '其他': 'other',
 };
 
 /// 账户管理页：列表（余额/停用标记）+ 编辑/新建对话框 + 停用切换 + 删除。
