@@ -1,14 +1,20 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../accounts/accounts_providers.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_management_screen.dart';
 import '../journals/journals_providers.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
+import 'attachment_store.dart';
 import 'search_screen.dart';
+import 'tx_edit_dialog.dart';
 
 const _ledgerTypeIcons = {
   'expense': '⬇️',
@@ -58,8 +64,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }
   }
 
-  /// 详情弹窗（R2b 将替换为完整版）；当前占位避免编译错误。
-  void _showDetail(BuildContext context, TransactionBrief t) {}
+  
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +226,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                 color: _ledgerTypeColor(t.type),
                               ),
                             ),
-                            onTap: () => _showDetail(context, t),
+                            onTap: () => showLedgerDetail(context, ref, t),
                           ),
                       ],
                     ],
@@ -273,4 +278,161 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }
     return result;
   }
+}
+
+/// 流水详情弹窗（与搜索页一致：字段+附件+编辑/删除）。顶层函数便于 Ledger 复用。
+Future<void> showLedgerDetail(
+    BuildContext context, WidgetRef ref, TransactionBrief t) async {
+  const typeNames = {
+    'expense': '支出',
+    'income': '收入',
+    'transfer': '转账',
+    'adjust': '调账',
+  };
+  final db = ref.read(databaseProvider);
+  final tagRefs = await (db.select(db.txTags)..where((q) => q.txId.equals(t.id)))
+      .get();
+  final tagNames = <String>[];
+  for (final r in tagRefs) {
+    final tag =
+        await (db.select(db.tags)..where((q) => q.id.equals(r.tagId)))
+            .getSingleOrNull();
+    if (tag != null) tagNames.add(tag.name);
+  }
+  final account = ref
+      .read(accountsControllerProvider)
+      .where((a) => a.id == t.accountId)
+      .firstOrNull;
+  final catNodes = ref.read(categoriesControllerProvider);
+  final categoryMap = <int, String>{
+    for (final node in _LedgerScreenState._flattenAll(catNodes))
+      node.category.id: node.category.name,
+  };
+  if (!context.mounted) return;
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(typeNames[t.type] ?? t.type),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _ledgerAmountText(t.type, t.amount),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          if (categoryMap[t.categoryId] != null)
+            Text('分类：${categoryMap[t.categoryId]}'),
+          if (account != null) Text('账户：${account.name}'),
+          if (tagNames.isNotEmpty) Text('标签：${tagNames.join('、')}'),
+          Text('时间：${DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)}'),
+          if (t.note.isNotEmpty) Text('备注：${t.note}'),
+          const SizedBox(height: 8),
+          FutureBuilder<List<AttachmentData>>(
+            future: AttachmentStore(ref.read(databaseProvider))
+                .listForTxWithBytes(t.id),
+            builder: (context, snapshot) {
+              final list = snapshot.data ?? const [];
+              if (list.isEmpty) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('附件：'),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final att in list)
+                        InkWell(
+                          onTap: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => Dialog(
+                              child: Image.memory(
+                                att.data ?? Uint8List(0),
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.memory(
+                              att.data ?? Uint8List(0),
+                              width: 72,
+                              height: 72,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox(width: 72, height: 72),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            final nav = Navigator.of(context);
+            final messenger = ScaffoldMessenger.of(context);
+            final ok = await showDialog<bool>(
+              context: ctx,
+              builder: (c) => AlertDialog(
+                title: const Text('删除流水'),
+                content: const Text('确定删除这笔流水？余额将自动回算。'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.of(c).pop(false),
+                      child: const Text('取消')),
+                  FilledButton(
+                      onPressed: () => Navigator.of(c).pop(true),
+                      child: const Text('删除')),
+                ],
+              ),
+            );
+            if (ok == true && context.mounted) {
+              nav.pop(); // 关详情
+              try {
+                await ref
+                    .read(transactionsControllerProvider.notifier)
+                    .delete(t.id);
+                messenger.showSnackBar(
+                    const SnackBar(content: Text('流水已删除')));
+              } on StateError catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text(e.message)));
+              }
+            }
+          },
+          child: const Text('删除'),
+        ),
+        TextButton(
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            try {
+              final row = await (db.select(db.transactions)
+                    ..where((q) => q.id.equals(t.id)))
+                  .getSingle();
+              if (!context.mounted) return;
+              await showDialog<void>(
+                context: context,
+                builder: (_) => TxEditDialog(tx: row),
+              );
+            } catch (e) {
+              messenger.showSnackBar(SnackBar(content: Text('加载失败：$e')));
+            }
+          },
+          child: const Text('编辑'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('关闭'),
+        ),
+      ],
+    ),
+  );
 }
