@@ -19,6 +19,8 @@ dependencies:
   fl_chart: ^1.2.0
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   flutter_riverpod: ^2.6.1
   image_picker: ^1.2.3
   intl: ^0.20.3
