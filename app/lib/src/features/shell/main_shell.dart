@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../accounts/accounts_management_screen.dart';
+import '../accounts/assets_screen.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 import '../reports/reports_screen.dart';
@@ -24,7 +24,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       LedgerScreen(), // 账单
       ReportsScreen(), // 洞察（P4 并入预算/目标）
       QuickEntryScreen(), // 记账（P3 实做）
-      AccountsManagementScreen(), // 资产（P3 换 AssetsScreen）
+      AssetsScreen(), // 资产（P3 实做）
       SettingsScreen(), // 设置（P4 扩充分类/标签/退出）
     ];
     return Scaffold(
