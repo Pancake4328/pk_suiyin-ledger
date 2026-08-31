@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../accounts/accounts_management_screen.dart';
-import '../home/home_screen.dart';
+import '../transactions/ledger_screen.dart';
 import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
 
 /// 底部胶囊导航主壳：五页（账单/洞察/记账/资产/设置）。
-/// P1 临时接入：账单=HomeScreen、洞察=ReportsScreen、资产=AccountsManagementScreen、设置=SettingsScreen；记账=占位页（P3 实做）。
+/// P1 临时接入：账单=LedgerScreen（P2b 实做）、洞察=ReportsScreen、资产=AccountsManagementScreen、设置=SettingsScreen；记账=占位页（P3 实做）。
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -21,7 +21,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     const pages = <Widget>[
-      HomeScreen(), // 账单（P1 临时；P2 换 LedgerScreen）
+      LedgerScreen(), // 账单
       ReportsScreen(), // 洞察（P4 并入预算/目标）
       _PlaceholderPage(icon: Icons.add_circle_outline, title: '记账页（P3 实做）'),
       AccountsManagementScreen(), // 资产（P3 换 AssetsScreen）
