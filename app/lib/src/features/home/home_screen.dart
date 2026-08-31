@@ -323,9 +323,16 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           if (goals.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text('暂无目标'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => GoalCreateDialog(),
+                ),
+                icon: const Icon(Icons.add),
+                label: const Text('新建目标'),
+              ),
             )
           else
             ...goals.map(
@@ -852,6 +859,122 @@ initialBalance:
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Text('确认'),
+        ),
+      ],
+    );
+  }
+}
+
+/// 新建存钱目标对话框（名称/金额/图标；账户与期限可选，暂不提供）。
+class GoalCreateDialog extends ConsumerStatefulWidget {
+  const GoalCreateDialog({super.key});
+
+  @override
+  ConsumerState<GoalCreateDialog> createState() => _GoalCreateDialogState();
+}
+
+class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _amountCtrl;
+  late final TextEditingController _iconCtrl;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController();
+    _amountCtrl = TextEditingController();
+    _iconCtrl = TextEditingController(text: '🎯');
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _amountCtrl.dispose();
+    _iconCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('请输入目标名称')));
+      return;
+    }
+    final amountYuan = double.tryParse(_amountCtrl.text.trim());
+    if (amountYuan == null || amountYuan <= 0) {
+      messenger.showSnackBar(const SnackBar(content: Text('请输入正确的目标金额')));
+      return;
+    }
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) {
+      messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      await ref.read(goalsControllerProvider.notifier).create(
+            journalId: journalId,
+            name: name,
+            targetAmount: (amountYuan * 100).round(),
+            icon: _iconCtrl.text.trim().isEmpty ? '🎯' : _iconCtrl.text.trim(),
+          );
+      if (mounted) Navigator.of(context).pop();
+      messenger.showSnackBar(const SnackBar(content: Text('目标已创建')));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('新建目标'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                  labelText: '名称', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _amountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                  labelText: '目标金额（元）', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _iconCtrl,
+              decoration: const InputDecoration(
+                  labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: _submitting ? null : _submit,
+          child: _submitting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2))
+              : const Text('保存'),
         ),
       ],
     );
