@@ -106,6 +106,7 @@ void main() {
   test('存钱目标进度：定向流水累计 + 干扰流水排除 + 达成 100%', () async {
     await register();
     final accountB = await createAccount('B');
+    final accountA = await createAccount('A');
     final goalId = await goals.create(
       journalId: journalId,
       name: '新手机',
@@ -128,9 +129,9 @@ void main() {
         accountId: accountB, type: 'transfer_in', amount: 30000, note: '转存 #goal:$goalId');
     await insertTx(
         accountId: accountB, type: 'income', amount: 10000, note: '#goal:$goalId 10月');
-    // 干扰流水：不命中
+    // 干扰流水：非目标账户（A）不计入
     await insertTx(
-        accountId: accountB, type: 'income', amount: 5000, note: '普通收入');
+        accountId: accountA, type: 'income', amount: 5000, note: '普通收入');
 
     var progress = await GoalsController.progress(
       db,

@@ -4,13 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
+import '../accounts/accounts_providers.dart';
 import '../budgets/budget_progress_card.dart';
 import '../budgets/budgets_management_screen.dart';
 import '../budgets/budgets_providers.dart';
 import '../goals/goal_progress_card.dart';
 import '../goals/goals_controller.dart';
 import '../goals/goals_providers.dart';
-import '../home/home_screen.dart' show GoalCreateDialog;
+import '../goals/goal_create_dialog.dart' show GoalCreateDialog;
 import '../../shared/report_cache.dart';
 import '../../shared/time_range_selector.dart';
 import '../import_export/alipay_import_panel.dart';
@@ -274,8 +275,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             journalId: g.journalId,
             accountId: g.accountId,
           ),
-          builder: (context, snapshot) =>
+          builder: (context, snapshot) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_accountNameOf(g.accountId)} · 截止 ${_deadlineOf(g.deadline)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               GoalProgressCard(goal: g, progress: snapshot.data ?? 0),
+            ],
+          ),
         ),
       if (journalId == null)
         const SizedBox.shrink()
@@ -295,5 +304,19 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
         ),
     ];
+  }
+
+  String _accountNameOf(int? accountId) {
+    if (accountId == null) return '未绑定账户';
+    final account = ref
+        .read(accountsControllerProvider)
+        .where((a) => a.id == accountId)
+        .firstOrNull;
+    return account?.name ?? '未知账户';
+  }
+
+  String _deadlineOf(DateTime? deadline) {
+    if (deadline == null) return '未设';
+    return DateFormat('yyyy-MM-dd').format(deadline);
   }
 }
