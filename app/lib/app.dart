@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/features/auth/auth_providers.dart';
@@ -19,6 +20,9 @@ class App extends ConsumerWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('zh'), Locale('en')],
+      locale: const Locale('zh'),
       home: authState.isLoggedIn ? const HomeScreen() : const LoginScreen(),
     );
   }
