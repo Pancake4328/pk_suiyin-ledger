@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../accounts/accounts_management_screen.dart';
 import '../transactions/ledger_screen.dart';
+import '../transactions/quick_entry_screen.dart';
 import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
 
-/// 底部胶囊导航主壳：五页（账单/洞察/记账/资产/设置）。
-/// P1 临时接入：账单=LedgerScreen（P2b 实做）、洞察=ReportsScreen、资产=AccountsManagementScreen、设置=SettingsScreen；记账=占位页（P3 实做）。
+/// 底部胶囊导航主壳：五页（账单/洞察/记账/资产/设置）。P2 账单实做；P3 记账实做。
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -23,7 +23,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     const pages = <Widget>[
       LedgerScreen(), // 账单
       ReportsScreen(), // 洞察（P4 并入预算/目标）
-      _PlaceholderPage(icon: Icons.add_circle_outline, title: '记账页（P3 实做）'),
+      QuickEntryScreen(), // 记账（P3 实做）
       AccountsManagementScreen(), // 资产（P3 换 AssetsScreen）
       SettingsScreen(), // 设置（P4 扩充分类/标签/退出）
     ];
@@ -92,27 +92,6 @@ class _MainShellState extends ConsumerState<MainShell> {
             Text(label, style: TextStyle(fontSize: 11, color: color)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.icon, required this.title});
-
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 56, color: Theme.of(context).colorScheme.outline),
-          const SizedBox(height: 12),
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ],
       ),
     );
   }
