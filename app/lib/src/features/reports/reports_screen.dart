@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
 import '../budgets/budget_progress_card.dart';
+import '../budgets/budgets_management_screen.dart';
 import '../budgets/budgets_providers.dart';
 import '../goals/goal_progress_card.dart';
 import '../goals/goals_controller.dart';
@@ -189,6 +190,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           const SizedBox(height: 8),
           // 存钱目标（并入：原主页「存钱目标」区）
           ..._buildGoalSection(context),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const BudgetsManagementScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.tune),
+            label: const Text('预算设置'),
+          ),
         ],
       ),
     );
