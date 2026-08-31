@@ -61,10 +61,12 @@ class SearchResultRow {
 /// 关键字：note 含 '%kw%' 或分类名含、或标签名含。
 /// 时间/金额区间、账户/账本/分类/标签/类型精确过滤，结果按 datetime 倒序、再按 id 倒序。
 class TransactionSearch {
+  /// [limit] 默认 200 条上限，防止大结果集渲染卡顿；调用方可传入更大/更小值。
   static Future<List<SearchResultRow>> search(
     AppDatabase db,
-    SearchCriteria c,
-  ) async {
+    SearchCriteria c, {
+    int limit = 200,
+  }) async {
     final base = db.select(db.transactions).join([
       leftOuterJoin(
         db.categories,
@@ -161,6 +163,6 @@ class TransactionSearch {
         tags: tagName == null ? const [] : [tagName],
       );
     }
-    return byId.values.toList();
+    return byId.values.take(limit).toList();
   }
 }

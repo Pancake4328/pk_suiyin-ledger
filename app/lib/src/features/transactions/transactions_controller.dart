@@ -54,20 +54,25 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
   @override
   List<TransactionBrief> build() => const [];
 
-  /// 当前账本流水按 datetime 倒序（搜索 M2.6 实现）。
-  Future<void> load() async {
+  /// 当前账本流水按 datetime 倒序（搜索 M2.6 实现）；limit/offset 可选分页，不传即全量。
+  Future<void> load({int? limit, int? offset}) async {
     final journalId = _currentJournalId;
     if (journalId == null) {
       state = const [];
       return;
     }
-    final rows = await (_db.select(_db.transactions)
+    final query = _db.select(_db.transactions)
           ..where((t) => t.journalId.equals(journalId))
           ..orderBy([
             (t) => OrderingTerm.desc(t.datetime),
             (t) => OrderingTerm.desc(t.id),
-          ]))
-        .get();
+          ]);
+    if (limit != null) {
+      query
+        ..limit(limit)
+        ..offset(offset ?? 0);
+    }
+    final rows = await query.get();
     state = rows.map(TransactionBrief.fromTransaction).toList();
   }
 
