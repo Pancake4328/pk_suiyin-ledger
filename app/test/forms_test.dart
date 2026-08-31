@@ -15,7 +15,6 @@ import 'package:bookkeeping_app/src/features/categories/categories_controller.da
 import 'package:bookkeeping_app/src/features/categories/categories_providers.dart';
 import 'package:bookkeeping_app/src/features/journals/journals_controller.dart';
 import 'package:bookkeeping_app/src/features/journals/journals_providers.dart';
-import 'package:bookkeeping_app/src/features/transactions/transactions_controller.dart';
 import 'package:bookkeeping_app/src/features/transactions/transactions_providers.dart';
 
 class FakePathProviderPlatform extends PathProviderPlatform {
