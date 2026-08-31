@@ -68,9 +68,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
             (t) => OrderingTerm.desc(t.id),
           ]);
     if (limit != null) {
-      query
-        ..limit(limit)
-        ..offset(offset ?? 0);
+      query..limit(limit, offset: offset ?? 0);
     }
     final rows = await query.get();
     state = rows.map(TransactionBrief.fromTransaction).toList();
