@@ -5,6 +5,7 @@ import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/money_aggregator.dart';
+import '../../shared/report_cache.dart';
 
 /// 月度收支总览数据（纯数据类，可测试）。
 class MonthlyOverviewData {
@@ -95,10 +96,14 @@ class MonthlyOverviewCard extends ConsumerWidget {
     }
     final db = ref.watch(databaseProvider);
     return FutureBuilder<MonthlyOverviewData>(
-      future: MonthlyOverviewData.compute(
-        db,
-        journalId: journalId,
-        month: month,
+      future: cachedReportAggregate(
+        reportCacheKey('monthly', journalId,
+            year: month.year, month: month.month),
+        () => MonthlyOverviewData.compute(
+          db,
+          journalId: journalId,
+          month: month,
+        ),
       ),
       builder: (context, snapshot) {
         if (snapshot.hasError) {

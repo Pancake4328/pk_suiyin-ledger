@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
+import '../../shared/report_cache.dart';
 import '../../shared/time_range_selector.dart';
 import '../import_export/alipay_import_panel.dart';
 import '../import_export/excel_import_panel.dart';
@@ -12,6 +13,7 @@ import '../import_export/export_service.dart';
 import '../import_export/import_panel.dart';
 import '../import_export/wechat_import_panel.dart';
 import '../journals/journals_providers.dart';
+import '../transactions/transactions_providers.dart';
 import 'accounts_overview.dart';
 import 'budget_vs_actual_chart.dart';
 import 'category_pie_chart.dart';
@@ -85,6 +87,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     _ensureJournalsLoaded();
+    ref.listen(transactionsControllerProvider, (prev, next) {
+      reportCache.clear();
+    });
     final journalController = ref.read(journalsControllerProvider.notifier);
     final journals = ref.watch(journalsControllerProvider);
     final journalId = journalController.currentJournalId;
