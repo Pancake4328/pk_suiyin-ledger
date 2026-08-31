@@ -20,7 +20,6 @@ import '../import_export/import_panel.dart';
 import '../import_export/wechat_import_panel.dart';
 import '../journals/journals_providers.dart';
 import '../transactions/transactions_providers.dart';
-import 'accounts_overview.dart';
 import 'budget_vs_actual_chart.dart';
 import 'category_pie_chart.dart';
 import 'monthly_overview_card.dart';
@@ -180,8 +179,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               1,
             ).subtract(const Duration(microseconds: 1)),
           ),
-          const SizedBox(height: 8),
-          AccountsOverview(journalId: journalId),
           const SizedBox(height: 8),
           YearCompareChart(journalId: journalId),
           const SizedBox(height: 8),
