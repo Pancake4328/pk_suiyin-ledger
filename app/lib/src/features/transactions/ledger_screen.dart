@@ -172,7 +172,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 InkWell(
                   onTap: _pickMonth,
                   child: Text(
-                    '${_month.year}-${_month.month.toString().padLeft(2, '0')}',
+                    '${_month.month}月',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
