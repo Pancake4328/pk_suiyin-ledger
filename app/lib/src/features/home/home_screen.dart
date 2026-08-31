@@ -24,6 +24,8 @@ import '../goals/goals_providers.dart';
 import '../journals/journals_management_screen.dart';
 import '../journals/journals_providers.dart';
 import '../reports/reports_screen.dart';
+import '../settings/settings_screen.dart';
+import '../settings/wipe_service.dart';
 import '../transactions/search_screen.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/attachment_store.dart';
@@ -76,6 +78,10 @@ class HomeScreen extends ConsumerWidget {
       await ref.read(transactionsControllerProvider.notifier).load();
       await ref.read(budgetsControllerProvider.notifier).load();
       await ref.read(goalsControllerProvider.notifier).load();
+      final backupDb = ref.read(databaseProvider);
+      if (await AutoBackupService.isEnabled()) {
+        await AutoBackupService(backupDb).runOnce();
+      }
     });
   }
 
@@ -175,6 +181,15 @@ class HomeScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const ReportsScreen(),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '设置',
+            icon: const Icon(Icons.settings),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SettingsScreen(),
               ),
             ),
           ),
