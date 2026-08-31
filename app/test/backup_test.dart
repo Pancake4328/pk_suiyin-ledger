@@ -132,7 +132,7 @@ void main() {
       final bytes = await backup.exportBackup();
 
       expect(bytes, isNotEmpty);
-      final archive = ZipDecoder().decodeBytes(bytes)!;
+      final archive = ZipDecoder().decodeBytes(bytes);
       final names = [for (final f in archive.files) f.name];
       expect(names, contains('data.json'));
       final attEntries = names
@@ -272,7 +272,7 @@ void main() {
       final backup = BackupService(db);
       final bytes = await backup.exportBackup();
 
-      final archive = ZipDecoder().decodeBytes(bytes)!;
+      final archive = ZipDecoder().decodeBytes(bytes);
       final dataFile = archive.files.firstWhere((f) => f.name == 'data.json');
       final map = jsonDecode(utf8.decode(_content(dataFile)))
           as Map<String, dynamic>;
