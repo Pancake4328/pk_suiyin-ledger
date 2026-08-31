@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/database.dart';
-import '../auth/auth_providers.dart';
 import 'journals_controller.dart';
 import 'journals_providers.dart';
 
@@ -40,7 +38,7 @@ class JournalsManagementScreen extends ConsumerWidget {
                           tooltip: '切换当前',
                           icon: const Icon(Icons.swap_horiz),
                           onPressed: () {
-                            controller.setCurrent(j.id);
+                            controller.setCurrentJournal(j.id);
                             ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('已切换到「${j.name}」')));
                           },
@@ -108,7 +106,7 @@ class JournalEditDialog extends ConsumerStatefulWidget {
   const JournalEditDialog({super.key, required this.controller, this.journal});
 
   final JournalsController controller;
-  final Journal? journal;
+  final JournalBrief? journal;
 
   @override
   ConsumerState<JournalEditDialog> createState() => _JournalEditDialogState();
@@ -150,14 +148,8 @@ class _JournalEditDialogState extends ConsumerState<JournalEditDialog> {
           icon: _iconCtrl.text.trim().isEmpty ? null : _iconCtrl.text.trim(),
         );
       } else {
-        final user = ref.read(authControllerProvider).user;
-        if (user == null) {
-          messenger.showSnackBar(const SnackBar(content: Text('未登录')));
-          return;
-        }
         await widget.controller.create(
-          ownerUserId: user.id,
-          name: _nameCtrl.text.trim(),
+          _nameCtrl.text.trim(),
           icon: _iconCtrl.text.trim().isEmpty ? '📒' : _iconCtrl.text.trim(),
         );
       }
