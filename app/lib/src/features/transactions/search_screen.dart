@@ -475,6 +475,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         actions: [
           TextButton(
             onPressed: () async {
+              final nav = Navigator.of(context);
+              final messenger = ScaffoldMessenger.of(context);
               final ok = await showDialog<bool>(
                 context: ctx,
                 builder: (c) => AlertDialog(
@@ -491,9 +493,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
               );
               if (ok == true) {
-                final nav = Navigator.of(context);
-                final messenger = ScaffoldMessenger.of(context);
-                nav.pop(); // 关详情（同步，await 前）
+                nav.pop(); // 关详情
                 try {
                   await ref.read(transactionsControllerProvider.notifier).delete(row.id);
                   messenger.showSnackBar(
