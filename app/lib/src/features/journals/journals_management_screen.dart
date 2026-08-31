@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'journals_controller.dart';
 import 'journals_providers.dart';
+import '../accounts/accounts_providers.dart';
+import '../transactions/transactions_providers.dart';
+import '../budgets/budgets_providers.dart';
+import '../goals/goals_providers.dart';
+import '../categories/categories_providers.dart';
 
 /// 账本管理页：列表（名称/图标/默认标记/当前标记），新建/编辑/切换/删除。
 class JournalsManagementScreen extends ConsumerWidget {
@@ -37,8 +42,14 @@ class JournalsManagementScreen extends ConsumerWidget {
                         IconButton(
                           tooltip: '切换当前',
                           icon: const Icon(Icons.swap_horiz),
-                          onPressed: () {
+                          onPressed: () async {
                             controller.setCurrentJournal(j.id);
+                            await ref.read(journalsControllerProvider.notifier).load();
+                            await ref.read(accountsControllerProvider.notifier).load();
+                            await ref.read(transactionsControllerProvider.notifier).load();
+                            await ref.read(budgetsControllerProvider.notifier).load();
+                            await ref.read(goalsControllerProvider.notifier).load();
+                            await ref.read(categoriesControllerProvider.notifier).load();
                             ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('已切换到「${j.name}」')));
                           },
