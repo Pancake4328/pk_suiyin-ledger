@@ -120,7 +120,14 @@ class HomeScreen extends ConsumerWidget {
     final goals = ref.watch(goalsControllerProvider);
     final db = ref.read(databaseProvider);
 
-    final journalName = journals.isEmpty ? '记账' : journals.first.name;
+    final journalCtrl =
+        ref.read(journalsControllerProvider.notifier);
+    final journalName = journals.isEmpty
+        ? '记账'
+        : (journals.firstWhere(
+            (j) => j.id == journalCtrl.currentJournalId,
+            orElse: () => journals.first,
+          )).name;
 
     final totalAssets = accounts.fold<int>(0, (sum, a) => sum + a.balance);
 
