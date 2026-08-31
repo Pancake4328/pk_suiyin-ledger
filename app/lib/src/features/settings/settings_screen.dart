@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database_provider.dart';
-import '../auth/auth_controller.dart';
 import '../auth/auth_providers.dart';
 import 'wipe_service.dart';
 
