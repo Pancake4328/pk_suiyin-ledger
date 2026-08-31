@@ -27,6 +27,7 @@ import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/wipe_service.dart';
 import '../transactions/search_screen.dart';
+import '../transactions/tx_edit_dialog.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/attachment_store.dart';
 
@@ -97,6 +98,153 @@ class HomeScreen extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (_) => const AddTransactionDialog(),
+    );
+  }
+
+  /// 近期流水点击查看详情（与搜索页一致：字段+附件+编辑/删除）。
+  Future<void> _showTxDetail(
+      BuildContext context, WidgetRef ref, int txId) async {
+    const typeNames = {
+      'expense': '支出',
+      'income': '收入',
+      'transfer': '转账',
+      'adjust': '调账',
+    };
+    final db = ref.read(databaseProvider);
+    final tx = await (db.select(db.transactions)
+          ..where((t) => t.id.equals(txId)))
+        .getSingleOrNull();
+    if (tx == null || !context.mounted) return;
+    final categoryMap = <int, CategoryNode>{
+      for (final node in ref.read(categoriesControllerProvider)) ..._flatten(node),
+    };
+    final tagRefs = await (db.select(db.txTags)
+          ..where((t) => t.txId.equals(txId)))
+        .get();
+    final tagNames = <String>[];
+    for (final r in tagRefs) {
+      final tag =
+          await (db.select(db.tags)..where((t) => t.id.equals(r.tagId)))
+              .getSingleOrNull();
+      if (tag != null) tagNames.add(tag.name);
+    }
+    final account = ref
+        .read(accountsControllerProvider)
+        .where((a) => a.id == tx.accountId)
+        .firstOrNull;
+    if (!context.mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(typeNames[tx.type] ?? tx.type),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _amountText(tx.type, tx.amount),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            if (categoryMap[tx.categoryId] != null)
+              Text('分类：${categoryMap[tx.categoryId]!.category.name}'),
+            if (account != null) Text('账户：${account.name}'),
+            if (tagNames.isNotEmpty) Text('标签：${tagNames.join('、')}'),
+            Text('时间：${DateFormat('yyyy-MM-dd HH:mm').format(tx.datetime)}'),
+            if (tx.note.isNotEmpty) Text('备注：${tx.note}'),
+            const SizedBox(height: 8),
+            FutureBuilder<List<AttachmentData>>(
+              future: AttachmentStore(ref.read(databaseProvider))
+                  .listForTxWithBytes(txId),
+              builder: (context, snapshot) {
+                final list = snapshot.data ?? const [];
+                if (list.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('附件：'),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final att in list)
+                          InkWell(
+                            onTap: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => Dialog(
+                                child: Image.memory(
+                                  att.data ?? Uint8List(0),
+                                  fit: BoxFit.contain,
+                                ),
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.memory(
+                                att.data ?? Uint8List(0),
+                                width: 72,
+                                height: 72,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox(
+                                    width: 72, height: 72),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              final nav = Navigator.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+              final ok = await showDialog<bool>(
+                context: ctx,
+                builder: (c) => AlertDialog(
+                  title: const Text('删除流水'),
+                  content: const Text('确定删除这笔流水？余额将自动回算。'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(c).pop(false),
+                        child: const Text('取消')),
+                    FilledButton(
+                        onPressed: () => Navigator.of(c).pop(true),
+                        child: const Text('删除')),
+                  ],
+                ),
+              );
+              if (ok == true) {
+                nav.pop(); // 关详情
+                try {
+                  await ref.read(transactionsControllerProvider.notifier).delete(txId);
+                  messenger.showSnackBar(
+                      const SnackBar(content: Text('流水已删除')));
+                } on StateError catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                }
+              }
+            },
+            child: const Text('删除'),
+          ),
+          TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => TxEditDialog(tx: tx),
+            ),
+            child: const Text('编辑'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -382,6 +530,7 @@ class HomeScreen extends ConsumerWidget {
                     color: _typeColor(t.type),
                   ),
                 ),
+                onTap: () => _showTxDetail(context, ref, t.id),
               ),
             ),
         ],
