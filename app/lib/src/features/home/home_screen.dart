@@ -417,6 +417,8 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
   int? _accountId;
   int? _categoryId;
   bool _submitting = false;
+  final _selectedTagIds = <int>{};
+  DateTime _selectedDate = DateTime.now();
   final _pendingAttachments = <AttachmentData>[];
   AttachmentStore? _attachmentStore;
   bool _picking = false;
@@ -461,8 +463,10 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
             type: _type,
             amount: _parseYuanToFen(_amountCtrl.text) ?? 0,
             categoryId: categoryId,
-            datetime: DateTime.now(),
+            datetime: _selectedDate,
             note: _noteCtrl.text.trim(),
+            tagIds:
+                _selectedTagIds.isEmpty ? null : _selectedTagIds.toList(),
           );
       for (final att in _pendingAttachments) {
         await _attachmentStore!.attachToTx(att.id, tx.id);
@@ -565,6 +569,38 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
                 },
               ),
               const SizedBox(height: 16),
+              InkWell(
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _selectedDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2100),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() {
+                      _selectedDate = DateTime(
+                        picked.year,
+                        picked.month,
+                        picked.day,
+                        _selectedDate.hour,
+                        _selectedDate.minute,
+                      );
+                    });
+                  }
+                },
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: '日期',
+                    border: OutlineInputBorder(),
+                  ),
+                  child: Text(
+                    DateFormat('yyyy-MM-dd HH:mm').format(_selectedDate),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               DropdownButtonFormField<int>(
                 initialValue: _accountId,
                 decoration: const InputDecoration(
@@ -599,6 +635,31 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
                   labelText: '备注（可选）',
                   border: OutlineInputBorder(),
                 ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('标签（可多选）',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final tag in ref.watch(tagsControllerProvider))
+                    FilterChip(
+                      label: Text(tag.name),
+                      selected: _selectedTagIds.contains(tag.id),
+                      onSelected: (sel) => setState(() {
+                        if (sel) {
+                          _selectedTagIds.add(tag.id);
+                        } else {
+                          _selectedTagIds.remove(tag.id);
+                        }
+                      }),
+                    ),
+                ],
               ),
               const SizedBox(height: 8),
               Align(
