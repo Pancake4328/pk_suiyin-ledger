@@ -32,7 +32,15 @@ class TrendChart extends ConsumerStatefulWidget {
 }
 
 class _TrendChartState extends ConsumerState<TrendChart> {
-  TrendGranularity _granularity = TrendGranularity.month;
+  TrendGranularity _granularity = TrendGranularity.day;
+
+  late Future<List<TrendPoint>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
 
   Future<List<TrendPoint>> _load() {
     return cachedReportAggregate(
@@ -102,12 +110,14 @@ class _TrendChartState extends ConsumerState<TrendChart> {
                 ),
               ],
               selected: {_granularity},
-              onSelectionChanged: (selection) =>
-                  setState(() => _granularity = selection.first),
+              onSelectionChanged: (selection) => setState(() {
+                _granularity = selection.first;
+                _future = _load();
+              }),
             ),
             const SizedBox(height: 12),
             FutureBuilder<List<TrendPoint>>(
-              future: _load(),
+              future: _future,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Text('加载失败：${snapshot.error}');
