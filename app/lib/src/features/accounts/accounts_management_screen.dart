@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/database_provider.dart';
 import '../journals/journals_providers.dart';
 import '../../shared/amount_format.dart';
 import 'accounts_controller.dart';
@@ -124,17 +123,27 @@ class AccountEditDialog extends ConsumerStatefulWidget {
 }
 
 class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
-  late final bool _isEdit = widget.account != null;
+  late final bool _isEdit;
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameCtrl =
-      TextEditingController(text: widget.account?.name ?? '');
-  late final TextEditingController _balanceCtrl = TextEditingController();
-  late final TextEditingController _cardNoCtrl = TextEditingController();
-  late final TextEditingController _iconCtrl =
-      TextEditingController(text: widget.account?.icon ?? '💳');
-  String _type = widget.account?.type ?? 'cash';
-  bool _active = widget.account?.active ?? true;
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _balanceCtrl;
+  late final TextEditingController _cardNoCtrl;
+  late final TextEditingController _iconCtrl;
+  String _type = 'cash';
+  bool _active = true;
   bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _isEdit = widget.account != null;
+    _nameCtrl = TextEditingController(text: widget.account?.name ?? '');
+    _balanceCtrl = TextEditingController();
+    _cardNoCtrl = TextEditingController();
+    _iconCtrl = TextEditingController(text: widget.account?.icon ?? '💳');
+    _type = widget.account?.type ?? 'cash';
+    _active = widget.account?.active ?? true;
+  }
 
   @override
   void dispose() {
@@ -180,7 +189,7 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
           journalId: journalId,
           name: _nameCtrl.text.trim(),
           type: _type,
-          icon: _iconCtrl.text.trim().isEmpty ? null : _iconCtrl.text.trim(),
+          icon: _iconCtrl.text.trim().isEmpty ? '💳' : _iconCtrl.text.trim(),
           initialBalance:
               _balanceCtrl.text.trim().isEmpty ? 0 : _parseYuanToFen(_balanceCtrl.text) ?? 0,
           cardNo: _cardNoCtrl.text.trim().isEmpty
