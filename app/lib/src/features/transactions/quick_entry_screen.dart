@@ -23,7 +23,10 @@ int? _parseYuanToFen(String text) {
 
 /// 记账页（改版 P3）：金额/类型（支出·收入·调账）/账户/分类/日期/标签/备注/附件。
 class QuickEntryScreen extends ConsumerStatefulWidget {
-  const QuickEntryScreen({super.key});
+  const QuickEntryScreen({super.key, this.initialType});
+
+  /// 预设类型（如资产页调账入口传 'adjust'）。
+  final String? initialType;
 
   @override
   ConsumerState<QuickEntryScreen> createState() => _QuickEntryScreenState();
@@ -33,7 +36,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
-  String _type = 'expense';
+  late String _type;
   int? _accountId;
   int? _categoryId;
   bool _submitting = false;
@@ -42,6 +45,12 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   final _pendingAttachments = <AttachmentData>[];
   AttachmentStore? _attachmentStore;
   bool _picking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _type = widget.initialType ?? 'expense';
+  }
 
   @override
   void dispose() {
