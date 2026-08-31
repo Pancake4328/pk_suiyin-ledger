@@ -50,6 +50,8 @@ class LedgerScreen extends ConsumerStatefulWidget {
 
 class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+  int? _filterTagId;
+  Set<int> _filterTxIds = const {};
 
   Future<void> _pickMonth() async {
     final now = DateTime.now();
@@ -66,7 +68,19 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }
   }
 
-  
+  Future<void> _selectTag(int? tagId) async {
+    setState(() => _filterTagId = tagId);
+    if (tagId == null) {
+      setState(() => _filterTxIds = const {});
+      return;
+    }
+    final db = ref.read(databaseProvider);
+    final rows = await (db.select(db.txTags)
+          ..where((t) => t.tagId.equals(tagId)))
+        .get();
+    if (!mounted) return;
+    setState(() => _filterTxIds = {for (final r in rows) r.txId});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,10 +105,13 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         .where((t) =>
             t.datetime.year == _month.year && t.datetime.month == _month.month)
         .toList();
+    final visibleTx = _filterTagId == null
+        ? monthTx
+        : monthTx.where((t) => _filterTxIds.contains(t.id)).toList();
 
     var income = 0;
     var expense = 0;
-    for (final t in monthTx) {
+    for (final t in visibleTx) {
       if (t.type == 'income' || t.type == 'transfer_in') {
         income += t.amount;
       } else if (t.type == 'expense' || t.type == 'transfer_out') {
@@ -104,7 +121,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final balance = income - expense;
 
     final byDay = <String, List<TransactionBrief>>{};
-    for (final t in monthTx) {
+    for (final t in visibleTx) {
       final key = DateFormat('yyyy-MM-dd').format(t.datetime);
       byDay.putIfAbsent(key, () => []).add(t);
     }
@@ -177,9 +194,30 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
               ],
             ),
           ),
+          if (ref.watch(tagsControllerProvider).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ChoiceChip(
+                    label: const Text('全部'),
+                    selected: _filterTagId == null,
+                    onSelected: (_) => _selectTag(null),
+                  ),
+                  for (final tag in ref.watch(tagsControllerProvider))
+                    ChoiceChip(
+                      label: Text(tag.name),
+                      selected: _filterTagId == tag.id,
+                      onSelected: (_) => _selectTag(tag.id),
+                    ),
+                ],
+              ),
+            ),
           const Divider(height: 1),
           Expanded(
-            child: monthTx.isEmpty
+            child: visibleTx.isEmpty
                 ? const Center(child: Text('本月暂无流水'))
                 : ListView(
                     padding: const EdgeInsets.symmetric(vertical: 4),
