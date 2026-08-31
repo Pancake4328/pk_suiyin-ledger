@@ -21,11 +21,11 @@ int? _parseYuanToFen(String text) {
   return (value * 100).round();
 }
 
-/// 记账页（改版 P3）：金额/类型（支出·收入·调账）/账户/分类/日期/标签/备注/附件。
+/// 记账页（二次 S3 流程改版）：三步向导 — ① 选类型（支出/收入/调账）→ ② 选分类（随类型自动更新）→ ③ 填单（金额/日期/账户/标签/备注/附件）→ 保存。
 class QuickEntryScreen extends ConsumerStatefulWidget {
   const QuickEntryScreen({super.key, this.initialType});
 
-  /// 预设类型（如资产页调账入口传 'adjust'）。
+  /// 预设类型（资产页调账入口传 'adjust'）。
   final String? initialType;
 
   @override
@@ -46,10 +46,22 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   AttachmentStore? _attachmentStore;
   bool _picking = false;
 
+  /// 向导步骤：0=类型选择，1=分类选择，2=填单保存。
+  int _step = 0;
+
+  static const _typeMeta = {
+    'expense': ('支出', Icons.south_west, '记录花销，计入支出分类'),
+    'income': ('收入', Icons.north_east, '记录进账，计入收入分类'),
+    'adjust': ('调账', Icons.repeat, '余额调整（可不选分类）'),
+  };
+
   @override
   void initState() {
     super.initState();
     _type = widget.initialType ?? 'expense';
+    if (widget.initialType == 'adjust') {
+      _step = 1; // 调账跳过分类步骤直达表单
+    }
   }
 
   @override
@@ -72,11 +84,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ...node.children.expand((c) => _allOf(c)),
       ];
 
-  /// 保存成功后重置表单（新一笔记账开始）。
+  String get _typeLabel => _typeMeta[_type]!.$1;
+
   void _resetForm() {
     _amountCtrl.clear();
     _noteCtrl.clear();
-    _type = 'expense';
     _accountId = null;
     _categoryId = null;
     _selectedTagIds.clear();
@@ -112,12 +124,15 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       for (final att in _pendingAttachments) {
         await _attachmentStore!.attachToTx(att.id, tx.id);
       }
-      // 联动刷新（主页/账单/资产可见数据即时更新）
       await ref.read(accountsControllerProvider.notifier).load();
       await ref.read(transactionsControllerProvider.notifier).load();
       await ref.read(budgetsControllerProvider.notifier).load();
       messenger.showSnackBar(const SnackBar(content: Text('记账成功')));
-      setState(_resetForm);
+      setState(() {
+        _step = 0;
+        _type = 'expense';
+        _resetForm();
+      });
     } on StateError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
@@ -161,203 +176,295 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: _step > 0
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => setState(
+                    () => _step = _step == 2 && _type != 'adjust' ? 1 : 0),
+              )
+            : null,
+        title: Text(
+            _step == 0 ? '记一笔' : (_step == 1 ? '选择分类' : '记一笔')),
+      ),
+      body: switch (_step) {
+        0 => _buildTypeStep(context),
+        1 => _buildCategoryStep(context),
+        _ => _buildFormStep(context),
+      },
+    );
+  }
+
+  Widget _buildTypeStep(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (final e in _typeMeta.entries)
+          Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: Icon(e.value.$2, size: 28, color: _typeColor(e.key)),
+              title: Text(e.value.$1,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(e.value.$3),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => setState(() {
+                _type = e.key;
+                _categoryId = null;
+                _step = e.key == 'adjust' ? 2 : 1;
+              }),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Color _typeColor(String type) => switch (type) {
+        'expense' => Colors.red,
+        'income' => Colors.green,
+        _ => Colors.orange,
+      };
+
+  Widget _buildCategoryStep(BuildContext context) {
+    final categories = _categoriesOf(_type);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
+            children: [
+              Chip(label: Text('类型：$_typeLabel')),
+              const Spacer(),
+              Text('${categories.length} 个分类',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        Expanded(
+          child: categories.isEmpty
+              ? const Center(child: Text('该类型暂无分类'))
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    for (final c in categories)
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: Text(c.icon,
+                              style: const TextStyle(fontSize: 22)),
+                          title: Text(c.name),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => setState(() {
+                            _categoryId = c.id;
+                            _step = 2;
+                          }),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFormStep(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
     final activeAccounts = accounts.where((a) => a.active).toList();
     final categories = _categoriesOf(_type);
+    final categoryName = categories
+        .where((c) => c.id == _categoryId)
+        .map((c) => c.name)
+        .firstOrNull;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('记一笔')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            TextFormField(
-              controller: _amountCtrl,
-              autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+    return Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _typeColor(_type).withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              '$_typeLabel · ${categoryName ?? '未选分类'}',
+              style: TextStyle(
+                  color: _typeColor(_type), fontWeight: FontWeight.w600),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _amountCtrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: '金额（元）',
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) {
+              final fen = _parseYuanToFen(value ?? '');
+              if (fen == null) return '请输入有效金额';
+              if (fen <= 0) return '金额必须大于0';
+              if (fen > 999999999) return '金额过大';
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          InkWell(
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _selectedDate,
+                firstDate: DateTime(2020),
+                lastDate: DateTime(2100),
+              );
+              if (picked != null && mounted) {
+                setState(() {
+                  _selectedDate = DateTime(
+                    picked.year,
+                    picked.month,
+                    picked.day,
+                    _selectedDate.hour,
+                    _selectedDate.minute,
+                  );
+                });
+              }
+            },
+            child: InputDecorator(
               decoration: const InputDecoration(
-                labelText: '金额（元）',
+                labelText: '日期',
                 border: OutlineInputBorder(),
               ),
-              validator: (value) {
-                final fen = _parseYuanToFen(value ?? '');
-                if (fen == null) return '请输入有效金额';
-                if (fen <= 0) return '金额必须大于0';
-                if (fen > 999999999) return '金额过大';
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'expense', label: Text('支出')),
-                ButtonSegment(value: 'income', label: Text('收入')),
-                ButtonSegment(value: 'adjust', label: Text('调账')),
-              ],
-              selected: {_type},
-              onSelectionChanged: (selection) {
-                setState(() {
-                  _type = selection.first;
-                  _categoryId = null;
-                });
-              },
-            ),
-            const SizedBox(height: 16),
-            InkWell(
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _selectedDate,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime(2100),
-                );
-                if (picked != null && mounted) {
-                  setState(() {
-                    _selectedDate = DateTime(
-                      picked.year,
-                      picked.month,
-                      picked.day,
-                      _selectedDate.hour,
-                      _selectedDate.minute,
-                    );
-                  });
-                }
-              },
-              child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: '日期',
-                  border: OutlineInputBorder(),
-                ),
-                child: Text(
-                  DateFormat('yyyy-MM-dd HH:mm').format(_selectedDate),
-                  style: const TextStyle(fontSize: 14),
-                ),
+              child: Text(
+                DateFormat('yyyy-MM-dd HH:mm').format(_selectedDate),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
-            const SizedBox(height: 16),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<int>(
+            initialValue: _accountId,
+            decoration: const InputDecoration(
+              labelText: '账户',
+              border: OutlineInputBorder(),
+            ),
+            items: [
+              for (final a in activeAccounts)
+                DropdownMenuItem(value: a.id, child: Text(a.name)),
+            ],
+            onChanged: (value) => setState(() => _accountId = value),
+            validator: (value) => value == null ? '请选择账户' : null,
+          ),
+          const SizedBox(height: 16),
+          if (_type != 'adjust')
             DropdownButtonFormField<int>(
-              initialValue: _accountId,
+              initialValue: _categoryId,
               decoration: const InputDecoration(
-                labelText: '账户',
+                labelText: '分类',
                 border: OutlineInputBorder(),
               ),
               items: [
-                for (final a in activeAccounts)
-                  DropdownMenuItem(value: a.id, child: Text(a.name)),
+                for (final c in categories)
+                  DropdownMenuItem(value: c.id, child: Text(c.name)),
               ],
-              onChanged: (value) => setState(() => _accountId = value),
-              validator: (value) => value == null ? '请选择账户' : null,
+              onChanged: (value) => setState(() => _categoryId = value),
+              validator: (value) => value == null ? '请选择分类' : null,
             ),
-            const SizedBox(height: 16),
-            if (_type != 'adjust')
-              DropdownButtonFormField<int>(
-                initialValue: _categoryId,
-                decoration: const InputDecoration(
-                  labelText: '分类',
-                  border: OutlineInputBorder(),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _noteCtrl,
+            decoration: const InputDecoration(
+              labelText: '备注（可选）',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text('标签（可多选）',
+                style: Theme.of(context).textTheme.bodySmall),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final tag in ref.watch(tagsControllerProvider))
+                FilterChip(
+                  label: Text(tag.name),
+                  selected: _selectedTagIds.contains(tag.id),
+                  onSelected: (sel) => setState(() {
+                    if (sel) {
+                      _selectedTagIds.add(tag.id);
+                    } else {
+                      _selectedTagIds.remove(tag.id);
+                    }
+                  }),
                 ),
-                items: [
-                  for (final c in categories)
-                    DropdownMenuItem(value: c.id, child: Text(c.name)),
-                ],
-                onChanged: (value) => setState(() => _categoryId = value),
-                validator: (value) => value == null ? '请选择分类' : null,
-              ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _noteCtrl,
-              decoration: const InputDecoration(
-                labelText: '备注（可选）',
-                border: OutlineInputBorder(),
-              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _picking ? null : _pickAttachments,
+              icon: const Icon(Icons.attach_file, size: 18),
+              label: const Text('添加附件'),
             ),
+          ),
+          if (_pendingAttachments.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text('标签（可多选）',
-                  style: Theme.of(context).textTheme.bodySmall),
-            ),
-            const SizedBox(height: 4),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                for (final tag in ref.watch(tagsControllerProvider))
-                  FilterChip(
-                    label: Text(tag.name),
-                    selected: _selectedTagIds.contains(tag.id),
-                    onSelected: (sel) => setState(() {
-                      if (sel) {
-                        _selectedTagIds.add(tag.id);
-                      } else {
-                        _selectedTagIds.remove(tag.id);
-                      }
-                    }),
+                for (final att in _pendingAttachments)
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(
+                          att.data ?? Uint8List(0),
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              const SizedBox(width: 72, height: 72),
+                        ),
+                      ),
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: InkWell(
+                          onTap: () => _removeAttachment(att),
+                          child: const CircleAvatar(
+                            radius: 10,
+                            backgroundColor: Colors.black54,
+                            child: Icon(Icons.close,
+                                size: 14, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _picking ? null : _pickAttachments,
-                icon: const Icon(Icons.attach_file, size: 18),
-                label: const Text('添加附件'),
-              ),
-            ),
-            if (_pendingAttachments.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final att in _pendingAttachments)
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.memory(
-                            att.data ?? Uint8List(0),
-                            width: 72,
-                            height: 72,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                const SizedBox(width: 72, height: 72),
-                          ),
-                        ),
-                        Positioned(
-                          top: 0,
-                          right: 0,
-                          child: InkWell(
-                            onTap: () => _removeAttachment(att),
-                            child: const CircleAvatar(
-                              radius: 10,
-                              backgroundColor: Colors.black54,
-                              child: Icon(Icons.close,
-                                  size: 14, color: Colors.white),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              child: _submitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('保存'),
-            ),
           ],
-        ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: _submitting ? null : _submit,
+            child: _submitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('保存'),
+          ),
+        ],
       ),
     );
   }
