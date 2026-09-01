@@ -158,39 +158,55 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-            child: Row(
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
               children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: _month.isAfter(DateTime(2020, 1))
-                      ? () => setState(
-                          () => _month = DateTime(_month.year, _month.month - 1))
-                      : null,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: _month.isAfter(DateTime(2020, 1))
+                          ? () => setState(() => _month =
+                              DateTime(_month.year, _month.month - 1))
+                          : null,
+                    ),
+                    InkWell(
+                      onTap: _pickMonth,
+                      child: Text(
+                        '${_month.month}月',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right),
+                      onPressed: _month.isBefore(
+                              DateTime(DateTime.now().year, DateTime.now().month))
+                          ? () => setState(() => _month =
+                              DateTime(_month.year, _month.month + 1))
+                          : null,
+                    ),
+                  ],
                 ),
-                InkWell(
-                  onTap: _pickMonth,
-                  child: Text(
-                    '${_month.month}月',
-                    style: Theme.of(context).textTheme.titleMedium,
+                const Divider(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(
+                    children: [
+                      Expanded(child: _stat('收入', income, Colors.green)),
+                      Expanded(child: _stat('支出', expense, Colors.red)),
+                      Expanded(
+                          child: _stat('结余', balance,
+                              balance >= 0 ? Colors.teal : Colors.orange)),
+                    ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: _month.isBefore(
-                          DateTime(DateTime.now().year, DateTime.now().month))
-                      ? () => setState(
-                          () => _month = DateTime(_month.year, _month.month + 1))
-                      : null,
-                ),
-                const Spacer(),
-                _stat('收入', income, Colors.green),
-                const SizedBox(width: 12),
-                _stat('支出', expense, Colors.red),
-                const SizedBox(width: 12),
-                _stat('结余', balance,
-                    balance >= 0 ? Colors.teal : Colors.orange),
               ],
             ),
           ),
@@ -215,7 +231,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 ],
               ),
             ),
-          const Divider(height: 1),
           Expanded(
             child: visibleTx.isEmpty
                 ? const Center(child: Text('本月暂无流水'))
@@ -241,23 +256,39 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                           ),
                         ),
                         for (final t in byDay[day]!)
-                          ListTile(
-                            dense: true,
-                            leading: Text(
-                              _ledgerTypeIcons[t.type] ?? '•',
-                              style: const TextStyle(fontSize: 18),
-                            ),
-                            title: Text(allCategories[t.categoryId] ?? '—'),
-                            subtitle: Text(
-                                DateFormat('HH:mm').format(t.datetime)),
-                            trailing: Text(
-                              _ledgerAmountText(t.type, t.amount),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: _ledgerTypeColor(t.type),
+                          Card(
+                            margin:
+                                const EdgeInsets.fromLTRB(12, 2, 12, 4),
+                            child: ListTile(
+                              dense: true,
+                              leading: Text(
+                                _ledgerTypeIcons[t.type] ?? '•',
+                                style: const TextStyle(fontSize: 18),
                               ),
+                              title: Text(allCategories[t.categoryId] ?? '—'),
+                              subtitle: Text(
+                                  DateFormat('HH:mm').format(t.datetime)),
+                              trailing: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    _ledgerAmountText(t.type, t.amount),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: _ledgerTypeColor(t.type),
+                                    ),
+                                  ),
+                                  Text(
+                                    _accountNameOf(t.accountId),
+                                    style: const TextStyle(
+                                        fontSize: 10, color: Colors.grey),
+                                  ),
+                                ],
+                              ),
+                              onTap: () =>
+                                  showLedgerDetail(context, ref, t),
                             ),
-                            onTap: () => showLedgerDetail(context, ref, t),
                           ),
                       ],
                     ],
@@ -266,6 +297,15 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         ],
       ),
     );
+  }
+
+  String _accountNameOf(int accountId) {
+    return ref
+            .read(accountsControllerProvider)
+            .where((a) => a.id == accountId)
+            .firstOrNull
+            ?.name ??
+        '';
   }
 
   Widget _stat(String label, int fen, Color color) {
