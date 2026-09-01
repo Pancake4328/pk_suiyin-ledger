@@ -13,7 +13,6 @@ import '../goals/goals_controller.dart';
 import '../goals/goals_providers.dart';
 import '../goals/goal_create_dialog.dart' show GoalCreateDialog;
 import '../../shared/report_cache.dart';
-import '../../shared/time_range_selector.dart';
 import '../import_export/alipay_import_panel.dart';
 import '../import_export/excel_import_panel.dart';
 import '../import_export/export_saver.dart';
@@ -40,6 +39,21 @@ class ReportsScreen extends ConsumerStatefulWidget {
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   bool _journalsLoaded = false;
   DateTime _month = DateTime.now();
+
+  Future<void> _pickMonth() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _month,
+      firstDate: DateTime(2020, 1),
+      lastDate: DateTime(now.year, now.month),
+      helpText: '选择月份',
+      initialDatePickerMode: DatePickerMode.year,
+    );
+    if (picked != null && mounted) {
+      setState(() => _month = DateTime(picked.year, picked.month));
+    }
+  }
 
   void _ensureJournalsLoaded() {
     if (_journalsLoaded) return;
@@ -133,9 +147,38 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          TimeRangeSelector(
-            initialMonth: DateTime(_month.year, _month.month),
-            onMonthChanged: (month) => setState(() => _month = month),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left),
+                  onPressed: _month.isAfter(DateTime(2020, 1))
+                      ? () => setState(() =>
+                          _month = DateTime(_month.year, _month.month - 1))
+                      : null,
+                ),
+                Expanded(
+                  child: InkWell(
+                    onTap: _pickMonth,
+                    child: Center(
+                      child: Text(
+                        '${_month.year}-${_month.month.toString().padLeft(2, '0')}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: _month.isBefore(
+                          DateTime(DateTime.now().year, DateTime.now().month))
+                      ? () => setState(() =>
+                          _month = DateTime(_month.year, _month.month + 1))
+                      : null,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           MonthlyOverviewCard(journalId: journalId, month: _month),
