@@ -20,6 +20,7 @@ import '../import_export/export_saver.dart';
 import '../import_export/export_service.dart';
 import '../import_export/import_panel.dart';
 import '../import_export/wechat_import_panel.dart';
+import '../journals/journals_controller.dart';
 import '../journals/journals_providers.dart';
 import '../transactions/transactions_providers.dart';
 import 'budget_vs_actual_chart.dart';
@@ -175,7 +176,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
-  String _currentJournalName(dynamic journals, dynamic journalController) {
+  String _currentJournalName(
+      List<JournalBrief> journals, JournalsController journalController) {
     final id = journalController.currentJournalId;
     if (journals.isEmpty) return '未选账本';
     return (journals.firstWhere(
