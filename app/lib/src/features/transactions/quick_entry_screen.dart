@@ -191,6 +191,71 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     }
   }
 
+  /// 分类页内直接新建分类（创建后自动选中并进入表单）。
+  Future<void> _createCategory() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final nameCtrl = TextEditingController();
+    final iconCtrl = TextEditingController(text: '📁');
+    final created = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('新建$_typeLabel分类'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              decoration: const InputDecoration(
+                  labelText: '名称', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: iconCtrl,
+              decoration: const InputDecoration(
+                  labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
+              child: const Text('创建')),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    iconCtrl.dispose();
+    if (created == null || created.isEmpty || !mounted) return;
+    try {
+      final journalId =
+          ref.read(journalsControllerProvider.notifier).currentJournalId;
+      if (journalId == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
+        return;
+      }
+      final cat = await ref
+          .read(categoriesControllerProvider.notifier)
+          .create(
+            journalId: journalId,
+            name: created,
+            type: _type,
+            icon: iconCtrl.text.trim().isEmpty ? '📁' : iconCtrl.text.trim(),
+          );
+      if (!mounted) return;
+      setState(() {
+        _categoryId = cat.id;
+        _step = 2;
+      });
+      messenger.showSnackBar(const SnackBar(content: Text('分类已创建')));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _pickAttachments() async {
     final picks = await FilePicker.pickFiles(
       type: FileType.image,
@@ -311,6 +376,16 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                           }),
                         ),
                       ),
+                      Card(
+                        margin: const EdgeInsets.only(top: 4, bottom: 8),
+                        child: ListTile(
+                          leading: const Icon(Icons.add_circle_outline,
+                              color: Colors.teal),
+                          title: const Text('新建分类（当前类型内）'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _createCategory,
+                        ),
+                      ),
                   ],
                 ),
         ),
@@ -423,20 +498,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               ],
               onChanged: (value) => setState(() => _accountId = value),
               validator: (value) => value == null ? '请选择账户' : null,
-            ),
-          ],
-          if (!isTransfer && _type != 'adjust') ...[
-            const SizedBox(height: 16),
-            DropdownButtonFormField<int>(
-              initialValue: _categoryId,
-              decoration:
-                  const InputDecoration(labelText: '分类', border: OutlineInputBorder()),
-              items: [
-                for (final c in categories)
-                  DropdownMenuItem(value: c.id, child: Text(c.name)),
-              ],
-              onChanged: (value) => setState(() => _categoryId = value),
-              validator: (value) => value == null ? '请选择分类' : null,
             ),
           ],
           if (!isTransfer) ...[
