@@ -32,7 +32,7 @@ class TrendChart extends ConsumerStatefulWidget {
 }
 
 class _TrendChartState extends ConsumerState<TrendChart> {
-  TrendGranularity _granularity = TrendGranularity.day;
+  final TrendGranularity _granularity = TrendGranularity.day;
 
   late Future<List<TrendPoint>> _future;
 
@@ -96,28 +96,6 @@ class _TrendChartState extends ConsumerState<TrendChart> {
             Text(
               '收支趋势',
               style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<TrendGranularity>(
-              segments: const [
-                ButtonSegment(
-                  value: TrendGranularity.day,
-                  label: Text('日'),
-                ),
-                ButtonSegment(
-                  value: TrendGranularity.week,
-                  label: Text('周'),
-                ),
-                ButtonSegment(
-                  value: TrendGranularity.month,
-                  label: Text('月'),
-                ),
-              ],
-              selected: {_granularity},
-              onSelectionChanged: (selection) => setState(() {
-                _granularity = selection.first;
-                _future = _load();
-              }),
             ),
             const SizedBox(height: 12),
             FutureBuilder<List<TrendPoint>>(

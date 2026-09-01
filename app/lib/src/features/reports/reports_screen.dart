@@ -26,7 +26,6 @@ import 'budget_vs_actual_chart.dart';
 import 'category_pie_chart.dart';
 import 'monthly_overview_card.dart';
 import 'trend_chart.dart';
-import 'year_compare_chart.dart';
 
 /// 简易报表页：当前只展示月度收支总览卡片，后续 M2.2-M2.6 逐步加卡片。
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -195,15 +194,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ).subtract(const Duration(microseconds: 1)),
           ),
           const SizedBox(height: 8),
-          YearCompareChart(journalId: journalId),
-          const SizedBox(height: 8),
           BudgetVsActualChart(journalId: journalId),
           const SizedBox(height: 8),
           // 预算进度（并入：原主页「本月预算」区）
           ..._buildBudgetSection(context),
-          const SizedBox(height: 8),
-          // 存钱目标（并入：原主页「存钱目标」区）
-          ..._buildGoalSection(context),
+          
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(
@@ -262,6 +257,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   /// 存钱目标进度卡（空态含新建入口）。
+  // ignore: unused_element
   List<Widget> _buildGoalSection(BuildContext context) {
     final goals = ref.watch(goalsControllerProvider);
     if (goals.isEmpty) {
@@ -329,6 +325,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     ];
   }
 
+  // ignore: unused_element
   String _accountNameOf(int? accountId) {
     if (accountId == null) return '未绑定账户';
     final account = ref
@@ -338,6 +335,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     return account?.name ?? '未知账户';
   }
 
+  // ignore: unused_element
   String _deadlineOf(DateTime? deadline) {
     if (deadline == null) return '未设';
     return DateFormat('yyyy-MM-dd').format(deadline);
