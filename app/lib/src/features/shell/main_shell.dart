@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../accounts/accounts_providers.dart';
@@ -55,7 +56,17 @@ class _MainShellState extends ConsumerState<MainShell> {
       AssetsScreen(), // 资产（P3 实做）
       SettingsScreen(), // 设置（P4 扩充分类/标签/退出）
     ];
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_index != 0) {
+          setState(() => _index = 0); // 非账单 tab：返回切回账单页
+        } else {
+          SystemNavigator.pop(); // 账单 tab：系统退出
+        }
+      },
+      child: Scaffold(
       body: SafeArea(
         child: IndexedStack(index: _index, children: pages),
       ),
@@ -91,6 +102,7 @@ class _MainShellState extends ConsumerState<MainShell> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
