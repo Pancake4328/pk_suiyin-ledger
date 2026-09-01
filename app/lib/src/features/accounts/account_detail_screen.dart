@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
-import '../home/home_screen.dart' show AddAccountDialog;
 import '../transactions/ledger_screen.dart' show showLedgerDetail;
-import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 import 'accounts_management_screen.dart' show AccountEditDialog;
 import 'accounts_providers.dart';
@@ -203,8 +201,8 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                         dense: true,
                         leading: Text(icon,
                             style: const TextStyle(fontSize: 18)),
-                        title: Text(t.note?.isNotEmpty == true
-                            ? t.note!
+                        title: Text(t.note.isNotEmpty
+                            ? t.note
                             : '${t.type}流水'),
                         subtitle: Text(
                             DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)),
@@ -282,11 +280,11 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                           ],
                         ),
                       );
-                      if (ok == true && mounted) {
+                      if (ok == true && context.mounted) {
                         final messenger = ScaffoldMessenger.of(context);
                         try {
                           await controller.delete(account.id);
-                          if (mounted) Navigator.of(context).pop();
+                          if (context.mounted) Navigator.of(context).pop();
                           messenger.showSnackBar(
                               const SnackBar(content: Text('已删除')));
                         } on StateError catch (e) {
