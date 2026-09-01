@@ -1,0 +1,309 @@
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../shared/amount_format.dart';
+import '../transactions/ledger_screen.dart' show showLedgerDetail;
+import '../transactions/transactions_providers.dart';
+import 'accounts_management_screen.dart' show AccountEditDialog;
+import 'accounts_providers.dart';
+
+/// 账户二级页（T3）：余额大卡 → 收支折线（支出/收入切换）→ 本账户流水 → 底部横排 编辑/停用/删除。
+class AccountDetailScreen extends ConsumerStatefulWidget {
+  const AccountDetailScreen({super.key, required this.accountId});
+
+  final int accountId;
+
+  @override
+  ConsumerState<AccountDetailScreen> createState() =>
+      _AccountDetailScreenState();
+}
+
+class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
+  bool _showIncome = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = ref.watch(accountsControllerProvider);
+    final controller = ref.read(accountsControllerProvider.notifier);
+    final account =
+        accounts.where((a) => a.id == widget.accountId).firstOrNull;
+    if (account == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('账户')),
+        body: const Center(child: Text('账户不存在')),
+      );
+    }
+    final txs = ref.watch(transactionsControllerProvider);
+    final accountTxs = txs
+        .where((t) => t.accountId == widget.accountId)
+        .toList()
+      ..sort((a, b) => b.datetime.compareTo(a.datetime));
+
+    // 近 12 月收支聚合（按月，切换类型）
+    final now = DateTime.now();
+    final monthly = <double>[];
+    for (var i = 11; i >= 0; i--) {
+      final m = DateTime(now.year, now.month - i);
+      var sum = 0.0;
+      for (final t in accountTxs) {
+        if (t.datetime.year != m.year || t.datetime.month != m.month) continue;
+        if (_showIncome) {
+          if (t.type == 'income' || t.type == 'transfer_in') {
+            sum += t.amount / 100;
+          }
+        } else {
+          if (t.type == 'expense' || t.type == 'transfer_out') {
+            sum += t.amount / 100;
+          }
+        }
+      }
+      monthly.add(sum);
+    }
+    final maxV = monthly.fold<double>(0, (a, b) => b > a ? b : a);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(account.name)),
+      body: Column(
+        children: [
+          // 余额大卡
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(account.name + (account.active ? '' : '（停用）'),
+                    style: const TextStyle(fontSize: 12)),
+                const SizedBox(height: 4),
+                Text(
+                  (account.balance < 0 ? '-' : '') +
+                      formatFen(account.balance.abs()),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: account.balance < 0
+                        ? Colors.red
+                        : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // 收支折线（切换）
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('支出')),
+                    ButtonSegment(value: true, label: Text('收入')),
+                  ],
+                  selected: {_showIncome},
+                  onSelectionChanged: (s) =>
+                      setState(() => _showIncome = s.first),
+                ),
+                const Spacer(),
+                Text(_showIncome ? '近 12 月收入' : '近 12 月支出',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 160,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: LineChart(
+                LineChartData(
+                  minX: 0,
+                  maxX: (monthly.length - 1).toDouble(),
+                  minY: 0,
+                  maxY: maxV > 0 ? maxV * 1.2 : 1,
+                  gridData: const FlGridData(drawVerticalLine: false),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false)),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 28,
+                        interval: 2,
+                        getTitlesWidget: (value, meta) {
+                          final i = value.round();
+                          if (i < 0 || i >= monthly.length) {
+                            return const SizedBox.shrink();
+                          }
+                          return SideTitleWidget(
+                            meta: meta,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                '${now.month - 11 + i}月',
+                                style: const TextStyle(fontSize: 9),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  lineBarsData: [
+                    LineChartBarData(
+                      spots: [
+                        for (var i = 0; i < monthly.length; i++)
+                          FlSpot(i.toDouble(), monthly[i]),
+                      ],
+                      color: _showIncome ? Colors.green : Colors.blue,
+                      barWidth: 2,
+                      isCurved: true,
+                      dotData: const FlDotData(show: false),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          // 本账户流水
+          Expanded(
+            child: accountTxs.isEmpty
+                ? const Center(child: Text('本账户暂无流水'))
+                : ListView.builder(
+                    itemCount: accountTxs.length,
+                    itemBuilder: (context, i) {
+                      final t = accountTxs[i];
+                      final icon = switch (t.type) {
+                        'income' => '⬆️',
+                        'transfer_in' => '🔃',
+                        'transfer_out' => '🔃',
+                        'adjust' => '🔄',
+                        _ => '⬇️',
+                      };
+                      final color = switch (t.type) {
+                        'income' || 'transfer_in' => Colors.green,
+                        'expense' || 'transfer_out' => Colors.red,
+                        _ => Colors.orange,
+                      };
+                      return ListTile(
+                        dense: true,
+                        leading: Text(icon,
+                            style: const TextStyle(fontSize: 18)),
+                        title: Text(t.note.isNotEmpty
+                            ? t.note
+                            : '${t.type}流水'),
+                        subtitle: Text(
+                            DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)),
+                        trailing: Text(
+                          (t.type == 'expense' ||
+                                  t.type == 'transfer_out' ||
+                                  t.type == 'adjust'
+                              ? '-'
+                              : '+') +
+                              formatFen(t.amount),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: color,
+                          ),
+                        ),
+                        onTap: () =>
+                            showLedgerDetail(context, ref, t),
+                      );
+                    },
+                  ),
+          ),
+          // 底部横排：编辑 / 停用 / 删除
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => AccountEditDialog(account: account),
+                    ),
+                    icon: const Icon(Icons.edit, size: 18),
+                    label: const Text('编辑'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      try {
+                        await controller.toggleActive(account.id);
+                        messenger.showSnackBar(SnackBar(
+                            content: Text(account.active ? '已停用' : '已启用')));
+                      } on StateError catch (e) {
+                        messenger.showSnackBar(
+                            SnackBar(content: Text(e.message)));
+                      }
+                    },
+                    icon: Icon(account.active
+                        ? Icons.pause_circle_outline
+                        : Icons.play_circle_outline,
+                        size: 18),
+                    label: Text(account.active ? '停用' : '启用'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (c) => AlertDialog(
+                          title: const Text('删除账户'),
+                          content:
+                              const Text('有流水的账户无法删除。确定删除？'),
+                          actions: [
+                            TextButton(
+                                onPressed: () => Navigator.of(c).pop(false),
+                                child: const Text('取消')),
+                            FilledButton(
+                                onPressed: () => Navigator.of(c).pop(true),
+                                child: const Text('删除')),
+                          ],
+                        ),
+                      );
+                      if (ok == true && context.mounted) {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await controller.delete(account.id);
+                          if (context.mounted) Navigator.of(context).pop();
+                          messenger.showSnackBar(
+                              const SnackBar(content: Text('已删除')));
+                        } on StateError catch (e) {
+                          messenger.showSnackBar(
+                              SnackBar(content: Text(e.message)));
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.delete_outline,
+                        size: 18, color: Colors.red),
+                    label: const Text('删除',
+                        style: TextStyle(color: Colors.red)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

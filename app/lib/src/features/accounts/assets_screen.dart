@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../shared/amount_format.dart';
 import '../home/home_screen.dart' show AddAccountDialog;
 import '../transactions/quick_entry_screen.dart';
-import 'accounts_management_screen.dart' show AccountEditDialog;
+import 'account_detail_screen.dart';
 import 'accounts_providers.dart';
 import 'asset_composition_screen.dart';
 import 'net_worth_trend_screen.dart';
@@ -30,7 +30,6 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
-    final controller = ref.read(accountsControllerProvider.notifier);
     final active = accounts.where((a) => a.active).toList();
     var assets = 0;
     var debts = 0;
@@ -219,85 +218,12 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                                   : Colors.teal,
                             ),
                           ),
-                          onTap: () async {
-                            final messenger =
-                                ScaffoldMessenger.of(context);
-                            final action = await showDialog<String>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: Text(a.name),
-                                actions: [
-                                  TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(ctx).pop('edit'),
-                                      child: const Text('编辑')),
-                                  TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(ctx).pop('toggle'),
-                                      child: Text(a.active ? '停用' : '启用')),
-                                  TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(ctx).pop('delete'),
-                                      child: const Text('删除',
-                                          style: TextStyle(color: Colors.red))),
-                                  TextButton(
-                                      onPressed: () =>
-                                          Navigator.of(ctx).pop(),
-                                      child: const Text('取消')),
-                                ],
-                              ),
-                            );
-                            if (!context.mounted) return;
-                            switch (action) {
-                              case 'edit':
-                                await showDialog<void>(
-                                  context: context,
-                                  builder: (_) =>
-                                      AccountEditDialog(account: a),
-                                );
-                              case 'toggle':
-                                try {
-                                  await controller.toggleActive(a.id);
-                                  messenger.showSnackBar(SnackBar(
-                                      content: Text(
-                                          a.active ? '已停用' : '已启用')));
-                                } on StateError catch (e) {
-                                  messenger.showSnackBar(SnackBar(
-                                      content: Text(e.message)));
-                                }
-                              case 'delete':
-                                final ok = await showDialog<bool>(
-                                  context: context,
-                                  builder: (c) => AlertDialog(
-                                    title: const Text('删除账户'),
-                                    content: const Text(
-                                        '有流水的账户无法删除。确定删除？'),
-                                    actions: [
-                                      TextButton(
-                                          onPressed: () =>
-                                              Navigator.of(c).pop(false),
-                                          child: const Text('取消')),
-                                      FilledButton(
-                                          onPressed: () =>
-                                              Navigator.of(c).pop(true),
-                                          child: const Text('删除')),
-                                    ],
-                                  ),
-                                );
-                                if (ok == true) {
-                                  try {
-                                    await controller.delete(a.id);
-                                    messenger.showSnackBar(SnackBar(
-                                        content: Text('已删除')));
-                                  } on StateError catch (e) {
-                                    messenger.showSnackBar(SnackBar(
-                                        content: Text(e.message)));
-                                  }
-                                }
-                              default:
-                                break;
-                            }
-                          },
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => AccountDetailScreen(
+                                  accountId: a.id),
+                            ),
+                          ),
                         ),
                       ),
                   ],
