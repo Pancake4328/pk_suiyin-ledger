@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
 import '../transactions/ledger_screen.dart' show showLedgerDetail;
+import '../transactions/quick_entry_screen.dart';
 import '../transactions/transactions_providers.dart';
 import 'accounts_management_screen.dart' show AccountEditDialog;
 import 'accounts_providers.dart';
@@ -242,22 +243,14 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final messenger = ScaffoldMessenger.of(context);
-                      try {
-                        await controller.toggleActive(account.id);
-                        messenger.showSnackBar(SnackBar(
-                            content: Text(account.active ? '已停用' : '已启用')));
-                      } on StateError catch (e) {
-                        messenger.showSnackBar(
-                            SnackBar(content: Text(e.message)));
-                      }
-                    },
-                    icon: Icon(account.active
-                        ? Icons.pause_circle_outline
-                        : Icons.play_circle_outline,
-                        size: 18),
-                    label: Text(account.active ? '停用' : '启用'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            const QuickEntryScreen(initialType: 'adjust'),
+                      ),
+                    ),
+                    icon: const Icon(Icons.repeat, size: 18),
+                    label: const Text('调账'),
                   ),
                 ),
                 const SizedBox(width: 8),

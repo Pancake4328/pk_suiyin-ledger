@@ -21,11 +21,11 @@ int? _parseYuanToFen(String text) {
   return (value * 100).round();
 }
 
-/// 记账页（二次 S3 流程改版）：三步向导 — ① 选类型（支出/收入/调账）→ ② 选分类（随类型自动更新）→ ③ 填单（金额/日期/账户/标签/备注/附件）→ 保存。
+/// 记账页（三步向导 + 转账）：① 选类型（支出/收入/转账——调账入口在资产页）→ ② 选分类（转账跳过）→ ③ 填单保存。
 class QuickEntryScreen extends ConsumerStatefulWidget {
   const QuickEntryScreen({super.key, this.initialType});
 
-  /// 预设类型（资产页调账入口传 'adjust'）。
+  /// 预设类型（资产页调账入口传 'adjust'——直达表单）。
   final String? initialType;
 
   @override
@@ -38,6 +38,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   final _noteCtrl = TextEditingController();
   late String _type;
   int? _accountId;
+  int? _fromAccountId;
+  int? _toAccountId;
   int? _categoryId;
   bool _submitting = false;
   final _selectedTagIds = <int>{};
@@ -52,15 +54,23 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   static const _typeMeta = {
     'expense': ('支出', Icons.south_west, '记录花销，计入支出分类'),
     'income': ('收入', Icons.north_east, '记录进账，计入收入分类'),
-    'adjust': ('调账', Icons.repeat, '余额调整（可不选分类）'),
+    'transfer': ('转账', Icons.swap_horiz, '从一个账户转到另一个账户'),
+    'adjust': ('调账', Icons.repeat, '余额调整（入口在资产页）'),
   };
+
+  /// 记账页类型卡片只显示前三项（调账隐藏，入口在资产页二级页）。
+  static const _typeCardOrder = [
+    ('expense', '支出', Icons.south_west, '记录花销，计入支出分类'),
+    ('income', '收入', Icons.north_east, '记录进账，计入收入分类'),
+    ('transfer', '转账', Icons.swap_horiz, '从一个账户转到另一个账户'),
+  ];
 
   @override
   void initState() {
     super.initState();
     _type = widget.initialType ?? 'expense';
     if (widget.initialType == 'adjust') {
-      _step = 1; // 调账跳过分类步骤直达表单
+      _step = 1; // 调账跳过分类直达表单
     }
   }
 
@@ -74,8 +84,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   List<Category> _categoriesOf(String type) {
     final nodes = ref.watch(categoriesControllerProvider);
     return [
-      for (final node in nodes)
-        ..._allOf(node).where((c) => c.type == type),
+      for (final node in nodes) ..._allOf(node).where((c) => c.type == type),
     ];
   }
 
@@ -90,6 +99,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     _amountCtrl.clear();
     _noteCtrl.clear();
     _accountId = null;
+    _fromAccountId = null;
+    _toAccountId = null;
     _categoryId = null;
     _selectedTagIds.clear();
     _selectedDate = DateTime.now();
@@ -105,9 +116,47 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           .showSnackBar(const SnackBar(content: Text('当前没有账本')));
       return;
     }
+    final messenger = ScaffoldMessenger.of(context);
+    if (_type == 'transfer') {
+      final fromId = _fromAccountId;
+      final toId = _toAccountId;
+      if (fromId == null || toId == null) {
+        messenger.showSnackBar(
+            const SnackBar(content: Text('请选择转出与转入账户')));
+        return;
+      }
+      if (fromId == toId) {
+        messenger.showSnackBar(
+            const SnackBar(content: Text('转出与转入账户不能相同')));
+        return;
+      }
+      setState(() => _submitting = true);
+      try {
+        await ref.read(transactionsControllerProvider.notifier).transfer(
+              journalId: journalId,
+              fromAccountId: fromId,
+              toAccountId: toId,
+              amount: _parseYuanToFen(_amountCtrl.text) ?? 0,
+              datetime: _selectedDate,
+              note: _noteCtrl.text.trim(),
+            );
+        messenger.showSnackBar(const SnackBar(content: Text('转账成功')));
+        setState(() {
+          _step = 0;
+          _type = 'expense';
+          _resetForm();
+        });
+      } on StateError catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text('转账失败：$e')));
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
+      return;
+    }
     final accountId = _accountId;
     if (accountId == null) return;
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _submitting = true);
     try {
       final tx = await ref.read(transactionsControllerProvider.notifier).add(
@@ -145,7 +194,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   Future<void> _pickAttachments() async {
     final picks = await FilePicker.pickFiles(
       type: FileType.image,
-      // ignore: deprecated_member_use (12.x 多选弃用提示；功能不受影响)
+      // ignore: deprecated_member_use
       allowMultiple: true,
     );
     if (picks.isEmpty) return;
@@ -181,12 +230,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         leading: _step > 0
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () => setState(
-                    () => _step = _step == 2 && _type != 'adjust' ? 1 : 0),
+                onPressed: () => setState(() => _step =
+                    _step == 2 && _type != 'adjust' ? 1 : 0),
               )
             : null,
-        title: Text(
-            _step == 0 ? '记一笔' : (_step == 1 ? '选择分类' : '记一笔')),
+        title: Text(_step == 0 ? '记一笔' : (_step == 1 ? '选择分类' : '记一笔')),
       ),
       body: switch (_step) {
         0 => _buildTypeStep(context),
@@ -200,19 +248,19 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        for (final e in _typeMeta.entries)
+        for (final (key, label, icon, desc) in _typeCardOrder)
           Card(
             margin: const EdgeInsets.only(bottom: 12),
             child: ListTile(
-              leading: Icon(e.value.$2, size: 28, color: _typeColor(e.key)),
-              title: Text(e.value.$1,
+              leading: Icon(icon, size: 28, color: _typeColor(key)),
+              title: Text(label,
                   style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(e.value.$3),
+              subtitle: Text(desc),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => setState(() {
-                _type = e.key;
+                _type = key;
                 _categoryId = null;
-                _step = e.key == 'adjust' ? 2 : 1;
+                _step = key == 'transfer' ? 2 : 1;
               }),
             ),
           ),
@@ -223,6 +271,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   Color _typeColor(String type) => switch (type) {
         'expense' => Colors.red,
         'income' => Colors.green,
+        'transfer' => Colors.blue,
         _ => Colors.orange,
       };
 
@@ -277,6 +326,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         .where((c) => c.id == _categoryId)
         .map((c) => c.name)
         .firstOrNull;
+    final isTransfer = _type == 'transfer';
 
     return Form(
       key: _formKey,
@@ -290,7 +340,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              '$_typeLabel · ${categoryName ?? '未选分类'}',
+              isTransfer
+                  ? '转账'
+                  : '$_typeLabel · ${categoryName ?? '未选分类'}',
               style: TextStyle(
                   color: _typeColor(_type), fontWeight: FontWeight.w600),
             ),
@@ -300,10 +352,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             controller: _amountCtrl,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: '金额（元）',
-              border: OutlineInputBorder(),
-            ),
+            decoration:
+                const InputDecoration(labelText: '金额（元）', border: OutlineInputBorder()),
             validator: (value) {
               final fen = _parseYuanToFen(value ?? '');
               if (fen == null) return '请输入有效金额';
@@ -323,21 +373,14 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               );
               if (picked != null && mounted) {
                 setState(() {
-                  _selectedDate = DateTime(
-                    picked.year,
-                    picked.month,
-                    picked.day,
-                    _selectedDate.hour,
-                    _selectedDate.minute,
-                  );
+                  _selectedDate = DateTime(picked.year, picked.month, picked.day,
+                      _selectedDate.hour, _selectedDate.minute);
                 });
               }
             },
             child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: '日期',
-                border: OutlineInputBorder(),
-              ),
+              decoration:
+                  const InputDecoration(labelText: '日期', border: OutlineInputBorder()),
               child: Text(
                 DateFormat('yyyy-MM-dd HH:mm').format(_selectedDate),
                 style: const TextStyle(fontSize: 14),
@@ -345,27 +388,49 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
-            initialValue: _accountId,
-            decoration: const InputDecoration(
-              labelText: '账户',
-              border: OutlineInputBorder(),
+          if (isTransfer) ...[
+            DropdownButtonFormField<int>(
+              initialValue: _fromAccountId,
+              decoration:
+                  const InputDecoration(labelText: '转出账户', border: OutlineInputBorder()),
+              items: [
+                for (final a in activeAccounts)
+                  DropdownMenuItem(value: a.id, child: Text(a.name)),
+              ],
+              onChanged: (value) => setState(() => _fromAccountId = value),
+              validator: (value) => value == null ? '请选择转出账户' : null,
             ),
-            items: [
-              for (final a in activeAccounts)
-                DropdownMenuItem(value: a.id, child: Text(a.name)),
-            ],
-            onChanged: (value) => setState(() => _accountId = value),
-            validator: (value) => value == null ? '请选择账户' : null,
-          ),
-          const SizedBox(height: 16),
-          if (_type != 'adjust')
+            const SizedBox(height: 16),
+            DropdownButtonFormField<int>(
+              initialValue: _toAccountId,
+              decoration:
+                  const InputDecoration(labelText: '转入账户', border: OutlineInputBorder()),
+              items: [
+                for (final a in activeAccounts)
+                  DropdownMenuItem(value: a.id, child: Text(a.name)),
+              ],
+              onChanged: (value) => setState(() => _toAccountId = value),
+              validator: (value) => value == null ? '请选择转入账户' : null,
+            ),
+          ] else ...[
+            DropdownButtonFormField<int>(
+              initialValue: _accountId,
+              decoration:
+                  const InputDecoration(labelText: '账户', border: OutlineInputBorder()),
+              items: [
+                for (final a in activeAccounts)
+                  DropdownMenuItem(value: a.id, child: Text(a.name)),
+              ],
+              onChanged: (value) => setState(() => _accountId = value),
+              validator: (value) => value == null ? '请选择账户' : null,
+            ),
+          ],
+          if (!isTransfer && _type != 'adjust') ...[
+            const SizedBox(height: 16),
             DropdownButtonFormField<int>(
               initialValue: _categoryId,
-              decoration: const InputDecoration(
-                labelText: '分类',
-                border: OutlineInputBorder(),
-              ),
+              decoration:
+                  const InputDecoration(labelText: '分类', border: OutlineInputBorder()),
               items: [
                 for (final c in categories)
                   DropdownMenuItem(value: c.id, child: Text(c.name)),
@@ -373,39 +438,40 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               onChanged: (value) => setState(() => _categoryId = value),
               validator: (value) => value == null ? '请选择分类' : null,
             ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _noteCtrl,
-            decoration: const InputDecoration(
-              labelText: '备注（可选）',
-              border: OutlineInputBorder(),
+          ],
+          if (!isTransfer) ...[
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _noteCtrl,
+              decoration:
+                  const InputDecoration(labelText: '备注（可选）', border: OutlineInputBorder()),
             ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text('标签（可多选）',
-                style: Theme.of(context).textTheme.bodySmall),
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final tag in ref.watch(tagsControllerProvider))
-                FilterChip(
-                  label: Text(tag.name),
-                  selected: _selectedTagIds.contains(tag.id),
-                  onSelected: (sel) => setState(() {
-                    if (sel) {
-                      _selectedTagIds.add(tag.id);
-                    } else {
-                      _selectedTagIds.remove(tag.id);
-                    }
-                  }),
-                ),
-            ],
-          ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('标签（可多选）',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final tag in ref.watch(tagsControllerProvider))
+                  FilterChip(
+                    label: Text(tag.name),
+                    selected: _selectedTagIds.contains(tag.id),
+                    onSelected: (sel) => setState(() {
+                      if (sel) {
+                        _selectedTagIds.add(tag.id);
+                      } else {
+                        _selectedTagIds.remove(tag.id);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
@@ -443,8 +509,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                           child: const CircleAvatar(
                             radius: 10,
                             backgroundColor: Colors.black54,
-                            child: Icon(Icons.close,
-                                size: 14, color: Colors.white),
+                            child: Icon(Icons.close, size: 14, color: Colors.white),
                           ),
                         ),
                       ),
@@ -462,7 +527,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('保存'),
+                : Text(isTransfer ? '确认转账' : '保存'),
           ),
         ],
       ),
