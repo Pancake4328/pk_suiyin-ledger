@@ -151,16 +151,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ).subtract(const Duration(microseconds: 1)),
           ),
           const SizedBox(height: 8),
-          TrendChart(
-            journalId: journalId,
-            start: DateTime(_month.year, _month.month, 1),
-            end: DateTime(
-              _month.year,
-              _month.month + 1,
-              1,
-            ).subtract(const Duration(microseconds: 1)),
-          ),
-          const SizedBox(height: 8),
           YearCompareChart(journalId: journalId),
           const SizedBox(height: 8),
           BudgetVsActualChart(journalId: journalId),
