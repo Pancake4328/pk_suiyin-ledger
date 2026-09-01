@@ -4,7 +4,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:io';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull;
 import 'package:bookkeeping_app/src/data/database.dart';
 import 'package:bookkeeping_app/src/data/database_provider.dart';
 import 'package:bookkeeping_app/src/features/auth/auth_controller.dart';
