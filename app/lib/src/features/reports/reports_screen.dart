@@ -250,7 +250,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   int _monthSpent(DateTime month) {
     // 简化：报表主体已展示当月支出，此处直接按流水 controller 聚合
     return ref.read(transactionsControllerProvider).where((tx) {
-          if (tx.type != 'expense' && tx.type != 'transfer_out') return false;
+          if (tx.type != 'expense') return false;
           return tx.datetime.year == month.year &&
               tx.datetime.month == month.month;
         }).fold<int>(0, (sum, tx) => sum + tx.amount);
