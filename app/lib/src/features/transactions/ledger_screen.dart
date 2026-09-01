@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../accounts/accounts_providers.dart';
+import '../budgets/budgets_controller.dart';
+import '../budgets/budgets_providers.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_management_screen.dart';
 import '../journals/journals_providers.dart';
@@ -119,6 +121,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       }
     }
     final balance = income - expense;
+    final expenseAmount = visibleTx
+        .where((t) => t.type == 'expense')
+        .fold<int>(0, (sum, t) => sum + t.amount);
 
     final byDay = <String, List<TransactionBrief>>{};
     for (final t in visibleTx) {
@@ -158,39 +163,55 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-            child: Row(
+          Container(
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
               children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: _month.isAfter(DateTime(2020, 1))
-                      ? () => setState(
-                          () => _month = DateTime(_month.year, _month.month - 1))
-                      : null,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: _month.isAfter(DateTime(2020, 1))
+                          ? () => setState(() => _month =
+                              DateTime(_month.year, _month.month - 1))
+                          : null,
+                    ),
+                    InkWell(
+                      onTap: _pickMonth,
+                      child: Text(
+                        '${_month.month}月',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right),
+                      onPressed: _month.isBefore(
+                              DateTime(DateTime.now().year, DateTime.now().month))
+                          ? () => setState(() => _month =
+                              DateTime(_month.year, _month.month + 1))
+                          : null,
+                    ),
+                  ],
                 ),
-                InkWell(
-                  onTap: _pickMonth,
-                  child: Text(
-                    '${_month.month}月',
-                    style: Theme.of(context).textTheme.titleMedium,
+                const Divider(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(
+                    children: [
+                      Expanded(child: _stat('收入', income, Colors.green)),
+                      Expanded(child: _stat('支出', expense, Colors.red)),
+                      Expanded(
+                          child: _stat('结余', balance,
+                              balance >= 0 ? Colors.teal : Colors.orange)),
+                    ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: _month.isBefore(
-                          DateTime(DateTime.now().year, DateTime.now().month))
-                      ? () => setState(
-                          () => _month = DateTime(_month.year, _month.month + 1))
-                      : null,
-                ),
-                const Spacer(),
-                _stat('收入', income, Colors.green),
-                const SizedBox(width: 12),
-                _stat('支出', expense, Colors.red),
-                const SizedBox(width: 12),
-                _stat('结余', balance,
-                    balance >= 0 ? Colors.teal : Colors.orange),
               ],
             ),
           ),
@@ -213,9 +234,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                       onSelected: (_) => _selectTag(tag.id),
                     ),
                 ],
-              ),
-            ),
-          const Divider(height: 1),
+),
+          ),
+          _budgetCard(context, expenseAmount),
           Expanded(
             child: visibleTx.isEmpty
                 ? const Center(child: Text('本月暂无流水'))
@@ -241,28 +262,126 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                           ),
                         ),
                         for (final t in byDay[day]!)
-                          ListTile(
-                            dense: true,
-                            leading: Text(
-                              _ledgerTypeIcons[t.type] ?? '•',
-                              style: const TextStyle(fontSize: 18),
-                            ),
-                            title: Text(allCategories[t.categoryId] ?? '—'),
-                            subtitle: Text(
-                                DateFormat('HH:mm').format(t.datetime)),
-                            trailing: Text(
-                              _ledgerAmountText(t.type, t.amount),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                color: _ledgerTypeColor(t.type),
+                          Card(
+                            margin:
+                                const EdgeInsets.fromLTRB(12, 2, 12, 4),
+                            child: ListTile(
+                              dense: true,
+                              leading: Text(
+                                _ledgerTypeIcons[t.type] ?? '•',
+                                style: const TextStyle(fontSize: 18),
                               ),
+                              title: Text(allCategories[t.categoryId] ?? '—'),
+                              subtitle: Text(
+                                  DateFormat('HH:mm').format(t.datetime)),
+                              trailing: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    _ledgerAmountText(t.type, t.amount),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: _ledgerTypeColor(t.type),
+                                    ),
+                                  ),
+                                  Text(
+                                    _accountNameOf(t.accountId),
+                                    style: const TextStyle(
+                                        fontSize: 10, color: Colors.grey),
+                                  ),
+                                ],
+                              ),
+                              onTap: () =>
+                                  showLedgerDetail(context, ref, t),
                             ),
-                            onTap: () => showLedgerDetail(context, ref, t),
                           ),
                       ],
                     ],
                   ),
           ),
+        ],
+      ),
+    );
+  }
+
+  String _accountNameOf(int accountId) {
+    return ref
+            .read(accountsControllerProvider)
+            .where((a) => a.id == accountId)
+            .firstOrNull
+            ?.name ??
+        '';
+  }
+
+  /// 本月预算卡：总预算 / 各项预算 / 本月剩余天数 / 已用-剩余（转账不计）。
+  Widget _budgetCard(BuildContext context, int expenseUsed) {
+    final budgets = ref.watch(budgetsControllerProvider);
+    final now = DateTime.now();
+    final lastDay = DateTime(now.year, now.month + 1, 0).day;
+    final remainDays = lastDay - now.day + 1;
+    final totalBudget = budgets.fold<int>(
+        0, (sum, b) => sum + (b.period == BudgetPeriod.month ? b.amount : 0));
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('本月预算',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+              const Spacer(),
+              Text('剩余 $remainDays 天',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (budgets.isEmpty)
+            const Text('暂无预算（洞察页可创建）',
+                style: TextStyle(fontSize: 12, color: Colors.grey))
+          else ...[
+            Row(
+              children: [
+                Text('总预算 ${formatFen(totalBudget)}',
+                    style: const TextStyle(fontSize: 13)),
+                const Spacer(),
+                Text('已用 ${formatFen(expenseUsed)}',
+                    style: const TextStyle(fontSize: 13)),
+                const SizedBox(width: 8),
+                Text('剩余 ${formatFen(totalBudget - expenseUsed)}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: totalBudget - expenseUsed < 0
+                          ? Colors.red
+                          : Colors.teal,
+                    )),
+              ],
+            ),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(
+              value: totalBudget > 0
+                  ? (expenseUsed / totalBudget).clamp(0.0, 1.0)
+                  : 0,
+              backgroundColor: Theme.of(context).colorScheme.surface,
+            ),
+            const Divider(height: 12),
+            for (final b in
+                budgets.where((b) => b.period == BudgetPeriod.month)) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                  '${b.categoryName}：预算 ${formatFen(b.amount)}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
