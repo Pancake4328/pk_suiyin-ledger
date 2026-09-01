@@ -18,6 +18,7 @@ class TransactionBrief {
     required this.datetime,
     required this.note,
     required this.recurrence,
+    this.transferPairId,
   });
 
   factory TransactionBrief.fromTransaction(Transaction tx) => TransactionBrief(
