@@ -112,11 +112,6 @@ class _BudgetVsActualChartState extends ConsumerState<BudgetVsActualChart> {
                 child: Column(
                   children: [
                     Text('暂无预算', style: Theme.of(context).textTheme.bodyLarge),
-                    const SizedBox(height: 4),
-                    Text(
-                      '前往设置（后续 M3.1 界面完善）',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
                   ],
                 ),
               ),
