@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/database_provider.dart';
 import '../auth/auth_providers.dart';
@@ -8,17 +9,93 @@ import '../tags/tags_management_screen.dart';
 import 'wipe_service.dart';
 
 /// 设置页：自动备份开关 + 一键清除。
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  String _avatarEmoji = '🧑';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAvatar();
+  }
+
+  Future<void> _loadAvatar() async {
+    final prefs = await SharedPreferences.getInstance();
+    final a = prefs.getString('avatar_emoji');
+    if (a != null && mounted) setState(() => _avatarEmoji = a);
+  }
+
+  Future<void> _editAccount() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final input = TextEditingController(text: _avatarEmoji);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('编辑账户信息'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: input,
+              autofocus: true,
+              decoration: const InputDecoration(
+                  labelText: '头像（Emoji，如 🧑 🐱 🐶）',
+                  border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            const Text('用户名在注册时设定，暂不支持修改',
+                style: TextStyle(fontSize: 12, color: Colors.grey)),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(input.text.trim()),
+              child: const Text('保存')),
+        ],
+      ),
+    );
+    input.dispose();
+    if (saved == null || saved.isEmpty || !mounted) return;
+    await prefs.setString('avatar_emoji', saved);
+    if (mounted) setState(() => _avatarEmoji = saved);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final db = ref.read(databaseProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
         padding: const EdgeInsets.all(8),
         children: [
+          // 账户信息（用户名 + 头像）
+          Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor:
+                    Theme.of(context).colorScheme.primaryContainer,
+                child: Text(_avatarEmoji,
+                    style: const TextStyle(fontSize: 20)),
+              ),
+              title: Text(
+                  ref.watch(authControllerProvider).user?.username ??
+                      '未登录'),
+              subtitle: const Text('账户信息'),
+              trailing: const Icon(Icons.edit_outlined, size: 20),
+              onTap: _editAccount,
+            ),
+          ),
+          const SizedBox(height: 4),
           const Text('分类与标签', style: TextStyle(fontSize: 12, color: Colors.grey)),
           ListTile(
             leading: const Icon(Icons.category_outlined),
