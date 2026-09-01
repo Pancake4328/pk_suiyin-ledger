@@ -141,7 +141,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               note: _noteCtrl.text.trim(),
             );
         for (final att in _pendingAttachments) {
-          await _attachmentStore!.attachTo(att.id, 0); // 附件暂不挂转账（简化）
+          await _attachmentStore!.attachToTx(att.id, 0); // 附件暂不挂转账（简化）
         }
         messenger.showSnackBar(const SnackBar(content: Text('转账成功')));
         setState(() {
@@ -174,7 +174,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                 _selectedTagIds.isEmpty ? null : _selectedTagIds.toList(),
           );
       for (final att in _pendingAttachments) {
-        await _attachmentStore!.attachTo(att.id, tx.id);
+        await _attachmentStore!.attachToTx(att.id, tx.id);
       }
       await ref.read(accountsControllerProvider.notifier).load();
       await ref.read(transactionsControllerProvider.notifier).load();
