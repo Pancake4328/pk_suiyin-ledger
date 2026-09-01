@@ -140,9 +140,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               datetime: _selectedDate,
               note: _noteCtrl.text.trim(),
             );
-        for (final att in _pendingAttachments) {
-          await _attachmentStore!.attachToTx(att.id, 0); // 附件暂不挂转账（简化）
-        }
         messenger.showSnackBar(const SnackBar(content: Text('转账成功')));
         setState(() {
           _step = 0;
