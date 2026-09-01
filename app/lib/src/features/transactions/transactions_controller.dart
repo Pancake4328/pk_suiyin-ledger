@@ -29,6 +29,7 @@ class TransactionBrief {
         categoryId: tx.categoryId,
         datetime: tx.datetime,
         note: tx.note,
+        transferPairId: tx.transferPairId,
         recurrence: tx.recurrence,
       );
 
@@ -41,6 +42,7 @@ class TransactionBrief {
   final DateTime datetime;
   final String note;
   final String? recurrence;
+  final int? transferPairId;
 }
 
 /// 流水 CRUD。本任务仅实现 expense/income/adjust，转账（transfer）留待 M1.9。
@@ -179,22 +181,100 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
     }
     await _db.transaction(() async {
       await (_db.delete(_db.txTags)..where((t) => t.txId.equals(id))).go();
-      await (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
-      await recalcAccountBalance(_db, tx.accountId);
+      final pairId = tx.transferPairId;
+      if (pairId != null) {
+        final pair = await (_db.select(_db.transactions)
+              ..where((t) => t.transferPairId.equals(pairId)))
+            .get();
+        final accountIds = <int>{for (final p in pair) p.accountId};
+        await (_db.delete(_db.transactions)
+              ..where((t) => t.transferPairId.equals(pairId)))
+            .go();
+        for (final aid in accountIds) {
+          await recalcAccountBalance(_db, aid);
+        }
+      } else {
+        await (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
+        await recalcAccountBalance(_db, tx.accountId);
+      }
+    });
+    await load();
+    await ref.read(accountsControllerProvider.notifier).load();
+  }
+
+  /// 转账：成对流水（transfer_out 转出账户 -amount / transfer_in 转入账户 +amount），同一 transferPairId（=转出流水 id）。
+  Future<void> transfer({
+    required int journalId,
+    required int fromAccountId,
+    required int toAccountId,
+    required int amount,
+    required DateTime datetime,
+    String note = '',
+  }) async {
+    if (fromAccountId == toAccountId) {
+      throw StateError('转出与转入账户不能相同');
+    }
+    if (amount <= 0) {
+      throw StateError('转账金额必须大于0');
+    }
+    if (amount.abs() > _maxAmount) {
+      throw StateError('金额过大');
+    }
+    await _db.transaction(() async {
+      final now = DateTime.now();
+      final outId = await _db.into(_db.transactions).insert(
+            TransactionsCompanion.insert(
+              journalId: journalId,
+              accountId: fromAccountId,
+              type: 'transfer_out',
+              amount: amount,
+              datetime: datetime,
+              note: Value(note),
+              createdAt: now,
+              updatedAt: now,
+              version: const Value(1),
+            ),
+          );
+      await _db.into(_db.transactions).insert(
+            TransactionsCompanion.insert(
+              journalId: journalId,
+              accountId: toAccountId,
+              type: 'transfer_in',
+              amount: amount,
+              datetime: datetime,
+              note: Value(note),
+              transferPairId: Value(outId),
+              createdAt: now,
+              updatedAt: now,
+              version: const Value(1),
+            ),
+          );
+      await (_db.update(_db.transactions)..where((t) => t.id.equals(outId)))
+          .write(TransactionsCompanion(transferPairId: Value(outId)));
+      await recalcAccountBalance(_db, fromAccountId);
+      await recalcAccountBalance(_db, toAccountId);
     });
     await load();
     await ref.read(accountsControllerProvider.notifier).load();
   }
 
   void _validateType(String type) {
-    if (type != 'expense' && type != 'income' && type != 'adjust') {
+    if (type != 'expense' &&
+        type != 'income' &&
+        type != 'adjust' &&
+        type != 'transfer_out' &&
+        type != 'transfer_in') {
       throw StateError('不支持的流水类型');
     }
   }
 
   /// expense/income 强制 >0；adjust 允许带符号（负数即调减），绝对值限 9 位分。
   void _validateAmount(String type, int amount) {
-    if ((type == 'expense' || type == 'income') && amount <= 0) {
+    if ((type == 'expense' ||
+            type == 'income' ||
+            type == 'transfer_out' ||
+            type == 'transfer_in') &&
+        amount <= 0) {
       throw StateError('金额必须大于0');
     }
     if (amount.abs() > _maxAmount) {
