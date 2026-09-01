@@ -1,15 +1,15 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
 import '../home/home_screen.dart' show AddAccountDialog;
-import '../transactions/quick_entry_screen.dart';
+import '../transactions/transactions_providers.dart';
 import 'account_detail_screen.dart';
 import 'accounts_providers.dart';
-import 'asset_composition_screen.dart';
-import 'net_worth_trend_screen.dart';
 
-/// 资产页（T2 重构）：净资产大卡 → 总资产/总负债 → 净值趋势/资产构成按钮 → 按类型分组账户卡片。
+/// 资产页（P4）：净资产卡（含总资产/总负债）→ 净值趋势/资产构成 就地切换图表 → 按类型分组账户卡片。
 class AssetsScreen extends ConsumerStatefulWidget {
   const AssetsScreen({super.key});
 
@@ -18,6 +18,8 @@ class AssetsScreen extends ConsumerStatefulWidget {
 }
 
 class _AssetsScreenState extends ConsumerState<AssetsScreen> {
+  bool _showNetWorth = true;
+
   static const _typeOrder = [
     ('cash', '现金'),
     ('savings', '银行卡'),
@@ -65,9 +67,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           : ListView(
               padding: const EdgeInsets.all(12),
               children: [
-                // 净资产大卡
+                // 净资产卡（含总资产/总负债两栏；无调账按钮）
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(16),
@@ -80,110 +82,92 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                       Text(
                         formatFen(net),
                         style: TextStyle(
-                          fontSize: 30,
+                          fontSize: 28,
                           fontWeight: FontWeight.bold,
                           color: net < 0 ? Colors.red : Colors.black87,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FilledButton.tonal(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => QuickEntryScreen(
-                                  initialType: 'adjust'),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('总资产',
+                                    style: TextStyle(fontSize: 11)),
+                                Text(
+                                  formatFen(assets),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.teal,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: const Text('调账'),
-),
+                          Container(
+                            width: 1,
+                            height: 28,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .outlineVariant,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('总负债',
+                                    style: TextStyle(fontSize: 11)),
+                                Text(
+                                  formatFen(debts),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.red,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                  ],
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
-                // 总资产 / 总负债 左右
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('总资产', style: TextStyle(fontSize: 12)),
-                            const SizedBox(height: 4),
-                            Text(
-                              formatFen(assets),
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.teal,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('总负债', style: TextStyle(fontSize: 12)),
-                            const SizedBox(height: 4),
-                            Text(
-                              formatFen(debts),
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.red,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                // 图表切换按钮（就地切换，不跳二级页）
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('净值趋势')),
+                    ButtonSegment(value: false, label: Text('资产构成')),
                   ],
+                  selected: {_showNetWorth},
+                  onSelectionChanged: (s) =>
+                      setState(() => _showNetWorth = s.first),
                 ),
-                const SizedBox(height: 12),
-                // 净值趋势 / 资产构成 按钮
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const NetWorthTrendScreen(),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: _showNetWorth
+                        ? SizedBox(
+                            key: const ValueKey('net'),
+                            height: 220,
+                            child: _netWorthChart(context),
+                          )
+                        : SizedBox(
+                            key: const ValueKey('comp'),
+                            height: 220,
+                            child: _compositionChart(context),
                           ),
-                        ),
-                        icon: const Icon(Icons.trending_up),
-                        label: const Text('净值趋势'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AssetCompositionScreen(),
-                          ),
-                        ),
-                        icon: const Icon(Icons.pie_chart_outline),
-                        label: const Text('资产构成'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 // 按类型分组账户卡片
@@ -239,5 +223,126 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
               ],
             ),
     );
+  }
+
+  /// 净值趋势图（近 12 月净流入累计折线，就地嵌入）。
+  Widget _netWorthChart(BuildContext context) {
+    final txs = ref.watch(transactionsControllerProvider);
+    final now = DateTime.now();
+    final labels = <String>[];
+    final values = <double>[];
+    var acc = 0.0;
+    for (var i = 11; i >= 0; i--) {
+      final m = DateTime(now.year, now.month - i);
+      labels.add(DateFormat('MM月').format(m));
+      var diff = 0.0;
+      for (final t in txs) {
+        if (t.datetime.year != m.year || t.datetime.month != m.month) {
+          continue;
+        }
+        if (t.type == 'income' || t.type == 'transfer_in') {
+          diff += t.amount / 100;
+        } else if (t.type == 'expense' || t.type == 'transfer_out') {
+          diff -= t.amount / 100;
+        }
+      }
+      acc += diff;
+      values.add(acc);
+    }
+    final maxV =
+        values.fold<double>(0, (a, b) => b.abs() > a ? b.abs() : a);
+    return LineChart(
+      LineChartData(
+        minX: 0,
+        maxX: (values.length - 1).toDouble(),
+        minY: -maxV * 1.15,
+        maxY: maxV * 1.15,
+        gridData: const FlGridData(drawVerticalLine: false),
+        borderData: FlBorderData(show: false),
+        titlesData: FlTitlesData(
+          topTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 30,
+              interval: 2,
+              getTitlesWidget: (value, meta) {
+                final i = value.round();
+                if (i < 0 || i >= labels.length) {
+                  return const SizedBox.shrink();
+                }
+                return SideTitleWidget(
+                  meta: meta,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(labels[i],
+                        style: const TextStyle(fontSize: 9)),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: [
+              for (var i = 0; i < values.length; i++)
+                FlSpot(i.toDouble(), values[i]),
+            ],
+            color: Colors.teal,
+            barWidth: 2,
+            isCurved: true,
+            belowBarData: BarAreaData(
+                show: true, color: Colors.teal.withValues(alpha: 0.1)),
+            dotData: const FlDotData(show: false),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 资产构成环形图（六类型活跃余额占比，就地嵌入）。
+  Widget _compositionChart(BuildContext context) {
+    final accounts = ref.watch(accountsControllerProvider);
+    const order = [
+      ('cash', '现金', Color(0xFF4CAF50)),
+      ('savings', '银行卡', Color(0xFF2196F3)),
+      ('credit', '信用卡', Color(0xFFF44336)),
+      ('wechat', '微信', Color(0xFF9CCC65)),
+      ('alipay', '支付宝', Color(0xFF00BCD4)),
+      ('other', '其他', Color(0xFF9E9E9E)),
+    ];
+    final sums = <String, double>{};
+    for (final a in accounts) {
+      if (!a.active) continue;
+      sums[a.type] = (sums[a.type] ?? 0) + a.balance / 100;
+    }
+    final sections = <PieChartSectionData>[];
+    for (final (type, name, color) in order) {
+      final v = sums[type] ?? 0;
+      if (v != 0) {
+        sections.add(PieChartSectionData(
+          value: v.abs(),
+          title: name,
+          color: color,
+          radius: 52,
+          titleStyle: const TextStyle(fontSize: 11),
+        ));
+      }
+    }
+    return sections.isEmpty
+        ? const Center(child: Text('暂无数据'))
+        : PieChart(
+            PieChartData(
+              sections: sections,
+              centerSpaceRadius: 40,
+              sectionsSpace: 2,
+            ),
+          );
   }
 }
