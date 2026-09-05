@@ -30,14 +30,23 @@ class MonthlyOverviewData {
 
   bool get hasMom => momPercent != null;
 
-  /// 计算某账本某月的收支总览（含环比上月）。
+  /// 计算某账本某区间收支总览（含环比前一等长区间）。
   static Future<MonthlyOverviewData> compute(
     AppDatabase db, {
     required int journalId,
     required DateTime month,
+    DateTime? start,
+    DateTime? end,
   }) async {
-    final current = _sum(db, journalId, month);
-    final previous = _sum(db, journalId, DateTime(month.year, month.month - 1));
+    final curStart = start ?? DateTime(month.year, month.month, 1);
+    final curEnd = end ??
+        DateTime(month.year, month.month + 1, 1)
+            .subtract(const Duration(microseconds: 1));
+    final len = curEnd.difference(curStart).inDays + 1;
+    final prevEnd = curStart.subtract(const Duration(microseconds: 1));
+    final prevStart = curStart.subtract(Duration(days: len));
+    final current = _sum(db, journalId, curStart, curEnd);
+    final previous = _sum(db, journalId, prevStart, prevEnd);
     final cur = await current;
     final prev = await previous;
     final expense = cur['expense']!;
@@ -58,11 +67,9 @@ class MonthlyOverviewData {
   static Future<Map<String, int>> _sum(
     AppDatabase db,
     int journalId,
-    DateTime month,
+    DateTime start,
+    DateTime end,
   ) {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 1)
-        .subtract(const Duration(microseconds: 1));
     return MoneyAggregator.sumByType(
       db,
       journalId: journalId,
@@ -78,10 +85,18 @@ class MonthlyOverviewCard extends ConsumerWidget {
     super.key,
     required this.journalId,
     required this.month,
+    this.start,
+    this.end,
+    this.title = '月度收支总览',
   });
 
   final int? journalId;
   final DateTime month;
+
+  /// 可选区间（洞察周/年/自定义粒度时传入）；为空时按 [month] 推导当月。
+  final DateTime? start;
+  final DateTime? end;
+  final String title;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -103,6 +118,8 @@ class MonthlyOverviewCard extends ConsumerWidget {
           db,
           journalId: journalId,
           month: month,
+          start: start,
+          end: end,
         ),
       ),
       builder: (context, snapshot) {
@@ -130,7 +147,7 @@ class MonthlyOverviewCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '月度收支总览',
+                  title,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),

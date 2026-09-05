@@ -38,6 +38,11 @@ class ReportsScreen extends ConsumerStatefulWidget {
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   bool _journalsLoaded = false;
   DateTime _month = DateTime.now();
+  String _granularity = 'month'; // week / month / year / custom
+  DateTime _weekStart = DateTime.now();
+  int _year = DateTime.now().year;
+  DateTime? _customStart;
+  DateTime? _customEnd;
 
   Future<void> _pickMonth() async {
     final now = DateTime.now();
@@ -115,6 +120,35 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final journals = ref.watch(journalsControllerProvider);
     final journalId = journalController.currentJournalId;
 
+    final now0 = DateTime.now();
+    final (curStart, curEnd) = switch (_granularity) {
+      'week' => (
+          _weekStart,
+          _weekStart.add(const Duration(days: 6, hours: 23, minutes: 59)),
+        ),
+      'month' => (
+          DateTime(_month.year, _month.month, 1),
+          DateTime(_month.year, _month.month + 1, 1)
+              .subtract(const Duration(microseconds: 1)),
+        ),
+      'year' => (
+          DateTime(_year, 1, 1),
+          DateTime(_year + 1, 1, 1).subtract(const Duration(microseconds: 1)),
+        ),
+      _ => (
+          _customStart ?? DateTime(now0.year, now0.month, 1),
+          _customEnd ??
+              DateTime(now0.year, now0.month + 1, 1)
+                  .subtract(const Duration(microseconds: 1)),
+        ),
+    };
+    final overviewTitle = switch (_granularity) {
+      'week' => '本周收支总览',
+      'year' => '年度收支总览',
+      'custom' => '区间收支总览',
+      _ => '月度收支总览',
+    };
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -146,15 +180,30 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'week', label: Text('周')),
+              ButtonSegment(value: 'month', label: Text('月')),
+              ButtonSegment(value: 'year', label: Text('年')),
+              ButtonSegment(value: 'custom', label: Text('自定义')),
+            ],
+            selected: {_granularity},
+            onSelectionChanged: (s) =>
+                setState(() => _granularity = s.first),
+          ),
+          const SizedBox(height: 4),
+          if (_granularity == 'month')
+            Row(
               children: [
                 IconButton(
-                  icon: const Icon(Icons.chevron_left),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.chevron_left, size: 20),
                   onPressed: _month.isAfter(DateTime(2020, 1))
-                      ? () => setState(() =>
-                          _month = DateTime(_month.year, _month.month - 1))
+                      ? () => setState(
+                          () => _month = DateTime(_month.year, _month.month - 1))
                       : null,
                 ),
                 Expanded(
@@ -163,38 +212,144 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     child: Center(
                       child: Text(
                         '${_month.year}-${_month.month.toString().padLeft(2, '0')}',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.chevron_right),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.chevron_right, size: 20),
                   onPressed: _month.isBefore(
                           DateTime(DateTime.now().year, DateTime.now().month))
-                      ? () => setState(() =>
-                          _month = DateTime(_month.year, _month.month + 1))
+                      ? () => setState(
+                          () => _month = DateTime(_month.year, _month.month + 1))
                       : null,
                 ),
               ],
+            )
+          else if (_granularity == 'week')
+            Row(
+              children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.chevron_left, size: 20),
+                  onPressed: () => setState(
+                      () => _weekStart = _weekStart.subtract(const Duration(days: 7))),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      '${DateFormat('MM-dd').format(_weekStart)} ~ ${DateFormat('MM-dd').format(_weekStart.add(const Duration(days: 6)))}',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                  onPressed: () => setState(
+                      () => _weekStart = _weekStart.add(const Duration(days: 7))),
+                ),
+              ],
+            )
+          else if (_granularity == 'year')
+            Row(
+              children: [
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.chevron_left, size: 20),
+                  onPressed: () => setState(() => _year -= 1),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Text('$_year年',
+                        style: Theme.of(context).textTheme.titleSmall),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                  onPressed: () => setState(() => _year += 1),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final now = DateTime.now();
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _customStart ?? now,
+                        firstDate: DateTime(2020, 1),
+                        lastDate: now,
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _customStart = picked);
+                      }
+                    },
+                    child: Text(_customStart == null
+                        ? '起 ?'
+                        : DateFormat('yyyy-MM-dd').format(_customStart!)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () async {
+                      final now = DateTime.now();
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _customEnd ?? now,
+                        firstDate: DateTime(2020, 1),
+                        lastDate: now,
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _customEnd = picked);
+                      }
+                    },
+                    child: Text(_customEnd == null
+                        ? '止 ?'
+                        : DateFormat('yyyy-MM-dd').format(_customEnd!)),
+                  ),
+                ),
+              ],
             ),
-          ),
           const SizedBox(height: 8),
-          MonthlyOverviewCard(journalId: journalId, month: _month),
+          MonthlyOverviewCard(
+              journalId: journalId,
+              month: _month,
+              start: curStart,
+              end: curEnd,
+              title: overviewTitle),
           const SizedBox(height: 8),
-          CategoryPieChart(journalId: journalId, month: _month),
+          CategoryPieChart(
+              journalId: journalId,
+              month: _month,
+              start: curStart,
+              end: curEnd),
           const SizedBox(height: 8),
-          TrendChart(
-            journalId: journalId,
-            start: DateTime(_month.year, _month.month, 1),
-            end: DateTime(
-              _month.year,
-              _month.month + 1,
-              1,
-            ).subtract(const Duration(microseconds: 1)),
-          ),
+          TrendChart(journalId: journalId, start: curStart, end: curEnd),
           const SizedBox(height: 8),
-          BudgetVsActualChart(journalId: journalId),
+          if (_granularity == 'month') BudgetVsActualChart(journalId: journalId),
           const SizedBox(height: 8),
           // 预算进度（并入：原主页「本月预算」区）
           ..._buildBudgetSection(context),

@@ -9,10 +9,20 @@ import '../../shared/report_cache.dart';
 
 /// 分类占比饼图：按分类 SUM 支出/收入画饼图，可切换支出/收入，展示图例与占比总和。
 class CategoryPieChart extends ConsumerStatefulWidget {
-  const CategoryPieChart({super.key, required this.journalId, required this.month});
+  const CategoryPieChart({
+    super.key,
+    required this.journalId,
+    required this.month,
+    this.start,
+    this.end,
+  });
 
   final int? journalId;
   final DateTime month;
+
+  /// 可选区间（洞察周/年/自定义）；为空时按 month 推导当月。
+  final DateTime? start;
+  final DateTime? end;
 
   @override
   ConsumerState<CategoryPieChart> createState() => _CategoryPieChartState();
@@ -36,9 +46,10 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
 
   (DateTime, DateTime) get _range {
     final month = widget.month;
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 1)
-        .subtract(const Duration(microseconds: 1));
+    final start = widget.start ?? DateTime(month.year, month.month, 1);
+    final end = widget.end ??
+        DateTime(month.year, month.month + 1, 1)
+            .subtract(const Duration(microseconds: 1));
     return (start, end);
   }
 
