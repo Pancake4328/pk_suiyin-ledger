@@ -61,8 +61,11 @@ class _MainShellState extends ConsumerState<MainShell> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (_index == 0 || _index == 2) {
-          // 账单/记账 tab：双击返回才退出（防误触）
+        if (_index == 2) {
+          return; // 记账 tab：返回由 QuickEntry 内层独占处理（逐级回退/首层双击退出），此处不参与防误触累积
+        }
+        if (_index == 0) {
+          // 账单 tab：双击返回才退出（防误触）
           final now = DateTime.now();
           final last = _lastBackAt;
           if (last != null && now.difference(last).inMilliseconds < 2000) {

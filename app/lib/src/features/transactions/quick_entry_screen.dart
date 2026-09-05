@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -50,6 +51,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
 
   /// 向导步骤：0=类型选择，1=分类选择，2=填单保存。
   int _step = 0;
+  DateTime? _lastBackAt; // 首层双击退出计时
 
   static const _typeMeta = {
     'expense': ('支出', Icons.south_west, '记录花销，计入支出分类'),
@@ -302,6 +304,19 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               _step -= 1;
             }
           });
+          return;
+        }
+        // 第一级（类型选择）：双击返回才退出，防误触
+        final now = DateTime.now();
+        final last = _lastBackAt;
+        if (last != null && now.difference(last).inMilliseconds < 2000) {
+          SystemNavigator.pop();
+        } else {
+          _lastBackAt = now;
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('再按一次返回退出应用'),
+            duration: Duration(seconds: 2),
+          ));
         }
       },
       child: Scaffold(
