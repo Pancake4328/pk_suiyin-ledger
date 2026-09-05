@@ -24,6 +24,7 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
+  DateTime? _lastBackAt; // 双击退出计时
   bool _loadedOnce = false;
 
   @override
@@ -61,7 +62,18 @@ class _MainShellState extends ConsumerState<MainShell> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (_index == 0 || _index == 2) {
-          SystemNavigator.pop(); // 账单/记账 tab（主功能层）：系统退出
+          // 账单/记账 tab：双击返回才退出（防误触）
+          final now = DateTime.now();
+          final last = _lastBackAt;
+          if (last != null && now.difference(last).inMilliseconds < 2000) {
+            SystemNavigator.pop();
+          } else {
+            _lastBackAt = now;
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('再按一次返回退出应用'),
+              duration: Duration(seconds: 2),
+            ));
+          }
         } else {
           setState(() => _index = 0); // 洞察/资产/设置 tab：返回切回账单
         }
