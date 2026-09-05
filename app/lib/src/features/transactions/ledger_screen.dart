@@ -204,7 +204,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                         onTap: () async {
                           final messenger = ScaffoldMessenger.of(context);
                           try {
-                            await journalCtrl
+                            journalCtrl
                                 .setCurrentJournal(j.id);
                           } on StateError catch (e) {
                             messenger.showSnackBar(
