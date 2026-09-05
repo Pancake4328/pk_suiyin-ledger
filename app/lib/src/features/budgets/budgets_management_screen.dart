@@ -129,7 +129,9 @@ class _BudgetEditDialogState extends ConsumerState<BudgetEditDialog> {
       text: widget.budget == null ? '' : (_amountYuan(widget.budget!.amount)),
     );
     _period = widget.budget?.period ?? BudgetPeriod.month;
-    _categoryId = widget.budget?.categoryId ?? 0;
+    _categoryId = widget.budget?.categoryIds.length == 1
+        ? widget.budget!.categoryIds.first
+        : 0;
   }
 
   @override
@@ -167,7 +169,8 @@ class _BudgetEditDialogState extends ConsumerState<BudgetEditDialog> {
     if (!_formKey.currentState!.validate()) return;
     final messenger = ScaffoldMessenger.of(context);
     final notifier = ref.read(budgetsControllerProvider.notifier);
-    final categoryId = _categoryId == 0 ? null : _categoryId;
+    final categoryIds =
+        _categoryId == 0 ? const <int>[] : <int>[_categoryId];
     setState(() => _submitting = true);
     try {
       if (_isEdit) {
@@ -175,7 +178,7 @@ class _BudgetEditDialogState extends ConsumerState<BudgetEditDialog> {
           widget.budget!.id,
           amount: _parseYuanToFen(_amountCtrl.text) ?? 0,
           period: _period,
-          categoryId: categoryId,
+          categoryIds: categoryIds,
         );
       } else {
         final journalId =
@@ -186,7 +189,7 @@ class _BudgetEditDialogState extends ConsumerState<BudgetEditDialog> {
         }
         await notifier.create(
           journalId: journalId,
-          categoryId: categoryId,
+          categoryIds: categoryIds,
           period: _period,
           amount: _parseYuanToFen(_amountCtrl.text) ?? 0,
         );

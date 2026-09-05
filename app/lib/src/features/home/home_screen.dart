@@ -455,7 +455,7 @@ class HomeScreen extends ConsumerWidget {
                 future: BudgetsController.spentThisPeriod(
                   db,
                   journalId: b.journalId,
-                  categoryId: b.categoryId,
+                  categoryIds: b.categoryIds,
                   period: b.period,
                   periodStart: b.periodStart,
                 ),
