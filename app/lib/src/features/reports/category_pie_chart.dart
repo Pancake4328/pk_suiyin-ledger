@@ -131,7 +131,16 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
                               PieChartSectionData(
                                 value: data[i].amount.toDouble(),
                                 color: _palette[i % _palette.length],
-                                radius: 70,
+                                radius: 64,
+                                titlePositionPercentageOffset: 1.18,
+                                title: (data[i].amount * 100) ~/ total < 4
+                                    ? ''
+                                    : '${data[i].name} ${_percent(data[i].amount, total)}',
+                                titleStyle: const TextStyle(
+                                  fontSize: 9,
+                                  color: Colors.black87,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                           ],
                           centerSpaceRadius: 30,

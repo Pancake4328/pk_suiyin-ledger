@@ -323,13 +323,23 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
       sums[a.type] = (sums[a.type] ?? 0) + a.balance / 100;
     }
     final sections = <PieChartSectionData>[];
-    for (final (type, _, color) in order) {
+    final grandTotal =
+        sums.values.fold<double>(0, (a, b) => a + b.abs());
+    for (final (type, name, color) in order) {
       final v = sums[type] ?? 0;
       if (v != 0) {
+        final share = grandTotal <= 0 ? 0.0 : (v.abs() / grandTotal);
         sections.add(PieChartSectionData(
           value: v.abs(),
           color: color,
-          radius: 52,
+          radius: 48,
+          titlePositionPercentageOffset: 1.2,
+          title: share < 0.04 ? '' : name,
+          titleStyle: const TextStyle(
+            fontSize: 9,
+            color: Colors.black87,
+            fontWeight: FontWeight.w500,
+          ),
         ));
       }
     }
