@@ -323,7 +323,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
       sums[a.type] = (sums[a.type] ?? 0) + a.balance / 100;
     }
     final sections = <PieChartSectionData>[];
-    for (final (type, name, color) in order) {
+    for (final (type, _, color) in order) {
       final v = sums[type] ?? 0;
       if (v != 0) {
         sections.add(PieChartSectionData(
