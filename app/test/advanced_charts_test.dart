@@ -195,7 +195,7 @@ void main() {
       final transportId = await createCategory('交通');
       await budgets.create(
         journalId: journalId,
-        categoryId: diningId,
+        categoryIds: [diningId],
         period: BudgetPeriod.month,
         amount: 20000,
       );

@@ -8,7 +8,7 @@ part 'database.g.dart';
 
 @DriftDatabase(tables: [
   Users, Journals, JournalMembers, Accounts, Categories, Tags,
-  Transactions, TxTags, Attachments, Budgets, Goals,
+  Transactions, TxTags, Attachments, Budgets, BudgetCategories, Goals,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -16,7 +16,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(testingConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -48,6 +48,13 @@ FROM attachments_old''');
           if (from < 3) {
             await migrator.database.customStatement(
                 "ALTER TABLE goals ADD COLUMN created_at TEXT NOT NULL DEFAULT '1970-01-01T00:00:00.000';");
+          }
+          if (from < 5) {
+            await migrator.database.customStatement(
+                "ALTER TABLE budgets ADD COLUMN recurring INTEGER NOT NULL DEFAULT 1;");
+            await migrator.database.customStatement(
+                "ALTER TABLE budgets ADD COLUMN end_date TEXT;");
+            await migrator.createTable(budgetCategories);
           }
         },
       );

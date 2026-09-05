@@ -464,14 +464,14 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final txs = ref.watch(transactionsControllerProvider);
     final monthTx = txs.where((t) =>
         t.datetime.year == _month.year && t.datetime.month == _month.month);
-    if (b.categoryId == null) {
+    if (b.categoryIds.isEmpty) {
       return monthTx
           .where((t) => t.type == 'expense')
           .fold<int>(0, (sum, t) => sum + t.amount);
     }
     return monthTx
         .where((t) =>
-            t.type == 'expense' && t.categoryId == b.categoryId)
+            t.type == 'expense' && b.categoryIds.contains(t.categoryId))
         .fold<int>(0, (sum, t) => sum + t.amount);
   }
 
@@ -485,11 +485,11 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         .where((b) => b.period == BudgetPeriod.month)
         .toList();
     final hasOverall =
-        monthBudgets.any((b) => b.categoryId == null);
+        monthBudgets.any((b) => b.categoryIds.isEmpty);
     // 有整体预算：总预算=整体额度（不叠加分类）；无整体：总预算=分类合计
     final totalBudget = hasOverall
         ? monthBudgets
-            .where((b) => b.categoryId == null)
+            .where((b) => b.categoryIds.isEmpty)
             .fold<int>(0, (sum, b) => sum + b.amount)
         : monthBudgets.fold<int>(0, (sum, b) => sum + b.amount);
     return Container(
