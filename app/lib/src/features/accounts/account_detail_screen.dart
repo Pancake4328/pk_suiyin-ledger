@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
-import '../transactions/ledger_screen.dart' show showLedgerDetail;
+import '../transactions/tx_detail_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 import '../transactions/transactions_providers.dart';
 import '../categories/categories_controller.dart' show CategoryNode;
@@ -242,8 +242,10 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                             color: color,
                           ),
                         ),
-                        onTap: () =>
-                            showLedgerDetail(context, ref, t),
+                        onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    TxDetailScreen(brief: t))),
                       );
                     },
                   ),

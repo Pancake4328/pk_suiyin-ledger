@@ -16,6 +16,7 @@ import '../journals/journals_providers.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 import 'attachment_store.dart';
+import 'tx_detail_screen.dart';
 import 'search_screen.dart';
 import 'recurrence.dart';
 import 'recurrence_service.dart';
@@ -434,8 +435,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                   ),
                                 ],
                               ),
-                              onTap: () =>
-                                  showLedgerDetail(context, ref, t),
+                              onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          TxDetailScreen(brief: t))),
                             ),
                           ),
                       ],
