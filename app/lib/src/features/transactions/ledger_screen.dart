@@ -390,6 +390,22 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         '';
   }
 
+  /// 某条预算在当月已用：整体预算（categoryId 空）=当月全部支出；分类预算=该分类当月支出。
+  int _budgetUsed(BudgetBrief b) {
+    final txs = ref.watch(transactionsControllerProvider);
+    final monthTx = txs.where((t) =>
+        t.datetime.year == _month.year && t.datetime.month == _month.month);
+    if (b.categoryId == null) {
+      return monthTx
+          .where((t) => t.type == 'expense')
+          .fold<int>(0, (sum, t) => sum + t.amount);
+    }
+    return monthTx
+        .where((t) =>
+            t.type == 'expense' && t.categoryId == b.categoryId)
+        .fold<int>(0, (sum, t) => sum + t.amount);
+  }
+
   /// 本月预算卡：总预算 / 各项预算 / 本月剩余天数 / 已用-剩余（转账不计）。
   Widget _budgetCard(BuildContext context, int expenseUsed) {
     final budgets = ref.watch(budgetsControllerProvider);
@@ -450,10 +466,31 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
             for (final b in
                 budgets.where((b) => b.period == BudgetPeriod.month)) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Text(
-                  '${b.categoryName}：预算 ${formatFen(b.amount)}',
-                  style: const TextStyle(fontSize: 12),
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            b.categoryName,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
+                        Text(
+                          '已用 ${formatFen(_budgetUsed(b))} / 预算 ${formatFen(b.amount)}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    LinearProgressIndicator(
+                      value: b.amount > 0
+                          ? (_budgetUsed(b) / b.amount).clamp(0.0, 1.0)
+                          : 0,
+                    ),
+                  ],
                 ),
               ),
             ],
