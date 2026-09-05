@@ -547,8 +547,8 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
               backgroundColor: Theme.of(context).colorScheme.surface,
             ),
             const Divider(height: 12),
-            for (final b in
-                budgets.where((b) => b.period == BudgetPeriod.month)) ...[
+            for (final b in budgets.where((b) =>
+                b.period == BudgetPeriod.month && !b.isOverall)) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 3),
                 child: Column(
