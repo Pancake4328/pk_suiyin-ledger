@@ -221,6 +221,8 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
     if (amount.abs() > _maxAmount) {
       throw StateError('金额过大');
     }
+    // 内置隐藏「转账」分类（type=transfer，UI 不显示）：懒创建并挂到转账流水
+    final transferCategoryId = await _ensureTransferCategory(journalId);
     await _db.transaction(() async {
       final now = DateTime.now();
       final outId = await _db.into(_db.transactions).insert(
@@ -229,6 +231,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
               accountId: fromAccountId,
               type: 'transfer_out',
               amount: amount,
+              categoryId: Value(transferCategoryId),
               datetime: datetime,
               note: Value(note),
               createdAt: now,
@@ -242,6 +245,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
               accountId: toAccountId,
               type: 'transfer_in',
               amount: amount,
+              categoryId: Value(transferCategoryId),
               datetime: datetime,
               note: Value(note),
               transferPairId: Value(outId),
@@ -257,6 +261,22 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
     });
     await load();
     await ref.read(accountsControllerProvider.notifier).load();
+  }
+
+  /// 确保账本存在内置「转账」分类（type=transfer，UI 隐藏，供转账流水挂靠）。
+  Future<int> _ensureTransferCategory(int journalId) async {
+    final existing = await (_db.select(_db.categories)
+          ..where((t) =>
+              t.journalId.equals(journalId) & t.type.equals('transfer')))
+        .getSingleOrNull();
+    if (existing != null) return existing.id;
+    final id = await _db.into(_db.categories).insert(CategoriesCompanion.insert(
+          journalId: journalId,
+          name: '转账',
+          type: 'transfer',
+          icon: const Value('🔄'),
+        ));
+    return id;
   }
 
   void _validateType(String type) {
