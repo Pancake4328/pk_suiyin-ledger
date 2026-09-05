@@ -290,8 +290,22 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_step > 0) {
+          setState(() {
+            if (_step == 2 && (_type == 'adjust' || _type == 'transfer')) {
+              _step = 0; // 转账/调账跳过分类步，返回直达类型选择
+            } else {
+              _step -= 1;
+            }
+          });
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
         leading: _step > 0
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
@@ -306,6 +320,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         1 => _buildCategoryStep(context),
         _ => _buildFormStep(context),
       },
+      ),
     );
   }
 
@@ -358,7 +373,21 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ),
         Expanded(
           child: categories.isEmpty
-              ? const Center(child: Text('该类型暂无分类'))
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text('该类型暂无分类'),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _createCategory,
+                        icon:
+                            const Icon(Icons.add_circle_outline, color: Colors.teal),
+                        label: const Text('新建分类'),
+                      ),
+                    ],
+                  ),
+                )
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [

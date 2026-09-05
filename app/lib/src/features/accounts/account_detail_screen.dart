@@ -7,6 +7,8 @@ import '../../shared/amount_format.dart';
 import '../transactions/ledger_screen.dart' show showLedgerDetail;
 import '../transactions/quick_entry_screen.dart';
 import '../transactions/transactions_providers.dart';
+import '../categories/categories_controller.dart' show CategoryNode;
+import '../categories/categories_providers.dart';
 import 'accounts_management_screen.dart' show AccountEditDialog;
 import 'accounts_providers.dart';
 
@@ -23,6 +25,23 @@ class AccountDetailScreen extends ConsumerStatefulWidget {
 
 class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
   bool _showIncome = false;
+
+  /// 分类名映射（两级树 flatten）。
+  String? _categoryNameOf(int? categoryId) {
+    if (categoryId == null) return null;
+    final nodes = ref.watch(categoriesControllerProvider);
+    for (final node in nodes) {
+      final hit =
+          _flattenCat(node).where((c) => c.category.id == categoryId).firstOrNull;
+      if (hit != null) return hit.category.name;
+    }
+    return null;
+  }
+
+  List<CategoryNode> _flattenCat(CategoryNode node) => [
+        node,
+        ...node.children.expand((c) => _flattenCat(c)),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -202,9 +221,13 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                         dense: true,
                         leading: Text(icon,
                             style: const TextStyle(fontSize: 18)),
-                        title: Text(t.note.isNotEmpty
-                            ? t.note
-                            : '${t.type}流水'),
+                        title: Text(
+                          (t.type == 'transfer_out' ||
+                                  t.type == 'transfer_in')
+                              ? '转账'
+                              : (_categoryNameOf(t.categoryId) ??
+                                  (t.note.isNotEmpty ? t.note : '未分类')),
+                        ),
                         subtitle: Text(
                             DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)),
                         trailing: Text(
