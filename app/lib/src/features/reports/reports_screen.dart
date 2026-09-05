@@ -43,6 +43,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   int _year = DateTime.now().year;
   DateTime? _customStart;
   DateTime? _customEnd;
+  bool _autoJumpedToRecent = false; // 首次打开跳最近有流水月（一次）
 
   Future<void> _pickMonth() async {
     final now = DateTime.now();
@@ -119,6 +120,25 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final journalController = ref.read(journalsControllerProvider.notifier);
     final journals = ref.watch(journalsControllerProvider);
     final journalId = journalController.currentJournalId;
+
+    // 打开时若默认月（当月）无流水，自动跳到最近有流水的月份（仅一次）
+    if (!_autoJumpedToRecent) {
+      _autoJumpedToRecent = true;
+      final txs = ref.read(transactionsControllerProvider);
+      if (txs.isNotEmpty) {
+        final nowM = DateTime.now();
+        final cur = DateTime(nowM.year, nowM.month);
+        final months = txs
+            .map((t) => DateTime(t.datetime.year, t.datetime.month))
+            .toSet()
+            .toList()
+          ..sort();
+        final recent = months.where((m) => !m.isAfter(cur)).toList();
+        if (recent.isNotEmpty && _month != recent.last) {
+          _month = recent.last;
+        }
+      }
+    }
 
     final now0 = DateTime.now();
     final (curStart, curEnd) = switch (_granularity) {
