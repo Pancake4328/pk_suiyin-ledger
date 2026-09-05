@@ -55,10 +55,8 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
 
   Future<List<({int categoryId, int amount, String name})>> _load() {
     final (start, end) = _range;
-    final month = widget.month;
     return cachedReportAggregate(
-      reportCacheKey('category-$_type', widget.journalId!,
-          year: month.year, month: month.month),
+      'category-$_type-${widget.journalId!}-${start.microsecondsSinceEpoch}-${end.microsecondsSinceEpoch}',
       () => CategoryAggregator.sumWithNames(
         ref.read(databaseProvider),
         journalId: widget.journalId!,

@@ -64,8 +64,7 @@ class _PiePainter extends CustomPainter {
       final p0 = Offset(
           cx + math.cos(e.angle) * (radius + 8),
           cy + math.sin(e.angle) * (radius + 8));
-      final p1 = Offset(math.max(size.width - 82, radius + 30), y);
-      _drawLeader(canvas, p0, p1, e.color);
+      _drawLeader(canvas, p0, e.angle, size.width - 82, y, e.color);
       final text = TextPainter(
         text: TextSpan(text: '${e.name} ${e.pct}%', style: tpStyle),
         textDirection: TextDirection.ltr,
@@ -79,8 +78,7 @@ class _PiePainter extends CustomPainter {
       final p0 = Offset(
           cx + math.cos(e.angle) * (radius + 8),
           cy + math.sin(e.angle) * (radius + 8));
-      final p1 = Offset(math.min(82, radius + 30 - (radius - 60)), y);
-      _drawLeader(canvas, p0, p1, e.color);
+      _drawLeader(canvas, p0, e.angle, 82, y, e.color);
       final text = TextPainter(
         text: TextSpan(text: '${e.name} ${e.pct}%', style: tpStyle),
         textDirection: TextDirection.ltr,
@@ -95,15 +93,26 @@ class _PiePainter extends CustomPainter {
     return 10 + step * index;
   }
 
-  void _drawLeader(Canvas canvas, Offset p0, Offset p1, Color color) {
+  void _drawLeader(
+    Canvas canvas,
+    Offset p0,
+    double angle,
+    double labelInnerX,
+    double labelY,
+    Color color,
+  ) {
     final paint = Paint()
       ..color = color.withValues(alpha: 0.7)
       ..strokeWidth = 1.2;
-    final path = Path()..moveTo(p0.dx, p0.dy);
-    // 折线：先沿角度方向外延一点，再水平到标签内侧
-    final midX = (p0.dx + p1.dx) / 2;
-    path.lineTo(midX, p0.dy);
-    path.lineTo(p1.dx, p1.dy);
+    // 直角折线：① 沿扇区角度径向外伸 12px → ② 水平延伸到标签列
+    // → ③ 垂直短段接入标签中心高度（标准引线样式，无闭合三角）
+    final ext = Offset(
+        p0.dx + math.cos(angle) * 12, p0.dy + math.sin(angle) * 12);
+    final path = Path()
+      ..moveTo(p0.dx, p0.dy)
+      ..lineTo(ext.dx, ext.dy)
+      ..lineTo(labelInnerX, ext.dy)
+      ..lineTo(labelInnerX, labelY);
     canvas.drawPath(path, paint);
   }
 
