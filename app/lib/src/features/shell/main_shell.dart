@@ -60,10 +60,10 @@ class _MainShellState extends ConsumerState<MainShell> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (_index != 0) {
-          setState(() => _index = 0); // 非账单 tab：返回切回账单页
+        if (_index == 0 || _index == 2) {
+          SystemNavigator.pop(); // 账单/记账 tab（主功能层）：系统退出
         } else {
-          SystemNavigator.pop(); // 账单 tab：系统退出
+          setState(() => _index = 0); // 洞察/资产/设置 tab：返回切回账单
         }
       },
       child: Scaffold(
