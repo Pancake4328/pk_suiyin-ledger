@@ -32,9 +32,15 @@ class TrendChart extends ConsumerStatefulWidget {
 }
 
 class _TrendChartState extends ConsumerState<TrendChart> {
-  final TrendGranularity _granularity = TrendGranularity.day;
-
   late Future<List<TrendPoint>> _future;
+
+  /// 区间自适应聚合粒度：≤35 天按日（原「仅日」）；更长按周；超一年按月，避免点过密空白。
+  TrendGranularity get _granularity {
+    final days = widget.end.difference(widget.start).inDays + 1;
+    if (days <= 35) return TrendGranularity.day;
+    if (days <= 400) return TrendGranularity.week;
+    return TrendGranularity.month;
+  }
 
   @override
   void initState() {
