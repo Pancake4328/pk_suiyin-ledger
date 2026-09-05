@@ -188,7 +188,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                       ],
                       color: _showIncome ? Colors.green : Colors.blue,
                       barWidth: 2,
-                      isCurved: true,
+                      isCurved: false,
                       dotData: const FlDotData(show: false),
                     ),
                   ],

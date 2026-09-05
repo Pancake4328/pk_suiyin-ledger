@@ -95,7 +95,7 @@ class NetWorthTrendScreen extends ConsumerWidget {
                             ],
                             color: Colors.teal,
                             barWidth: 2,
-                            isCurved: true,
+                            isCurved: false,
                             belowBarData: BarAreaData(
                                 show: true,
                                 color: Colors.teal.withValues(alpha: 0.1)),
