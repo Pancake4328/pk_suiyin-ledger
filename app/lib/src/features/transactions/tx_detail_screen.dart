@@ -1,0 +1,410 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../data/database_provider.dart';
+import '../../shared/amount_format.dart';
+import '../accounts/accounts_providers.dart';
+import '../categories/categories_providers.dart';
+import 'attachment_store.dart';
+import 'recurrence.dart';
+import 'recurrence_service.dart';
+import 'transactions_controller.dart';
+import 'transactions_providers.dart';
+import 'tx_edit_dialog.dart';
+
+/// 流水详情二级页（七期 S2）：顶部类型+金额卡 → 字段 → 底部操作横排（设周期/生成下一笔/编辑/删除）。
+class TxDetailScreen extends ConsumerStatefulWidget {
+  const TxDetailScreen({super.key, required this.brief});
+
+  final TransactionBrief brief;
+
+  @override
+  ConsumerState<TxDetailScreen> createState() => _TxDetailScreenState();
+}
+
+class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
+  TransactionBrief? _brief;
+
+  @override
+  void initState() {
+    super.initState();
+    _brief = widget.brief;
+  }
+
+  static const _typeNames = {
+    'expense': '支出',
+    'income': '收入',
+    'transfer_out': '转账',
+    'transfer_in': '转账',
+    'adjust': '调账',
+  };
+
+  String _typeName(String t) => _typeNames[t] ?? t;
+
+  String _amountText(TransactionBrief t) {
+    final colorType = t.type;
+    final sign = (colorType == 'expense' ||
+            colorType == 'transfer_out' ||
+            colorType == 'adjust')
+        ? '-'
+        : '+';
+    return '$sign${formatFen(t.amount)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = _brief;
+    if (t == null) {
+      return Scaffold(
+          appBar: AppBar(title: const Text('流水')),
+          body: const Center(child: Text('流水不存在')));
+    }
+    final accounts = ref.watch(accountsControllerProvider);
+    final account =
+        accounts.where((a) => a.id == t.accountId).firstOrNull;
+    final catNodes = ref.watch(categoriesControllerProvider);
+    final categoryMap = <int, String>{
+      for (final node in _flattenCat(catNodes))
+        node.category.id: node.category.name,
+    };
+    final isTransfer =
+        t.type == 'transfer_out' || t.type == 'transfer_in';
+    final isAdjust = t.type == 'adjust';
+    final color = isTransfer
+        ? Colors.blue
+        : (isAdjust
+            ? Colors.orange
+            : (t.type == 'income' ? Colors.green : Colors.red));
+
+    return Scaffold(
+      appBar: AppBar(title: Text(_typeName(t.type))),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_typeName(t.type)} · ${categoryMap[t.categoryId] ?? (isTransfer ? '转账' : '未分类')}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _amountText(t),
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${account?.name ?? '未知账户'} · ${DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                if (t.note.isNotEmpty)
+                  _infoRow(context, '备注', t.note),
+                _tagsSection(t.id),
+                _attachmentsSection(t.id),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: isTransfer ? null : _setRecurrence,
+                    child: const Text('设为周期'),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: isTransfer ? null : _generateNext,
+                    child: const Text('生成下一笔'),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => _edit(),
+                    child: const Text('编辑'),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.red),
+                    onPressed: _delete,
+                    child: const Text('删除'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+              width: 56,
+              child: Text(label,
+                  style: const TextStyle(color: Colors.grey))),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+
+  Widget _tagsSection(int txId) {
+    return FutureBuilder<List<String>>(
+      future: _loadTags(txId),
+      builder: (context, snapshot) {
+        final tags = snapshot.data ?? const <String>[];
+        if (tags.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Wrap(
+            spacing: 6,
+            children: [
+              for (final name in tags)
+                Chip(label: Text(name, style: const TextStyle(fontSize: 12))),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<List<String>> _loadTags(int txId) async {
+    final db = ref.read(databaseProvider);
+    final refs = await (db.select(db.txTags)
+          ..where((q) => q.txId.equals(txId)))
+        .get();
+    final names = <String>[];
+    for (final r in refs) {
+      final tag =
+          await (db.select(db.tags)..where((q) => q.id.equals(r.tagId)))
+              .getSingleOrNull();
+      if (tag != null) names.add(tag.name);
+    }
+    return names;
+  }
+
+  Widget _attachmentsSection(int txId) {
+    return FutureBuilder<List<AttachmentData>>(
+      future: AttachmentStore(ref.read(databaseProvider))
+          .listForTxWithBytes(txId),
+      builder: (context, snapshot) {
+        final list = snapshot.data ?? const [];
+        if (list.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('附件', style: TextStyle(color: Colors.grey)),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final att in list)
+                    InkWell(
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => Dialog(
+                          child: Image.memory(
+                            att.data ?? Uint8List(0),
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(
+                          att.data ?? Uint8List(0),
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox(
+                              width: 72, height: 72),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _setRecurrence() async {
+    final t = _brief!;
+    final messenger = ScaffoldMessenger.of(context);
+    final freq = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('设为周期'),
+        children: [
+          for (final f in const [
+            ('monthly', '每月'),
+            ('weekly', '每周'),
+            ('yearly', '每年'),
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop(f.$1),
+              child: Text(f.$2),
+            ),
+        ],
+      ),
+    );
+    if (freq == null || !mounted) return;
+    final dayCtrl = TextEditingController();
+    final hint = freq == 'weekly'
+        ? '星期几（1-7，周一=1）'
+        : freq == 'yearly'
+            ? '月日（如 815）'
+            : '每月第几天（1-31）';
+    final day = await showDialog<int?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(hint),
+        content: TextField(
+            controller: dayCtrl,
+            autofocus: true,
+            keyboardType: TextInputType.number),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(int.tryParse(dayCtrl.text)),
+              child: const Text('确定')),
+        ],
+      ),
+    );
+    dayCtrl.dispose();
+    if (day == null || !mounted) return;
+    try {
+      await RecurrenceService(ref.read(databaseProvider))
+          .setRecurrence(t.id, Recurrence(freq: freq, day: day));
+      messenger.showSnackBar(const SnackBar(content: Text('已设为周期')));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _generateNext() async {
+    final t = _brief!;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await RecurrenceService(ref.read(databaseProvider))
+          .generateNext(t.id);
+      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(accountsControllerProvider.notifier).load();
+      messenger.showSnackBar(const SnackBar(content: Text('已生成下一笔')));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _edit() async {
+    final t = _brief!;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final db = ref.read(databaseProvider);
+      final row = await (db.select(db.transactions)
+            ..where((q) => q.id.equals(t.id)))
+          .getSingleOrNull();
+      if (!mounted) return;
+      if (row == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('流水不存在')));
+        return;
+      }
+      final changed = await showDialog<bool>(
+        context: context,
+        builder: (_) => TxEditDialog(tx: row),
+      );
+      if (changed != true) return;
+      await ref.read(transactionsControllerProvider.notifier).load();
+      if (!mounted) return;
+      final updated = ref
+          .read(transactionsControllerProvider)
+          .where((x) => x.id == t.id)
+          .firstOrNull;
+      if (updated != null) setState(() => _brief = updated);
+      messenger.showSnackBar(const SnackBar(content: Text('已保存')));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _delete() async {
+    final t = _brief!;
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('删除流水'),
+        content: const Text('确定删除这笔流水？余额将自动回算。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.of(c).pop(true),
+              child: const Text('删除')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      try {
+        await ref.read(transactionsControllerProvider.notifier).delete(t.id);
+        messenger.showSnackBar(const SnackBar(content: Text('已删除')));
+        if (mounted) nav.pop();
+      } on StateError catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  static List<dynamic> _flattenCat(List<dynamic> nodes) {
+    final result = <dynamic>[];
+    for (final node in nodes) {
+      result.add(node);
+      result.addAll(_flattenCat(node.children ?? const []));
+    }
+    return result;
+  }
+}
