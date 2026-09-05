@@ -232,7 +232,7 @@ class _TrendChartState extends ConsumerState<TrendChart> {
             ],
             color: Colors.blue,
             barWidth: 2,
-            isCurved: true,
+            isCurved: false,
             dotData: const FlDotData(show: false),
           ),
           LineChartBarData(
@@ -242,7 +242,7 @@ class _TrendChartState extends ConsumerState<TrendChart> {
             ],
             color: Colors.green,
             barWidth: 2,
-            isCurved: true,
+            isCurved: false,
             dotData: const FlDotData(show: false),
           ),
         ],

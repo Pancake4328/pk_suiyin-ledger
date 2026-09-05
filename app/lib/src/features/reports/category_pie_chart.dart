@@ -130,15 +130,8 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
                             for (var i = 0; i < data.length; i++)
                               PieChartSectionData(
                                 value: data[i].amount.toDouble(),
-                                title:
-                                    '${data[i].name} ${_percent(data[i].amount, total)}',
                                 color: _palette[i % _palette.length],
                                 radius: 70,
-                                titleStyle: const TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
                               ),
                           ],
                           centerSpaceRadius: 30,
