@@ -1,10 +1,10 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/category_aggregator.dart';
+import '../../shared/labeled_pie_chart.dart';
 import '../../shared/report_cache.dart';
 
 /// 分类占比饼图：按分类 SUM 支出/收入画饼图，可切换支出/收入，展示图例与占比总和。
@@ -133,81 +133,22 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 12),
-                    SizedBox(
-                      height: 200,
-                      child: PieChart(
-                        PieChartData(
-                          sections: [
-                            for (var i = 0; i < data.length; i++)
-                              PieChartSectionData(
-                                value: data[i].amount.toDouble(),
-                                color: _palette[i % _palette.length],
-                                radius: 64,
-                                titlePositionPercentageOffset: 1.18,
-                                title: (data[i].amount * 100) ~/ total < 4
-                                    ? ''
-                                    : '${data[i].name} ${_percent(data[i].amount, total)}',
-                                titleStyle: const TextStyle(
-                                  fontSize: 9,
-                                  color: Colors.black87,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                          ],
-                          centerSpaceRadius: 30,
-                          sectionsSpace: 2,
-                        ),
-                      ),
+                    LabeledPieChart(
+                      data: [
+                        for (var i = 0; i < data.length; i++)
+                          (
+                            name: data[i].name,
+                            value: data[i].amount.toDouble(),
+                            color: _palette[i % _palette.length],
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    for (var i = 0; i < data.length; i++)
-                      _legendRow(
-                        context,
-                        color: _palette[i % _palette.length],
-                        name: data[i].name,
-                        amount: data[i].amount,
-                        percent: _percent(data[i].amount, total),
-                      ),
                   ],
                 );
               },
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  String _percent(int amount, int total) {
-    return '${((amount * 100) / total).toStringAsFixed(1)}%';
-  }
-
-  Widget _legendRow(
-    BuildContext context, {
-    required Color color,
-    required String name,
-    required int amount,
-    required String percent,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 8),
-          Text(name, style: Theme.of(context).textTheme.bodyMedium),
-          const Spacer(),
-          Text(percent, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(width: 8),
-          Text(
-            formatFen(amount),
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ],
       ),
     );
   }
