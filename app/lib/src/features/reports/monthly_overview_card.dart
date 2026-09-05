@@ -44,7 +44,7 @@ class MonthlyOverviewData {
             .subtract(const Duration(microseconds: 1));
     final len = curEnd.difference(curStart).inDays + 1;
     final prevEnd = curStart.subtract(const Duration(microseconds: 1));
-    final prevStart = prevEnd.subtract(Duration(days: len - 1));
+    final prevStart = curStart.subtract(Duration(days: len));
     final current = _sum(db, journalId, curStart, curEnd);
     final previous = _sum(db, journalId, prevStart, prevEnd);
     final cur = await current;
