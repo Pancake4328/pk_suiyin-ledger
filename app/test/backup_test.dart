@@ -73,7 +73,7 @@ void main() {
       journalId: journalId,
       name: '现金',
       type: 'cash',
-      initialBalance: 10000,
+      initialBalance: 100000000,
     );
     await accounts.create(journalId: journalId, name: '银行', type: 'bank');
     final categories = container.read(categoriesControllerProvider.notifier);

@@ -107,7 +107,7 @@ void main() {
   group('流水模块（M1.8）', () {
     test('add expense：写入列表且账户余额减对应金额', () async {
       await register();
-      final account = await createAccount(initialBalance: 100000);
+      final account = await createAccount(initialBalance: 100000000);
       final category = await findCategory('餐饮', 'expense');
 
       final tx = await transactions.add(
@@ -127,7 +127,7 @@ void main() {
       await transactions.load();
       expect(transactions.state, hasLength(1));
       expect(transactions.state.first.amount, 3500);
-      expect(await accountBalance(account.id), 100000 - 3500);
+      expect(await accountBalance(account.id), 100000000 - 3500);
     });
 
     test('add income：写入列表且账户余额增加', () async {
@@ -153,7 +153,7 @@ void main() {
 
     test('add adjust：amount 带符号，负值即调减余额', () async {
       await register();
-      final account = await createAccount(initialBalance: 50000);
+      final account = await createAccount(initialBalance: 100000000);
 
       final tx = await transactions.add(
         journalId: journalId,
@@ -167,7 +167,7 @@ void main() {
       expect(tx.amount, -5000);
       await transactions.load();
       expect(transactions.state, hasLength(1));
-      expect(await accountBalance(account.id), 50000 - 5000);
+      expect(await accountBalance(account.id), 100000000 - 5000);
     });
 
     test('add 校验：amount=0 → 金额必须大于0；超 9 位 → 金额过大', () async {
@@ -227,7 +227,7 @@ void main() {
 
     test('delete：删除流水后余额回滚', () async {
       await register();
-      final account = await createAccount(initialBalance: 80000);
+      final account = await createAccount(initialBalance: 100000000);
       final category = await findCategory('餐饮', 'expense');
 
       final tx = await transactions.add(
@@ -238,18 +238,18 @@ void main() {
         categoryId: category.id,
         datetime: DateTime(2026, 1, 5, 18),
       );
-      expect(await accountBalance(account.id), 80000 - 3000);
+      expect(await accountBalance(account.id), 100000000 - 3000);
 
       await transactions.delete(tx.id);
 
       await transactions.load();
       expect(transactions.state, isEmpty);
-      expect(await accountBalance(account.id), 80000);
+      expect(await accountBalance(account.id), 100000000);
     });
 
     test('update 金额：余额重算正确，version 递增', () async {
       await register();
-      final account = await createAccount(initialBalance: 100000);
+      final account = await createAccount(initialBalance: 100000000);
       final category = await findCategory('餐饮', 'expense');
 
       final tx = await transactions.add(
@@ -260,7 +260,7 @@ void main() {
         categoryId: category.id,
         datetime: DateTime(2026, 1, 6, 12),
       );
-      expect(await accountBalance(account.id), 100000 - 3500);
+      expect(await accountBalance(account.id), 100000000 - 3500);
 
       await transactions.update(tx.id, amount: 4000);
 
@@ -269,12 +269,12 @@ void main() {
           .getSingle();
       expect(row.amount, 4000);
       expect(row.version, 2);
-      expect(await accountBalance(account.id), 100000 - 4000);
+      expect(await accountBalance(account.id), 100000000 - 4000);
     });
 
     test('带 2 个 tag 的流水：TxTags 写入，删除后清除', () async {
       await register();
-      final account = await createAccount();
+      final account = await createAccount(initialBalance: 100000000);
       final category = await findCategory('娱乐', 'expense');
       final tag1 = await createTag('重要');
       final tag2 = await createTag('周末');
@@ -298,7 +298,7 @@ void main() {
 
     test('列表按时间倒序：最新在前', () async {
       await register();
-      final account = await createAccount();
+      final account = await createAccount(initialBalance: 100000000);
       final category = await findCategory('餐饮', 'expense');
       final t1 = await transactions.add(
         journalId: journalId,
@@ -337,6 +337,50 @@ void main() {
         transactions.state.map((t) => t.datetime).toList(),
         [DateTime(2026, 8, 29), DateTime(2026, 8, 15), DateTime(2026, 8, 1)],
       );
+    });
+  });
+
+  group('账户余额禁负（T1c）', () {
+    test('初始余额 0 账户支出 1 元 → 抛 StateError，余额不变', () async {
+      await register();
+      final account = await createAccount();
+      final category = await findCategory('餐饮', 'expense');
+
+      await expectLater(
+        transactions.add(
+          journalId: journalId,
+          accountId: account.id,
+          type: 'expense',
+          amount: 100,
+          categoryId: category.id,
+          datetime: DateTime(2026, 9, 1, 12),
+        ),
+        throwsA(isA<StateError>()),
+      );
+      await transactions.load();
+      expect(transactions.state, isEmpty);
+      expect(await accountBalance(account.id), 0);
+    });
+
+    test('转出超余额 → 抛 StateError，余额不变', () async {
+      await register();
+      final from = await createAccount();
+      final to = await createAccount();
+
+      await expectLater(
+        transactions.transfer(
+          journalId: journalId,
+          fromAccountId: from.id,
+          toAccountId: to.id,
+          amount: 100,
+          datetime: DateTime(2026, 9, 1, 12),
+        ),
+        throwsA(isA<StateError>()),
+      );
+      await transactions.load();
+      expect(transactions.state, isEmpty);
+      expect(await accountBalance(from.id), 0);
+      expect(await accountBalance(to.id), 0);
     });
   });
 }
