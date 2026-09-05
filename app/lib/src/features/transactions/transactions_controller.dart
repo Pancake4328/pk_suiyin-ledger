@@ -94,6 +94,11 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
 
     Transaction? created;
     await _db.transaction(() async {
+      if (type == 'expense') {
+        await _ensureBalanceNonNegative(accountId, -amount);
+      } else if (type == 'adjust') {
+        await _ensureBalanceNonNegative(accountId, amount);
+      }
       final now = DateTime.now();
       final id = await _db.into(_db.transactions).insert(
             TransactionsCompanion.insert(
@@ -218,6 +223,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
     if (amount <= 0) {
       throw StateError('转账金额必须大于0');
     }
+    await _ensureBalanceNonNegative(fromAccountId, -amount);
     if (amount.abs() > _maxAmount) {
       throw StateError('金额过大');
     }
@@ -300,6 +306,18 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
     }
     if (amount.abs() > _maxAmount) {
       throw StateError('金额过大');
+    }
+  }
+
+  /// 账户余额不允许为负：delta 为负表示支出/转出，校验后余额 >=0。
+  Future<void> _ensureBalanceNonNegative(int accountId, int delta) async {
+    final account = await (_db.select(_db.accounts)
+          ..where((t) => t.id.equals(accountId)))
+        .getSingleOrNull();
+    if (account == null) return;
+    final newBalance = account.balance + delta;
+    if (newBalance < 0) {
+      throw StateError('余额不足：该操作将使账户「${account.name}」变为负数');
     }
   }
 

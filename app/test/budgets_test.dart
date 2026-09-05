@@ -79,6 +79,7 @@ void main() {
       journalId: journalId,
       name: '现金钱包',
       type: 'cash',
+      initialBalance: 100000000,
     );
     return account.id;
   }

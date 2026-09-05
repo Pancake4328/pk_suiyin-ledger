@@ -87,7 +87,7 @@ void main() {
         journalId: journalId,
         name: '现金',
         type: 'cash',
-        initialBalance: 10000,
+        initialBalance: 100000000,
         icon: '💵',
       );
       await accounts.create(
@@ -161,7 +161,7 @@ void main() {
         journalId: journalId,
         name: '现金',
         type: 'cash',
-        initialBalance: 10000,
+        initialBalance: 100000000,
         icon: '💵',
       );
       await accounts.create(

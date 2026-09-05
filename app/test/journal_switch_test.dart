@@ -63,8 +63,8 @@ void main() {
       // 账本A：账户+分类+流水
       final catA = await categories.create(
           journalId: j2, name: '餐饮', type: 'expense');
-      final acctA =
-          await accounts.create(journalId: j2, name: 'A账户', type: 'cash');
+      final acctA = await accounts.create(
+          journalId: j2, name: 'A账户', type: 'cash', initialBalance: 100000000);
       await tx.add(
         journalId: j2,
         accountId: acctA.id,
@@ -76,8 +76,8 @@ void main() {
       );
 
       // 默认账本：账户+流水
-      final acctD =
-          await accounts.create(journalId: j1, name: '默认账户', type: 'cash');
+      final acctD = await accounts.create(
+          journalId: j1, name: '默认账户', type: 'cash', initialBalance: 100000000);
       await tx.add(
         journalId: j1,
         accountId: acctD.id,
