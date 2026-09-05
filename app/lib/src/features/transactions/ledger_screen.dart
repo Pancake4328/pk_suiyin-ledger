@@ -71,6 +71,65 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }
   }
 
+  /// 侧滑 Drawer 内新建账本（创建后自动切换）。
+  Future<void> _createJournal() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final nameCtrl = TextEditingController();
+    final iconCtrl = TextEditingController(text: '📒');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('新建账本'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              decoration: const InputDecoration(
+                  labelText: '账本名称', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: iconCtrl,
+              decoration: const InputDecoration(
+                  labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
+              child: const Text('创建')),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    iconCtrl.dispose();
+    if (name == null || name.isEmpty || !mounted) return;
+    try {
+      final created = await ref
+          .read(journalsControllerProvider.notifier)
+          .create(name,
+              icon: iconCtrl.text.trim().isEmpty ? '📒' : iconCtrl.text.trim());
+      if (!mounted) return;
+      Navigator.pop(context); // 关 Drawer
+      messenger.showSnackBar(const SnackBar(content: Text('账本已创建')));
+      final jn = ref.read(journalsControllerProvider.notifier);
+      jn.setCurrentJournal(created.id); // 同步切换
+      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(accountsControllerProvider.notifier).load();
+      await ref.read(budgetsControllerProvider.notifier).load();
+      await ref.read(goalsControllerProvider.notifier).load();
+      await ref.read(categoriesControllerProvider.notifier).load();
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   Future<void> _selectTag(int? tagId) async {
     setState(() => _filterTagId = tagId);
     if (tagId == null) {
@@ -108,9 +167,13 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         .where((t) =>
             t.datetime.year == _month.year && t.datetime.month == _month.month)
         .toList();
+    final filteredTx = monthTx
+        .where((t) =>
+            t.type != 'transfer_out' && t.type != 'transfer_in')
+        .toList();
     final visibleTx = _filterTagId == null
-        ? monthTx
-        : monthTx.where((t) => _filterTxIds.contains(t.id)).toList();
+        ? filteredTx
+        : filteredTx.where((t) => _filterTxIds.contains(t.id)).toList();
 
     var income = 0;
     var expense = 0;
@@ -231,6 +294,13 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                       ),
                   ],
                 ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline,
+                    color: Colors.teal),
+                title: const Text('新建账本'),
+                onTap: _createJournal,
               ),
             ],
           ),
