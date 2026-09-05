@@ -10,6 +10,7 @@ import '../accounts/accounts_providers.dart';
 import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_providers.dart';
 import '../categories/categories_providers.dart';
+import '../goals/goals_providers.dart';
 import '../journals/journals_management_screen.dart';
 import '../journals/journals_providers.dart';
 import '../transactions/transactions_controller.dart';
@@ -134,11 +135,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     return Scaffold(
       appBar: AppBar(
         title: InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const JournalsManagementScreen(),
-            ),
-          ),
+          onTap: () => Scaffold.of(context).openDrawer(),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -159,6 +156,85 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
             ),
           ),
         ],
+      ),
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Text('账本', style: Theme.of(context).textTheme.titleLarge),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.settings_outlined, size: 20),
+                      tooltip: '账本管理',
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const JournalsManagementScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final j in journals)
+                      ListTile(
+                        leading: Icon(
+                            j.id == journalCtrl.currentJournalId
+                                ? Icons.radio_button_checked
+                                : Icons.radio_button_off,
+                            color: j.id == journalCtrl.currentJournalId
+                                ? Colors.teal
+                                : Colors.grey),
+                        title: Text(j.name),
+                        subtitle: Text(
+                            j.id == journalCtrl.currentJournalId
+                                ? '当前账本'
+                                : ''),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            await journalCtrl
+                                .setCurrentJournal(j.id);
+                          } on StateError catch (e) {
+                            messenger.showSnackBar(
+                                SnackBar(content: Text(e.message)));
+                          }
+                          if (!context.mounted) return;
+                          Navigator.pop(context);
+                          await ref
+                              .read(transactionsControllerProvider.notifier)
+                              .load();
+                          await ref
+                              .read(accountsControllerProvider.notifier)
+                              .load();
+                          await ref
+                              .read(budgetsControllerProvider.notifier)
+                              .load();
+                          await ref
+                              .read(goalsControllerProvider.notifier)
+                              .load();
+                          await ref
+                              .read(categoriesControllerProvider.notifier)
+                              .load();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
