@@ -43,7 +43,7 @@ class BudgetVsActualData {
       final spent = await BudgetsController.spentThisPeriod(
         db,
         journalId: budget.journalId,
-        categoryId: budget.categoryId,
+        categoryIds: budget.categoryIds,
         period: budget.period,
         periodStart: budget.periodStart,
       );

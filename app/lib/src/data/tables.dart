@@ -102,6 +102,8 @@ class Budgets extends Table {
   IntColumn get categoryId => integer().nullable()();
   TextColumn get period => text()();
   IntColumn get amount => integer()();
+  BoolColumn get recurring => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get endDate => dateTime().nullable()();
   DateTimeColumn get periodStart => dateTime()();
 }
 
@@ -115,4 +117,12 @@ class Goals extends Table {
   IntColumn get accountId => integer().nullable().references(Accounts, #id)();
   DateTimeColumn get createdAt =>
       dateTime().withDefault(Constant(DateTime.utc(1970)))();
+}
+
+/// 预算-分类 多对多关联（一条预算可覆盖多个分类，如 吃+住 共享额度）。
+class BudgetCategories extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get budgetId =>
+      integer().references(Budgets, #id, onDelete: KeyAction.cascade)();
+  IntColumn get categoryId => integer().references(Categories, #id)();
 }

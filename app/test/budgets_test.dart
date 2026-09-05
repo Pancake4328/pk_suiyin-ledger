@@ -112,7 +112,7 @@ void main() {
       BudgetsController.spentThisPeriod(
         db,
         journalId: brief.journalId,
-        categoryId: brief.categoryId,
+        categoryIds: brief.categoryIds,
         period: brief.period,
         periodStart: brief.periodStart,
       );
@@ -132,11 +132,13 @@ void main() {
       expect(budgets.state.length, 1);
       final brief = budgets.state.single;
       expect(brief.id, id);
-      expect(brief.categoryId, isNull);
+      expect(brief.categoryIds, isEmpty);
+      expect(brief.isOverall, isTrue);
       expect(brief.categoryName, '账本整体');
       expect(brief.period, BudgetPeriod.month);
       expect(brief.amount, 50000);
       expect(brief.periodStart, monthStart);
+      expect(brief.recurring, isTrue);
 
       await expectLater(
         budgets.create(
@@ -145,7 +147,7 @@ void main() {
           amount: 30000,
         ),
         throwsA(
-          isA<StateError>().having((e) => e.message, 'message', '同范围预算已存在'),
+          isA<StateError>().having((e) => e.message, 'message', '同周期整体预算已存在'),
         ),
       );
     });
@@ -183,7 +185,7 @@ void main() {
       final transportId = await createCategory('交通');
       await budgets.create(
         journalId: journalId,
-        categoryId: diningId,
+        categoryIds: [diningId],
         period: BudgetPeriod.month,
         amount: 20000,
       );
@@ -276,13 +278,13 @@ void main() {
 
       await budgets.create(
         journalId: journalId,
-        categoryId: diningId,
+        categoryIds: [diningId],
         period: BudgetPeriod.month,
         amount: 20000,
       );
       await categories.delete(diningId);
       await budgets.load();
-      expect(budgets.state.single.categoryName, '已删除分类');
+      expect(budgets.state.single.categoryName, '已删分类');
     });
   });
 }
