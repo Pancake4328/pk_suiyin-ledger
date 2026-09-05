@@ -48,6 +48,16 @@ class _TrendChartState extends ConsumerState<TrendChart> {
     _future = _load();
   }
 
+  @override
+  void didUpdateWidget(TrendChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.journalId != widget.journalId ||
+        oldWidget.start != widget.start ||
+        oldWidget.end != widget.end) {
+      _future = _load(); // 月份/区间/账本变化时重载（修复切月后仍显示旧空态）
+    }
+  }
+
   Future<List<TrendPoint>> _load() {
     final journalId = widget.journalId;
     if (journalId == null) {
