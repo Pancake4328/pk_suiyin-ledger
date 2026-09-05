@@ -112,8 +112,7 @@ class MonthlyOverviewCard extends ConsumerWidget {
     final db = ref.watch(databaseProvider);
     return FutureBuilder<MonthlyOverviewData>(
       future: cachedReportAggregate(
-        reportCacheKey('monthly', journalId,
-            year: month.year, month: month.month),
+        'monthly-$journalId-${start?.microsecondsSinceEpoch ?? DateTime(month.year, month.month).microsecondsSinceEpoch}-${end?.microsecondsSinceEpoch ?? DateTime(month.year, month.month + 1).subtract(const Duration(microseconds: 1)).microsecondsSinceEpoch}',
         () => MonthlyOverviewData.compute(
           db,
           journalId: journalId,

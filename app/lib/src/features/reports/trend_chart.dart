@@ -54,12 +54,7 @@ class _TrendChartState extends ConsumerState<TrendChart> {
       return Future.value(const <TrendPoint>[]);
     }
     return cachedReportAggregate(
-      reportCacheKey(
-        'trend-${_granularity.name}',
-        journalId,
-        year: widget.start.year,
-        month: widget.start.month,
-      ),
+      'trend-${_granularity.name}-$journalId-${widget.start.microsecondsSinceEpoch}-${widget.end.microsecondsSinceEpoch}',
       () => TrendAggregator.aggregate(
         ref.read(databaseProvider),
         journalId: journalId,
