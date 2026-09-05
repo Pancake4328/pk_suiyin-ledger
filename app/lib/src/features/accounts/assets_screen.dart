@@ -328,20 +328,53 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
       if (v != 0) {
         sections.add(PieChartSectionData(
           value: v.abs(),
-          title: name,
           color: color,
           radius: 52,
-          titleStyle: const TextStyle(fontSize: 11),
         ));
       }
     }
     return sections.isEmpty
         ? const Center(child: Text('暂无数据'))
-        : PieChart(
-            PieChartData(
-              sections: sections,
-              centerSpaceRadius: 40,
-              sectionsSpace: 2,
+        : Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 180,
+                  child: PieChart(
+                    PieChartData(
+                      sections: sections,
+                      centerSpaceRadius: 40,
+                      sectionsSpace: 2,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                for (final (type, name, color) in order)
+                  if ((sums[type] ?? 0) != 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration:
+                                BoxDecoration(color: color, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(name,
+                              style: Theme.of(context).textTheme.bodyMedium),
+                          const Spacer(),
+                          Text(
+                            formatFen(((sums[type] ?? 0) * 100).round()),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+              ],
             ),
           );
   }
