@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/labeled_pie_chart.dart';
 import '../home/home_screen.dart' show AddAccountDialog;
 import '../transactions/transactions_providers.dart';
 import 'account_detail_screen.dart';
@@ -322,70 +323,46 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
       if (!a.active) continue;
       sums[a.type] = (sums[a.type] ?? 0) + a.balance / 100;
     }
-    final sections = <PieChartSectionData>[];
-    final grandTotal =
-        sums.values.fold<double>(0, (a, b) => a + b.abs());
-    for (final (type, name, color) in order) {
-      final v = sums[type] ?? 0;
-      if (v != 0) {
-        final share = grandTotal <= 0 ? 0.0 : (v.abs() / grandTotal);
-        sections.add(PieChartSectionData(
-          value: v.abs(),
-          color: color,
-          radius: 48,
-          titlePositionPercentageOffset: 1.2,
-          title: share < 0.04 ? '' : name,
-          titleStyle: const TextStyle(
-            fontSize: 9,
-            color: Colors.black87,
-            fontWeight: FontWeight.w500,
-          ),
-        ));
-      }
+    final data = <({String name, double value, Color color})>[
+      for (final (type, name, color) in order)
+        if ((sums[type] ?? 0) != 0)
+          (name: name, value: (sums[type] ?? 0).abs(), color: color),
+    ];
+    if (data.isEmpty) {
+      return const Center(child: Text('暂无数据'));
     }
-    return sections.isEmpty
-        ? const Center(child: Text('暂无数据'))
-        : Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: 180,
-                  child: PieChart(
-                    PieChartData(
-                      sections: sections,
-                      centerSpaceRadius: 40,
-                      sectionsSpace: 2,
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LabeledPieChart(data: data, height: 190),
+          const SizedBox(height: 4),
+          for (final (type, name, color) in order)
+            if ((sums[type] ?? 0) != 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration:
+                          BoxDecoration(color: color, shape: BoxShape.circle),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Text(name,
+                        style: Theme.of(context).textTheme.bodyMedium),
+                    const Spacer(),
+                    Text(
+                      formatFen(((sums[type] ?? 0) * 100).round()),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                for (final (type, name, color) in order)
-                  if ((sums[type] ?? 0) != 0)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 10,
-                            decoration:
-                                BoxDecoration(color: color, shape: BoxShape.circle),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(name,
-                              style: Theme.of(context).textTheme.bodyMedium),
-                          const Spacer(),
-                          Text(
-                            formatFen(((sums[type] ?? 0) * 100).round()),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-              ],
-            ),
-          );
+              ),
+        ],
+      ),
+    );
   }
 }
