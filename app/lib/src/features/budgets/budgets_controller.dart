@@ -30,33 +30,49 @@ class BudgetBrief {
   const BudgetBrief({
     required this.id,
     required this.journalId,
-    required this.categoryId,
+    required this.categoryIds,
     required this.categoryName,
     required this.period,
     required this.amount,
     required this.periodStart,
+    required this.recurring,
+    this.endDate,
   });
 
-  factory BudgetBrief.fromBudget(Budget budget, String? categoryName) =>
-      BudgetBrief(
-        id: budget.id,
-        journalId: budget.journalId,
-        categoryId: budget.categoryId,
-        categoryName: budget.categoryId == null
-            ? '账本整体'
-            : (categoryName ?? '已删除分类'),
-        period: BudgetPeriod.parse(budget.period),
-        amount: budget.amount,
-        periodStart: budget.periodStart,
-      );
+  factory BudgetBrief.fromBudget(
+      Budget budget, List<int> categoryIds, Map<int, String> names) {
+    final isOverall = categoryIds.isEmpty;
+    final label = isOverall
+        ? '账本整体'
+        : (categoryIds.map((c) => names[c] ?? '已删分类').join('、'));
+    return BudgetBrief(
+      id: budget.id,
+      journalId: budget.journalId,
+      categoryIds: categoryIds,
+      categoryName: label,
+      period: BudgetPeriod.parse(budget.period),
+      amount: budget.amount,
+      periodStart: budget.periodStart,
+      recurring: budget.recurring,
+      endDate: budget.endDate,
+    );
+  }
 
   final int id;
   final int journalId;
-  final int? categoryId;
+
+  /// 覆盖分类集合（空=账本整体）。
+  final List<int> categoryIds;
   final String categoryName;
   final BudgetPeriod period;
   final int amount;
   final DateTime periodStart;
+
+  /// 是否循环（循环=每周期自动存在；不循环=仅 [endDate] 前有效或自定义区间）。
+  final bool recurring;
+  final DateTime? endDate;
+
+  bool get isOverall => categoryIds.isEmpty;
 }
 
 class BudgetsController extends Notifier<List<BudgetBrief>> {
@@ -80,39 +96,61 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
           ..where((t) => t.journalId.equals(journalId))
           ..orderBy([(t) => OrderingTerm.asc(t.id)]))
         .get();
+    final rels = await (_db.select(_db.budgetCategories)).get();
+    final relMap = <int, List<int>>{};
+    for (final r in rels) {
+      relMap.putIfAbsent(r.budgetId, () => []).add(r.categoryId);
+    }
     final categories = await (_db.select(_db.categories)
           ..where((t) => t.journalId.equals(journalId)))
         .get();
-    final categoryNames = <int, String>{
-      for (final c in categories) c.id: c.name,
-    };
+    final names = <int, String>{for (final c in categories) c.id: c.name};
     state = rows
-        .map((b) => BudgetBrief.fromBudget(b, categoryNames[b.categoryId]))
+        .map((b) =>
+            BudgetBrief.fromBudget(b, relMap[b.id] ?? const [], names))
         .toList();
   }
 
+  /// 创建预算。categoryIds 空=账本整体；多分类共享一条预算（如 吃+住）。
   Future<int> create({
     required int journalId,
-    int? categoryId,
+    List<int>? categoryIds,
     required BudgetPeriod period,
     required int amount,
     DateTime? periodStart,
+    bool recurring = true,
+    DateTime? endDate,
   }) async {
     _validateAmount(amount);
-    if (categoryId != null) {
-      await _requireCategory(journalId, categoryId);
-      // 分类预算合计不得超过同周期整体预算
-      await _checkCategoryVsOverall(journalId, period, amount, null);
+    final cats = categoryIds ?? const <int>[];
+    final effectiveCats = cats.toSet().toList()..sort();
+    for (final c in effectiveCats) {
+      await _requireCategory(journalId, c);
     }
-    await _ensureUnique(journalId, categoryId, period, null);
+    final isOverall = effectiveCats.isEmpty;
+    await _ensureUnique(journalId, effectiveCats, period, null);
+    if (!isOverall) {
+      // 分类预算合计不得超过同周期整体预算（④反向校验见整体分支）
+      await _checkCategoryVsOverall(journalId, period, amount, null);
+    } else {
+      // ④ 整体预算额度必须 ≥ 现有分类预算合计
+      await _checkOverallVsCategories(journalId, period, amount, null);
+    }
     final effectiveStart = periodStart ?? periodStartOf(period);
     final id = await _db.into(_db.budgets).insert(BudgetsCompanion.insert(
           journalId: journalId,
-          categoryId: Value(categoryId),
           period: period.toStr(),
           amount: amount,
           periodStart: effectiveStart,
+          recurring: Value(recurring),
+          endDate: Value(endDate),
         ));
+    for (final c in effectiveCats) {
+      await _db.into(_db.budgetCategories).insert(BudgetCategoriesCompanion.insert(
+            budgetId: id,
+            categoryId: c,
+          ));
+    }
     await load();
     return id;
   }
@@ -121,7 +159,9 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     int id, {
     int? amount,
     BudgetPeriod? period,
-    int? categoryId,
+    List<int>? categoryIds,
+    bool? recurring,
+    DateTime? endDate,
   }) async {
     final budget = await (_db.select(_db.budgets)
           ..where((t) => t.id.equals(id)))
@@ -132,22 +172,44 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     final newAmount = amount ?? budget.amount;
     _validateAmount(newAmount);
     final newPeriod = period ?? BudgetPeriod.parse(budget.period);
-    final newCategoryId = categoryId ?? budget.categoryId;
-    if (newCategoryId != null) {
-      await _requireCategory(budget.journalId, newCategoryId);
-      await _checkCategoryVsOverall(
-          budget.journalId, newPeriod, newAmount, id);
+    final rels = await (_db.select(_db.budgetCategories)
+          ..where((t) => t.budgetId.equals(id)))
+        .get();
+    final oldCats = [for (final r in rels) r.categoryId];
+    final newCats = (categoryIds ?? oldCats).toSet().toList()..sort();
+    for (final c in newCats) {
+      await _requireCategory(budget.journalId, c);
     }
-    await _ensureUnique(budget.journalId, newCategoryId, newPeriod, id);
+    final newIsOverall = newCats.isEmpty;
+    await _ensureUnique(budget.journalId, newCats, newPeriod, id);
+    if (!newIsOverall) {
+      await _checkCategoryVsOverall(budget.journalId, newPeriod, newAmount, id);
+    } else {
+      await _checkOverallVsCategories(budget.journalId, newPeriod, newAmount, id);
+    }
     final periodChanged = newPeriod != BudgetPeriod.parse(budget.period);
     await (_db.update(_db.budgets)..where((t) => t.id.equals(id)))
         .write(BudgetsCompanion(
       amount: amount == null ? const Value.absent() : Value(newAmount),
       period: period == null ? const Value.absent() : Value(newPeriod.toStr()),
-      categoryId:
-          categoryId == null ? const Value.absent() : Value(newCategoryId),
       periodStart: periodChanged ? Value(periodStartOf(newPeriod)) : const Value.absent(),
+      recurring: recurring == null ? const Value.absent() : Value(recurring),
+      endDate: endDate == null
+          ? const Value.absent()
+          : Value(endDate == budget.endDate ? endDate : endDate),
     ));
+    if (categoryIds != null) {
+      await (_db.delete(_db.budgetCategories)
+            ..where((t) => t.budgetId.equals(id)))
+          .go();
+      for (final c in newCats) {
+        await _db.into(_db.budgetCategories)
+            .insert(BudgetCategoriesCompanion.insert(
+          budgetId: id,
+          categoryId: c,
+        ));
+      }
+    }
     await load();
   }
 
@@ -180,9 +242,10 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     }
   }
 
+  /// 唯一性：整体预算每周期一条；分类预算与同周期其他预算覆盖分类交集为空。
   Future<void> _ensureUnique(
     int journalId,
-    int? categoryId,
+    List<int> categoryIds,
     BudgetPeriod period,
     int? excludeId,
   ) async {
@@ -191,42 +254,85 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
         .get();
     for (final row in rows) {
       if (excludeId != null && row.id == excludeId) continue;
-      if (row.categoryId != categoryId) continue;
       if (row.period != period.toStr()) continue;
-      throw StateError('同范围预算已存在');
+      final rels = await (_db.select(_db.budgetCategories)
+            ..where((t) => t.budgetId.equals(row.id)))
+          .get();
+      final otherCats = {for (final r in rels) r.categoryId};
+      if (categoryIds.isEmpty) {
+        if (otherCats.isEmpty) {
+          throw StateError('同周期整体预算已存在');
+        }
+        continue;
+      }
+      if (otherCats.isEmpty) continue; // 其他整体预算不影响分类预算唯一性
+      if (categoryIds.any(otherCats.contains)) {
+        throw StateError('所选分类已有同周期预算（分类预算不可重叠）');
+      }
     }
   }
 
-  /// 分类预算合计不得超过该账本同周期整体预算（categoryId 为空的整体预算）。
-  /// 无整体预算时不限制（此时总预算=分类合计）。
+  /// 分类预算合计不得超过同周期整体预算。
   Future<void> _checkCategoryVsOverall(
     int journalId,
     BudgetPeriod period,
     int newAmount,
     int? excludeId,
   ) async {
-    final overall = await (_db.select(_db.budgets)
-          ..where((t) =>
-              t.journalId.equals(journalId) &
-              t.categoryId.isNull() &
-              t.period.equals(period.toStr())))
-        .getSingleOrNull();
-    if (overall == null) return; // 无整体预算，不限制
-    final cats = await (_db.select(_db.budgets)
-          ..where((t) =>
-              t.journalId.equals(journalId) &
-              t.categoryId.isNotNull() &
-              t.period.equals(period.toStr())))
-        .get();
-    var sum = newAmount;
-    for (final b in cats) {
-      if (b.id == excludeId) continue;
-      sum += b.amount;
-    }
-    if (sum > overall.amount) {
+    final overall = await _findOverall(journalId, period);
+    if (overall == null) return;
+    final sum = await _categorySum(journalId, period, excludeId);
+    if (sum + newAmount > overall.amount) {
       throw StateError(
           '分类预算合计不能超过整体预算（${_yuan(overall.amount)}），请先调整整体预算');
     }
+  }
+
+  /// ④ 整体预算额度必须 ≥ 现有分类预算合计。
+  Future<void> _checkOverallVsCategories(
+    int journalId,
+    BudgetPeriod period,
+    int overallAmount,
+    int? excludeId,
+  ) async {
+    final sum = await _categorySum(journalId, period, excludeId);
+    if (sum > overallAmount) {
+      throw StateError(
+          '整体预算（${_yuan(overallAmount)}）不能小于现有分类预算合计（${_yuan(sum)}），请先调小分类预算');
+    }
+  }
+
+  Future<Budget?> _findOverall(int journalId, BudgetPeriod period) async {
+    final rows = await (_db.select(_db.budgets)
+          ..where((t) =>
+              t.journalId.equals(journalId) & t.period.equals(period.toStr())))
+        .get();
+    for (final row in rows) {
+      final rels = await (_db.select(_db.budgetCategories)
+            ..where((t) => t.budgetId.equals(row.id)))
+          .get();
+      if (rels.isEmpty) return row; // 无关联分类=整体
+    }
+    return null;
+  }
+
+  /// 同周期全部分类预算金额合计（excludeId 排除自身）。
+  Future<int> _categorySum(
+      int journalId, BudgetPeriod period, int? excludeId) async {
+    final rows = await (_db.select(_db.budgets)
+          ..where((t) =>
+              t.journalId.equals(journalId) & t.period.equals(period.toStr())))
+        .get();
+    var sum = 0;
+    for (final row in rows) {
+      if (excludeId != null && row.id == excludeId) continue;
+      final rels = await (_db.select(_db.budgetCategories)
+            ..where((t) => t.budgetId.equals(row.id)))
+          .get();
+      if (rels.isEmpty) continue; // 整体预算不计入分类合计
+      sum += row.amount;
+    }
+    return sum;
   }
 
   String _yuan(int fen) {
@@ -241,25 +347,25 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     final today = now ?? DateTime.now();
     return switch (period) {
       BudgetPeriod.month => DateTime(today.year, today.month, 1),
-      BudgetPeriod.quarter => DateTime(
-          today.year, ((today.month - 1) ~/ 3) * 3 + 1, 1),
+      BudgetPeriod.quarter =>
+        DateTime(today.year, ((today.month - 1) ~/ 3) * 3 + 1, 1),
       BudgetPeriod.year => DateTime(today.year, 1, 1),
     };
   }
 
-  /// [start, end) 区间：月=1 月、季=3 月、年=1 年。
   static DateTime _periodEnd(BudgetPeriod period, DateTime start) =>
       switch (period) {
         BudgetPeriod.month => DateTime(start.year, start.month + 1, start.day),
-        BudgetPeriod.quarter => DateTime(start.year, start.month + 3, start.day),
+        BudgetPeriod.quarter =>
+          DateTime(start.year, start.month + 3, start.day),
         BudgetPeriod.year => DateTime(start.year + 1, start.month, start.day),
       };
 
-  /// 当前周期内对应范围支出 SUM（categ 为空=账本整体用全部支出；非空=该分类）。
+  /// 当前周期内覆盖分类集合的支出 SUM（覆盖集空=整体=全部支出）。
   static Future<int> spentThisPeriod(
     AppDatabase db, {
     required int journalId,
-    required int? categoryId,
+    required List<int> categoryIds,
     required BudgetPeriod period,
     required DateTime periodStart,
   }) async {
@@ -270,7 +376,9 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     var sum = 0;
     for (final row in rows) {
       if (row.type != 'expense') continue;
-      if (categoryId != null && row.categoryId != categoryId) continue;
+      if (categoryIds.isNotEmpty && !categoryIds.contains(row.categoryId)) {
+        continue;
+      }
       if (row.datetime.isBefore(periodStart) || !row.datetime.isBefore(end)) {
         continue;
       }
