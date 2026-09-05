@@ -101,6 +101,8 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     _validateAmount(amount);
     if (categoryId != null) {
       await _requireCategory(journalId, categoryId);
+      // 分类预算合计不得超过同周期整体预算
+      await _checkCategoryVsOverall(journalId, period, amount, null);
     }
     await _ensureUnique(journalId, categoryId, period, null);
     final effectiveStart = periodStart ?? periodStartOf(period);
@@ -133,6 +135,8 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     final newCategoryId = categoryId ?? budget.categoryId;
     if (newCategoryId != null) {
       await _requireCategory(budget.journalId, newCategoryId);
+      await _checkCategoryVsOverall(
+          budget.journalId, newPeriod, newAmount, id);
     }
     await _ensureUnique(budget.journalId, newCategoryId, newPeriod, id);
     final periodChanged = newPeriod != BudgetPeriod.parse(budget.period);
@@ -191,6 +195,45 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       if (row.period != period.toStr()) continue;
       throw StateError('同范围预算已存在');
     }
+  }
+
+  /// 分类预算合计不得超过该账本同周期整体预算（categoryId 为空的整体预算）。
+  /// 无整体预算时不限制（此时总预算=分类合计）。
+  Future<void> _checkCategoryVsOverall(
+    int journalId,
+    BudgetPeriod period,
+    int newAmount,
+    int? excludeId,
+  ) async {
+    final overall = await (_db.select(_db.budgets)
+          ..where((t) =>
+              t.journalId.equals(journalId) &
+              t.categoryId.isNull() &
+              t.period.equals(period.toStr())))
+        .getSingleOrNull();
+    if (overall == null) return; // 无整体预算，不限制
+    final cats = await (_db.select(_db.budgets)
+          ..where((t) =>
+              t.journalId.equals(journalId) &
+              t.categoryId.isNotNull() &
+              t.period.equals(period.toStr())))
+        .get();
+    var sum = newAmount;
+    for (final b in cats) {
+      if (b.id == excludeId) continue;
+      sum += b.amount;
+    }
+    if (sum > overall.amount) {
+      throw StateError(
+          '分类预算合计不能超过整体预算（${_yuan(overall.amount)}），请先调整整体预算');
+    }
+  }
+
+  String _yuan(int fen) {
+    final v = fen / 100;
+    return v == v.roundToDouble()
+        ? v.toInt().toString()
+        : v.toStringAsFixed(2);
   }
 
   /// 指定周期的当前段起点：月=当月1日、季=当季首月1日、年=当年1月1日。

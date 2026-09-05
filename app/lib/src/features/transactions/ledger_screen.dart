@@ -482,8 +482,17 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final now = DateTime.now();
     final lastDay = DateTime(now.year, now.month + 1, 0).day;
     final remainDays = lastDay - now.day + 1;
-    final totalBudget = budgets.fold<int>(
-        0, (sum, b) => sum + (b.period == BudgetPeriod.month ? b.amount : 0));
+    final monthBudgets = budgets
+        .where((b) => b.period == BudgetPeriod.month)
+        .toList();
+    final hasOverall =
+        monthBudgets.any((b) => b.categoryId == null);
+    // 有整体预算：总预算=整体额度（不叠加分类）；无整体：总预算=分类合计
+    final totalBudget = hasOverall
+        ? monthBudgets
+            .where((b) => b.categoryId == null)
+            .fold<int>(0, (sum, b) => sum + b.amount)
+        : monthBudgets.fold<int>(0, (sum, b) => sum + b.amount);
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
       padding: const EdgeInsets.all(12),
@@ -510,7 +519,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           else ...[
             Row(
               children: [
-                Text('总预算 ${formatFen(totalBudget)}',
+                Text('${hasOverall ? '总预算' : '总预算（分类合计）'} ${formatFen(totalBudget)}',
                     style: const TextStyle(fontSize: 13)),
                 const Spacer(),
                 Text('已用 ${formatFen(expenseUsed)}',
@@ -525,6 +534,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                     )),
               ],
             ),
+            if (!hasOverall && monthBudgets.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Text('未设整体预算——总预算为分类合计，可在预算设置中新建整体预算',
+                    style: TextStyle(fontSize: 11, color: Colors.grey)),
+              ),
             const SizedBox(height: 4),
             LinearProgressIndicator(
               value: totalBudget > 0
