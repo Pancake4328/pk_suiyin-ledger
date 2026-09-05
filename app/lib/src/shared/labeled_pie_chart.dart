@@ -2,120 +2,101 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 带引线标签的饼图（自绘）：每个扇区画一条折线引到饼图两侧的
-/// 「名称 占比」标签；两侧标签垂直均分，避免小扇区文字重叠。
+/// 普通饼图 + 外部标签 + 直线引导线（自绘 v3）：
+/// - 完整圆饼（扇区间无 gap 缝隙，普通饼图观感）
+/// - 每扇区中心角画一条**细直线**引导线（弧边缘→沿角度外伸）
+/// - 标签「名称 占比」放在引导线末端外侧（深色小字）
+/// - 占比 < 阈值的小扇区不画引导线与标签（避免重叠），由外部图例兜底
 class LabeledPieChart extends StatelessWidget {
-  const LabeledPieChart({super.key, required this.data, this.height = 220});
+  const LabeledPieChart({
+    super.key,
+    required this.data,
+    this.height = 220,
+    this.labelThreshold = 0.06,
+  });
 
   final List<({String name, double value, Color color})> data;
+
+  /// 图高（宽自适应）。
   final double height;
+
+  /// 低于该占比的扇区不画引导线/标签。
+  final double labelThreshold;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
       height: height,
-      child: CustomPaint(painter: _PiePainter(data)),
+      child: CustomPaint(painter: _PiePainter(data, labelThreshold)),
     );
   }
 }
 
 class _PiePainter extends CustomPainter {
-  _PiePainter(this.data);
+  _PiePainter(this.data, this.labelThreshold);
 
   final List<({String name, double value, Color color})> data;
+  final double labelThreshold;
 
   @override
   void paint(Canvas canvas, Size size) {
     final total = data.fold<double>(0, (s, d) => s + d.value);
     if (total <= 0) return;
-    const gapDeg = 3.0;
     final cx = size.width / 2;
     final cy = size.height / 2;
-    final radius =
-        math.min(size.width / 2 - 78, size.height / 2 - 14).clamp(20.0, 300.0);
+    // 饼半径：两侧预留标签空间（标签沿角度外放，最多伸到边缘）
+    final radius = math.min(size.width / 2 - 8, size.height / 2 - 8);
     final rect = Rect.fromCircle(center: Offset(cx, cy), radius: radius);
 
-    // 收集每个扇区：路径点 + 侧别 + 槽位
-    final rightLabels = <({String name, String pct, double angle, Color color})>[];
-    final leftLabels = <({String name, String pct, double angle, Color color})>[];
+    // 第一遍：画饼（无 gap，普通饼图）
     var start = -math.pi / 2;
+    final arcs = <({double start, double sweep, double ratio, Color color})>[];
     for (final d in data) {
-      final sweep = (d.value / total) * (math.pi * 2 - gapDeg * math.pi / 180 * data.length);
-      final paint = Paint()..color = d.color;
-      canvas.drawArc(rect, start, sweep, true, paint);
-      final mid = start + sweep / 2;
-      final pct = (d.value * 100 / total).toStringAsFixed(1);
-      final entry = (name: d.name, pct: pct, angle: mid, color: d.color);
-      if (math.cos(mid) >= 0) {
-        rightLabels.add(entry);
-      } else {
-        leftLabels.add(entry);
-      }
-      start += sweep + gapDeg * math.pi / 180;
+      final sweep = (d.value / total) * math.pi * 2;
+      arcs.add((start: start, sweep: sweep, ratio: d.value / total, color: d.color));
+      start += sweep;
+    }
+    for (final a in arcs) {
+      canvas.drawArc(rect, a.start, a.sweep, true, Paint()..color = a.color);
     }
 
-    final tpStyle = TextStyle(
-        fontSize: 10, color: Colors.black87, fontWeight: FontWeight.w500);
-    // 右侧标签（垂直均分）
-    for (var i = 0; i < rightLabels.length; i++) {
-      final e = rightLabels[i];
-      final y = _slotY(i, rightLabels.length, size.height);
-      final p0 = Offset(
-          cx + math.cos(e.angle) * (radius + 8),
-          cy + math.sin(e.angle) * (radius + 8));
-      _drawLeader(canvas, p0, e.angle, size.width - 82, y, e.color);
-      final text = TextPainter(
-        text: TextSpan(text: '${e.name} ${e.pct}%', style: tpStyle),
+    // 第二遍：画引导线与标签（沿扇区中心角直线外伸）
+    for (final a in arcs) {
+      if (a.ratio < labelThreshold) continue; // 小扇区不标注
+      final mid = a.start + a.sweep / 2;
+      final dir = Offset(math.cos(mid), math.sin(mid));
+      // 引导线：弧边缘(半径-2) → 外伸至半径+16
+      final p0 = Offset(cx + dir.dx * (radius - 2), cy + dir.dy * (radius - 2));
+      final p1 = Offset(cx + dir.dx * (radius + 16), cy + dir.dy * (radius + 16));
+      canvas.drawLine(
+          p0, p1,
+          Paint()
+            ..color = a.color.withValues(alpha: 0.85)
+            ..strokeWidth = 1.0);
+      // 末端小圆点
+      canvas.drawCircle(p1, 1.6, Paint()..color = a.color);
+      // 标签文字（沿角度线外侧）
+      final pct = (a.ratio * 100).toStringAsFixed(1);
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '${_shortName(data[arcs.indexOf(a)].name)} $pct%',
+          style: const TextStyle(fontSize: 9, color: Colors.black87),
+        ),
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: 74);
-      text.paint(canvas, Offset(size.width - 8 - text.width, y - text.height / 2));
-    }
-    // 左侧标签
-    for (var i = 0; i < leftLabels.length; i++) {
-      final e = leftLabels[i];
-      final y = _slotY(i, leftLabels.length, size.height);
-      final p0 = Offset(
-          cx + math.cos(e.angle) * (radius + 8),
-          cy + math.sin(e.angle) * (radius + 8));
-      _drawLeader(canvas, p0, e.angle, 82, y, e.color);
-      final text = TextPainter(
-        text: TextSpan(text: '${e.name} ${e.pct}%', style: tpStyle),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: 74);
-      text.paint(canvas, Offset(8, y - text.height / 2));
+      )..layout();
+      final anchorX = cx + dir.dx * (radius + 26);
+      final anchorY = cy + dir.dy * (radius + 26);
+      // 水平居中在锚点，若超出左右边界则内收
+      var tx = anchorX - tp.width / 2;
+      tx = tx.clamp(2.0, size.width - tp.width - 2.0);
+      tp.paint(canvas, Offset(tx, anchorY - tp.height / 2));
     }
   }
 
-  double _slotY(int index, int count, double height) {
-    if (count <= 1) return height / 2;
-    final step = (height - 20) / (count - 1);
-    return 10 + step * index;
-  }
-
-  void _drawLeader(
-    Canvas canvas,
-    Offset p0,
-    double angle,
-    double labelInnerX,
-    double labelY,
-    Color color,
-  ) {
-    final paint = Paint()
-      ..color = color.withValues(alpha: 0.7)
-      ..strokeWidth = 1.2;
-    // 直角折线：① 沿扇区角度径向外伸 12px → ② 水平延伸到标签列
-    // → ③ 垂直短段接入标签中心高度（标准引线样式，无闭合三角）
-    final ext = Offset(
-        p0.dx + math.cos(angle) * 12, p0.dy + math.sin(angle) * 12);
-    final path = Path()
-      ..moveTo(p0.dx, p0.dy)
-      ..lineTo(ext.dx, ext.dy)
-      ..lineTo(labelInnerX, ext.dy)
-      ..lineTo(labelInnerX, labelY);
-    canvas.drawPath(path, paint);
-  }
+  String _shortName(String name) => name.length > 6 ? '${name.substring(0, 6)}…' : name;
 
   @override
-  bool shouldRepaint(covariant _PiePainter oldDelegate) => oldDelegate.data != data;
+  bool shouldRepaint(covariant _PiePainter oldDelegate) =>
+      oldDelegate.data != data || oldDelegate.labelThreshold != labelThreshold;
 }
