@@ -197,17 +197,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: InkWell(
-          onTap: () => Scaffold.of(context).openDrawer(),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.book_outlined, size: 18),
-              const SizedBox(width: 6),
-              Text(journalName),
-            ],
-          ),
-        ),
+        title: Text(journalName),
         actions: [
           IconButton(
             tooltip: '搜索',
@@ -311,7 +301,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         children: [
           Container(
             margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
@@ -322,7 +312,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.chevron_left),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      icon: const Icon(Icons.chevron_left, size: 20),
                       onPressed: _month.isAfter(DateTime(2020, 1))
                           ? () => setState(() => _month =
                               DateTime(_month.year, _month.month - 1))
@@ -332,11 +325,14 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                       onTap: _pickMonth,
                       child: Text(
                         '${_month.month}月',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.chevron_right),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      icon: const Icon(Icons.chevron_right, size: 20),
                       onPressed: _month.isBefore(
                               DateTime(DateTime.now().year, DateTime.now().month))
                           ? () => setState(() => _month =
