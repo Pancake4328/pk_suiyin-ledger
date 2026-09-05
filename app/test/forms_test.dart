@@ -62,8 +62,8 @@ void main() {
     await journals.load();
     journalId = journals.currentJournalId!;
     await categories.ensureSeeded();
-    final account = await accounts.create(
-        journalId: journalId, name: '现金', type: 'cash');
+    final account = await accounts.create(journalId: journalId, name: '现金',
+        type: 'cash', initialBalance: 100000000);
     accountId = account.id;
     final category = await categories.create(
         journalId: journalId, name: '餐饮', type: 'expense');

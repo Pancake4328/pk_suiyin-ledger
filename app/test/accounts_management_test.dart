@@ -106,8 +106,8 @@ void main() {
     });
 
     test('有流水禁删 / 空账户可删', () async {
-      final a = await accounts.create(
-          journalId: journalId, name: '禁删', type: 'cash');
+      final a = await accounts.create(journalId: journalId, name: '禁删',
+          type: 'cash', initialBalance: 100000000);
       final catId = await db.into(db.categories).insert(
             CategoriesCompanion.insert(
               journalId: journalId,

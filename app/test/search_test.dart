@@ -81,8 +81,8 @@ void main() {
 
   Future<int> createAccount(String name) async {
     final accounts = container.read(accountsControllerProvider.notifier);
-    final account =
-        await accounts.create(journalId: journalId, name: name, type: 'cash');
+    final account = await accounts.create(journalId: journalId, name: name,
+        type: 'cash', initialBalance: 100000000);
     return account.id;
   }
 
