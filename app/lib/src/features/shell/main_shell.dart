@@ -14,7 +14,9 @@ import '../transactions/transactions_providers.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 
-/// 底部胶囊导航主壳：五页（账单/洞察/记账/资产/设置）。P2 账单实做；P3 记账实做。
+/// 底部胶囊导航主壳：五页（账单/洞察/记账/资产/设置）。
+/// 返回逻辑（十期 Q1）：五个一级页**同级** —— 任意 tab 按返回均为「再按一次返回退出应用」；
+/// 侧滑抽屉打开时返回优先关闭抽屉；记账 tab 由 QuickEntry 内层独占三级返回。
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -24,8 +26,11 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
-  DateTime? _lastBackAt; // 双击退出计时
+  DateTime? _lastBackAt; // 双击退出计时（2 秒窗口）
   bool _loadedOnce = false;
+
+  /// 账单页 Scaffold key：返回键据此优先关闭侧滑 Drawer。
+  final GlobalKey<ScaffoldState> _ledgerScaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -48,76 +53,92 @@ class _MainShellState extends ConsumerState<MainShell> {
     await ref.read(tagsControllerProvider.notifier).load();
   }
 
+  /// 一级页统一返回确认：2 秒内再按一次退出应用，否则给出提示。
+  void _confirmExit() {
+    final now = DateTime.now();
+    final last = _lastBackAt;
+    if (last != null && now.difference(last).inMilliseconds < 2000) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackAt = now;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('再按一次返回退出应用'),
+      duration: Duration(seconds: 2),
+    ));
+  }
+
+  /// 切换一级页：清理上一页残留提示（退出确认/操作结果提示不跨页显示）。
+  void _switchTo(int index) {
+    if (index == _index) return;
+    _lastBackAt = null; // 切页重置双击计时
+    ScaffoldMessenger.of(context).clearSnackBars();
+    setState(() => _index = index);
+  }
+
   @override
   Widget build(BuildContext context) {
-    const pages = <Widget>[
-      LedgerScreen(), // 账单
-      ReportsScreen(), // 洞察（P4 并入预算/目标）
-      QuickEntryScreen(), // 记账（P3 实做）
-      AssetsScreen(), // 资产（P3 实做）
-      SettingsScreen(), // 设置（P4 扩充分类/标签/退出）
+    final pages = <Widget>[
+      LedgerScreen(scaffoldKey: _ledgerScaffoldKey), // 账单
+      const ReportsScreen(), // 洞察
+      const QuickEntryScreen(), // 记账
+      const AssetsScreen(), // 资产
+      const SettingsScreen(), // 设置
     ];
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (_index == 2) {
-          return; // 记账 tab：返回由 QuickEntry 内层独占处理（逐级回退/首层双击退出），此处不参与防误触累积
+        // ① 侧滑抽屉打开时：返回 = 关闭抽屉（不参与双击退出计数）
+        final drawerState = _ledgerScaffoldKey.currentState;
+        if (drawerState != null && drawerState.isDrawerOpen) {
+          drawerState.closeDrawer();
+          _lastBackAt = null;
+          return;
         }
-        if (_index == 0) {
-          // 账单 tab：双击返回才退出（防误触）
-          final now = DateTime.now();
-          final last = _lastBackAt;
-          if (last != null && now.difference(last).inMilliseconds < 2000) {
-            SystemNavigator.pop();
-          } else {
-            _lastBackAt = now;
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('再按一次返回退出应用'),
-              duration: Duration(seconds: 2),
-            ));
-          }
-        } else {
-          setState(() => _index = 0); // 洞察/资产/设置 tab：返回切回账单
-        }
+        // ② 记账 tab：返回由 QuickEntry 内层独占（逐级回退 / 首层双击退出）
+        if (_index == 2) return;
+        // ③ 五个一级页同级：任意 tab 均为「再按一次返回退出应用」
+        _confirmExit();
       },
       child: Scaffold(
-      body: SafeArea(
-        child: IndexedStack(index: _index, children: pages),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(32),
-            child: Container(
-              height: 64,
-              decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .colorScheme
-                    .surfaceContainerHighest
-                    .withValues(alpha: 0.92),
-                boxShadow: const [
-                  BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 10,
-                      offset: Offset(0, 2)),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _navItem(0, Icons.receipt_long_outlined, '账单'),
-                  _navItem(1, Icons.insights_outlined, '洞察'),
-                  _navItem(2, Icons.add_circle_outline, '记账', highlight: true),
-                  _navItem(3, Icons.account_balance_wallet_outlined, '资产'),
-                  _navItem(4, Icons.settings_outlined, '设置'),
-                ],
+        body: SafeArea(
+          child: IndexedStack(index: _index, children: pages),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(32),
+              child: Container(
+                height: 64,
+                decoration: BoxDecoration(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerHighest
+                      .withValues(alpha: 0.92),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Colors.black12,
+                        blurRadius: 10,
+                        offset: Offset(0, 2)),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _navItem(0, Icons.receipt_long_outlined, '账单'),
+                    _navItem(1, Icons.insights_outlined, '洞察'),
+                    _navItem(2, Icons.add_circle_outline, '记账',
+                        highlight: true),
+                    _navItem(3, Icons.account_balance_wallet_outlined, '资产'),
+                    _navItem(4, Icons.settings_outlined, '设置'),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -130,7 +151,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         : Theme.of(context).colorScheme.onSurfaceVariant;
     return InkWell(
       borderRadius: BorderRadius.circular(24),
-      onTap: () => setState(() => _index = index),
+      onTap: () => _switchTo(index),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: Column(
