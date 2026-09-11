@@ -46,7 +46,10 @@ String _ledgerAmountText(String type, int amount) {
 
 /// 账单页：账本名(→账本管理)+搜索(→搜索页)+年月选择+收支结余+按月分组流水。
 class LedgerScreen extends ConsumerStatefulWidget {
-  const LedgerScreen({super.key});
+  const LedgerScreen({super.key, this.scaffoldKey});
+
+  /// 主壳传入的 Scaffold key：系统返回键可据此优先关闭侧滑 Drawer。
+  final GlobalKey<ScaffoldState>? scaffoldKey;
 
   @override
   ConsumerState<LedgerScreen> createState() => _LedgerScreenState();
@@ -197,6 +200,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }
 
     return Scaffold(
+      key: widget.scaffoldKey,
       appBar: AppBar(
         title: Text(journalName),
         actions: [
