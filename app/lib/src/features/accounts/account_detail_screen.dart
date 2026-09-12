@@ -11,6 +11,7 @@ import '../categories/categories_controller.dart' show CategoryNode;
 import '../categories/categories_providers.dart';
 import 'accounts_management_screen.dart' show AccountEditDialog;
 import 'accounts_providers.dart';
+import 'account_tx_sort.dart';
 
 /// 账户二级页（T3）：余额大卡 → 收支折线（支出/收入切换）→ 本账户流水 → 底部横排 编辑/停用/删除。
 class AccountDetailScreen extends ConsumerStatefulWidget {
@@ -56,10 +57,9 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
       );
     }
     final txs = ref.watch(transactionsControllerProvider);
-    final accountTxs = txs
-        .where((t) => t.accountId == widget.accountId)
-        .toList()
-      ..sort((a, b) => b.datetime.compareTo(a.datetime));
+    final accountTxs = sortAccountTransactions(
+      txs.where((t) => t.accountId == widget.accountId).toList(),
+    );
 
     // 近 12 月收支聚合（按月，切换类型）
     final now = DateTime.now();
