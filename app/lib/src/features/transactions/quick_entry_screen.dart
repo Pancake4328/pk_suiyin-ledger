@@ -13,6 +13,7 @@ import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
 import 'attachment_store.dart';
 import 'transactions_providers.dart';
+import '../../shared/back_exit_guard.dart';
 
 int? _parseYuanToFen(String text) {
   final value = double.tryParse(text.trim());
@@ -49,7 +50,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
 
   /// 向导步骤：0=类型选择，1=分类选择，2=填单保存。
   int _step = 0;
-  DateTime? _lastBackAt; // 首层双击退出计时
 
   static const _typeMeta = {
     'expense': ('支出', Icons.south_west, '记录花销，计入支出分类'),
@@ -295,6 +295,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (_step > 0) {
+          // 逐级回退属于一次导航：重置退出判定，避免跨页/跨步累积
+          ref.read(backExitGuardProvider.notifier).reset();
           setState(() {
             if (_step == 2 && (_type == 'adjust' || _type == 'transfer')) {
               _step = 0; // 转账/调账跳过分类步，返回直达类型选择
@@ -304,18 +306,17 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           });
           return;
         }
-        // 第一级（类型选择）：双击返回才退出，防误触
-        final now = DateTime.now();
-        final last = _lastBackAt;
-        if (last != null && now.difference(last).inMilliseconds < 2000) {
+        // 第一级（类型选择）：与一级页共用同一退出判定（切页时统一重置，防误判）
+        if (ref.read(backExitGuardProvider.notifier).registerPress()) {
           SystemNavigator.pop();
-        } else {
-          _lastBackAt = now;
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          return;
+        }
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(const SnackBar(
             content: Text('再按一次返回退出应用'),
             duration: Duration(seconds: 2),
           ));
-        }
       },
       child: Scaffold(
         appBar: AppBar(
