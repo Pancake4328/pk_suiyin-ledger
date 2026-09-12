@@ -521,29 +521,75 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             },
           ),
           const SizedBox(height: 16),
-          InkWell(
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: _selectedDate,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2100),
-              );
-              if (picked != null && mounted) {
-                setState(() {
-                  _selectedDate = DateTime(picked.year, picked.month, picked.day,
-                      _selectedDate.hour, _selectedDate.minute);
-                });
-              }
-            },
-            child: InputDecorator(
-              decoration:
-                  const InputDecoration(labelText: '日期', border: OutlineInputBorder()),
-              child: Text(
-                DateFormat('yyyy-MM-dd HH:mm').format(_selectedDate),
-                style: const TextStyle(fontSize: 14),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _selectedDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2100),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _selectedDate = DateTime(
+                            picked.year,
+                            picked.month,
+                            picked.day,
+                            _selectedDate.hour,
+                            _selectedDate.minute);
+                      });
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                        labelText: '日期', border: OutlineInputBorder()),
+                    child: Text(
+                      DateFormat('yyyy-MM-dd').format(_selectedDate),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay(
+                          hour: _selectedDate.hour,
+                          minute: _selectedDate.minute),
+                      builder: (ctx, child) => MediaQuery(
+                        data: MediaQuery.of(ctx)
+                            .copyWith(alwaysUse24HourFormat: true),
+                        child: child!,
+                      ),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _selectedDate = DateTime(
+                            _selectedDate.year,
+                            _selectedDate.month,
+                            _selectedDate.day,
+                            picked.hour,
+                            picked.minute);
+                      });
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                        labelText: '时间', border: OutlineInputBorder()),
+                    child: Text(
+                      DateFormat('HH:mm').format(_selectedDate),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           if (isTransfer) ...[
