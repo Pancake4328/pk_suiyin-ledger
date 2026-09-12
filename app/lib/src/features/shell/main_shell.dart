@@ -14,6 +14,7 @@ import '../settings/settings_screen.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/quick_entry_screen.dart';
+import '../../shared/back_exit_guard.dart';
 import '../settings/wipe_service.dart';
 
 /// 底部胶囊导航主壳：五页（账单/洞察/记账/资产/设置）。
@@ -28,7 +29,6 @@ class MainShell extends ConsumerStatefulWidget {
 
 class _MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
-  DateTime? _lastBackAt; // 双击退出计时（2 秒窗口）
   bool _loadedOnce = false;
 
   /// 账单页 Scaffold key：返回键据此优先关闭侧滑 Drawer。
@@ -69,25 +69,25 @@ class _MainShellState extends ConsumerState<MainShell> {
   }
 
   /// 一级页统一返回确认：2 秒内再按一次退出应用，否则给出提示。
+  /// 判定来源为 `backExitGuardProvider`（与记账页共用），切页时会统一重置。
   void _confirmExit() {
-    final now = DateTime.now();
-    final last = _lastBackAt;
-    if (last != null && now.difference(last).inMilliseconds < 2000) {
+    if (ref.read(backExitGuardProvider.notifier).registerPress()) {
       SystemNavigator.pop();
       return;
     }
-    _lastBackAt = now;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('再按一次返回退出应用'),
-      duration: Duration(seconds: 2),
-    ));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(const SnackBar(
+        content: Text('再按一次返回退出应用'),
+        duration: Duration(seconds: 2),
+      ));
   }
 
-  /// 切换一级页：清理上一页残留提示（退出确认/操作结果提示不跨页显示）。
+  /// 切换一级页：**同时**重置退出判定与残留提示（提示与判定同源，避免跨页凑成双击而意外退出）。
   void _switchTo(int index) {
-    if (index == _index) return;
-    _lastBackAt = null; // 切页重置双击计时
+    ref.read(backExitGuardProvider.notifier).reset();
     ScaffoldMessenger.of(context).clearSnackBars();
+    if (index == _index) return;
     setState(() => _index = index);
   }
 
@@ -108,7 +108,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         final drawerState = _ledgerScaffoldKey.currentState;
         if (drawerState != null && drawerState.isDrawerOpen) {
           drawerState.closeDrawer();
-          _lastBackAt = null;
+          ref.read(backExitGuardProvider.notifier).reset();
           return;
         }
         // ② 记账 tab：返回由 QuickEntry 内层独占（逐级回退 / 首层双击退出）
