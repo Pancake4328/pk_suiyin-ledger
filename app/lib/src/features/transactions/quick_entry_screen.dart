@@ -401,34 +401,75 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     ],
                   ),
                 )
-              : ListView(
+              : SingleChildScrollView(
                   padding: const EdgeInsets.all(16),
-                  children: [
-                    for (final c in categories)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: Text(c.icon,
-                              style: const TextStyle(fontSize: 22)),
-                          title: Text(c.name),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => setState(() {
-                            _categoryId = c.id;
-                            _step = 2;
-                          }),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final c in categories)
+                          SizedBox(
+                            width: 78,
+                            height: 62,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 4, vertical: 6),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
+                              ),
+                              onPressed: () => setState(() {
+                                _categoryId = c.id;
+                                _step = 2;
+                              }),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(c.icon,
+                                      style: const TextStyle(fontSize: 18)),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    c.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        SizedBox(
+                          width: 78,
+                          height: 62,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 6),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: _createCategory,
+                            child: const Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.add_circle_outline,
+                                    color: Colors.teal, size: 18),
+                                SizedBox(height: 2),
+                                Text('新建分类',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 12)),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                      Card(
-                        margin: const EdgeInsets.only(top: 4, bottom: 8),
-                        child: ListTile(
-                          leading: const Icon(Icons.add_circle_outline,
-                              color: Colors.teal),
-                          title: const Text('新建分类（当前类型内）'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: _createCategory,
-                        ),
-                      ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
         ),
       ],
@@ -480,29 +521,75 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             },
           ),
           const SizedBox(height: 16),
-          InkWell(
-            onTap: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: _selectedDate,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2100),
-              );
-              if (picked != null && mounted) {
-                setState(() {
-                  _selectedDate = DateTime(picked.year, picked.month, picked.day,
-                      _selectedDate.hour, _selectedDate.minute);
-                });
-              }
-            },
-            child: InputDecorator(
-              decoration:
-                  const InputDecoration(labelText: '日期', border: OutlineInputBorder()),
-              child: Text(
-                DateFormat('yyyy-MM-dd HH:mm').format(_selectedDate),
-                style: const TextStyle(fontSize: 14),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _selectedDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2100),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _selectedDate = DateTime(
+                            picked.year,
+                            picked.month,
+                            picked.day,
+                            _selectedDate.hour,
+                            _selectedDate.minute);
+                      });
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                        labelText: '日期', border: OutlineInputBorder()),
+                    child: Text(
+                      DateFormat('yyyy-MM-dd').format(_selectedDate),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay(
+                          hour: _selectedDate.hour,
+                          minute: _selectedDate.minute),
+                      builder: (ctx, child) => MediaQuery(
+                        data: MediaQuery.of(ctx)
+                            .copyWith(alwaysUse24HourFormat: true),
+                        child: child!,
+                      ),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _selectedDate = DateTime(
+                            _selectedDate.year,
+                            _selectedDate.month,
+                            _selectedDate.day,
+                            picked.hour,
+                            picked.minute);
+                      });
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                        labelText: '时间', border: OutlineInputBorder()),
+                    child: Text(
+                      DateFormat('HH:mm').format(_selectedDate),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           if (isTransfer) ...[
