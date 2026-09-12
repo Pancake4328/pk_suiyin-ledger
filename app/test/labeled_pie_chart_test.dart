@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:bookkeeping_app/src/shared/labeled_pie_chart.dart';
+
+void main() {
+  testWidgets('LabeledPieChart：多分类（含极小占比）渲染不抛异常', (tester) async {
+    final data = <({String name, double value, Color color})>[
+      (name: '餐饮', value: 3200, color: const Color(0xFFF44336)),
+      (name: '交通', value: 1800, color: const Color(0xFFFF9800)),
+      (name: '住房', value: 2500, color: const Color(0xFFFFC107)),
+      (name: '购物', value: 1500, color: const Color(0xFF4CAF50)),
+      (name: '娱乐', value: 900, color: const Color(0xFF2196F3)),
+      (name: '医疗', value: 60, color: const Color(0xFF3F51B5)),
+      (name: '学习', value: 35, color: const Color(0xFF9C27B0)),
+      (name: '通讯', value: 20, color: const Color(0xFF009688)),
+      (name: '宠物', value: 12, color: const Color(0xFF795548)),
+      (name: '其他杂项', value: 8, color: const Color(0xFF607D8B)),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 380,
+              child: LabeledPieChart(data: data, height: 240),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CustomPaint), findsWidgets);
+  });
+
+  testWidgets('LabeledPieChart：单分类与空数据均不抛异常', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: LabeledPieChart(
+              data: [(name: '餐饮', value: 100, color: Color(0xFFF44336))],
+              height: 200,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: LabeledPieChart(data: [], height: 200),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+}
