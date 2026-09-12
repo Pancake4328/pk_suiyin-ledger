@@ -163,9 +163,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                             height: 220,
                             child: _netWorthChart(context),
                           )
-                        : SizedBox(
+                        : KeyedSubtree(
+                            // 资产构成：高度随账户类型数自适应（图 + 图例行数），不再固定 220
                             key: const ValueKey('comp'),
-                            height: 220,
                             child: _compositionChart(context),
                           ),
                   ),

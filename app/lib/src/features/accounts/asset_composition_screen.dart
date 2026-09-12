@@ -1,11 +1,12 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/labeled_pie_chart.dart';
 import 'accounts_providers.dart';
 
-/// 资产构成页（T2）：六类账户活跃余额占比环形图。
+/// 资产构成页（T2）：六类账户活跃余额占比饼图 + 图例。
+/// 十期 Q3：饼图改用统一自绘组件（折线引导线 + 全量标注）；容器高度随类型数自适应，不再固定。
 class AssetCompositionScreen extends ConsumerWidget {
   const AssetCompositionScreen({super.key});
 
@@ -26,47 +27,47 @@ class AssetCompositionScreen extends ConsumerWidget {
       if (!a.active) continue;
       sums[a.type] = (sums[a.type] ?? 0) + a.balance / 100;
     }
-    final sections = <PieChartSectionData>[];
-    final labels = <String>[];
-    for (final (type, name, color) in _typeOrder) {
-      final v = sums[type] ?? 0;
-      if (v != 0) {
-        sections.add(PieChartSectionData(
-          value: v.abs(),
-          title: name,
-          color: color,
-          radius: 56,
-          titleStyle: const TextStyle(fontSize: 11),
-        ));
-        labels.add('$name ${formatFen((v * 100).round())}');
-      }
-    }
+    final data = <({String name, double value, Color color})>[
+      for (final (type, name, color) in _typeOrder)
+        if ((sums[type] ?? 0) != 0)
+          (name: name, value: (sums[type] ?? 0).abs(), color: color),
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('资产构成')),
-      body: sections.isEmpty
+      body: data.isEmpty
           ? const Center(child: Text('暂无数据'))
-          : Padding(
+          : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: PieChart(
-                      PieChartData(
-                        sections: sections,
-                        centerSpaceRadius: 48,
-                        sectionsSpace: 2,
+                  // 图高固定；整体高度随图例行数（账户类型数）自适应
+                  LabeledPieChart(data: data, height: 220),
+                  const SizedBox(height: 8),
+                  for (final (type, name, color) in _typeOrder)
+                    if ((sums[type] ?? 0) != 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration:
+                                  BoxDecoration(color: color, shape: BoxShape.circle),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(name,
+                                style: Theme.of(context).textTheme.bodyMedium),
+                            const Spacer(),
+                            Text(
+                              formatFen(((sums[type] ?? 0) * 100).round()),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
-                  for (final l in labels)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(l,
-                            style: Theme.of(context).textTheme.bodyMedium),
-                      ),
-                    ),
                 ],
               ),
             ),
