@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/database_provider.dart';
 import '../accounts/accounts_providers.dart';
 import '../accounts/assets_screen.dart';
 import '../budgets/budgets_providers.dart';
@@ -13,6 +14,7 @@ import '../settings/settings_screen.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/quick_entry_screen.dart';
+import '../settings/wipe_service.dart';
 
 /// 底部胶囊导航主壳：五页（账单/洞察/记账/资产/设置）。
 /// 返回逻辑（十期 Q1）：五个一级页**同级** —— 任意 tab 按返回均为「再按一次返回退出应用」；
@@ -51,6 +53,19 @@ class _MainShellState extends ConsumerState<MainShell> {
     await ref.read(goalsControllerProvider.notifier).load();
     await ref.read(categoriesControllerProvider.notifier).load();
     await ref.read(tagsControllerProvider.notifier).load();
+    await _runAutoBackup();
+  }
+
+  /// 启动自动备份（十期 Q4 补位）：开关开启时备份一次。
+  /// 历史上该触发只在已废弃的旧主页 HomeScreen 中调用，导致功能实际失效；
+  /// 这里补回主壳首载链路，并自吞异常（备份失败不影响进入应用）。
+  Future<void> _runAutoBackup() async {
+    try {
+      if (!await AutoBackupService.isEnabled()) return;
+      await AutoBackupService(ref.read(databaseProvider)).runOnce();
+    } catch (_) {
+      // 静默失败：用户可在「设置 → 立即备份一次」手动重试
+    }
   }
 
   /// 一级页统一返回确认：2 秒内再按一次退出应用，否则给出提示。
