@@ -7,6 +7,7 @@ import '../auth/auth_providers.dart';
 import '../categories/categories_management_screen.dart';
 import '../tags/tags_management_screen.dart';
 import 'wipe_service.dart';
+import 'backup_page.dart';
 
 /// 设置页：自动备份开关 + 一键清除。
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -18,62 +19,11 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _avatarEmoji = '🧑';
-  bool? _autoBackup; // null = 尚未读取完成
-  bool _backingUp = false;
 
   @override
   void initState() {
     super.initState();
     _loadAvatar();
-    _loadAutoBackup();
-  }
-
-  /// 读取自动备份开关状态（读取完成前开关为禁用态，避免"点了没反应"）。
-  Future<void> _loadAutoBackup() async {
-    final enabled = await AutoBackupService.isEnabled();
-    if (mounted) setState(() => _autoBackup = enabled);
-  }
-
-  /// 切换自动备份：先即时更新 UI（乐观反馈），再落盘，最后给出明确提示。
-  Future<void> _toggleAutoBackup(bool value) async {
-    setState(() => _autoBackup = value);
-    await AutoBackupService.setEnabled(value);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(
-        content: Text(value
-            ? '自动备份已开启：每次启动应用时自动备份（保留最近 5 份）'
-            : '自动备份已关闭'),
-        duration: const Duration(seconds: 2),
-      ));
-  }
-
-  /// 立即备份一次（不受开关限制，执行后恢复原开关状态），给出成功/失败提示。
-  Future<void> _backupNow() async {
-    if (_backingUp) return;
-    setState(() => _backingUp = true);
-    final messenger = ScaffoldMessenger.of(context);
-    final wasEnabled = await AutoBackupService.isEnabled();
-    try {
-      if (!wasEnabled) await AutoBackupService.setEnabled(true);
-      final path = await AutoBackupService(ref.read(databaseProvider)).runOnce();
-      if (!wasEnabled) await AutoBackupService.setEnabled(false);
-      final name = path?.split('/').last;
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(
-          content: Text(name == null ? '备份未执行（数据为空或开关异常）' : '备份完成：$name'),
-          duration: const Duration(seconds: 3),
-        ));
-    } catch (e) {
-      if (!wasEnabled) await AutoBackupService.setEnabled(false);
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text('备份失败：$e')));
-    } finally {
-      if (mounted) setState(() => _backingUp = false);
-    }
   }
 
   Future<void> _loadAvatar() async {
@@ -175,24 +125,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const Divider(),
-          SwitchListTile(
-            title: const Text('自动备份'),
-            subtitle: const Text('启动后自动备份数据（保留最近 5 份）'),
-            value: _autoBackup ?? false,
-            onChanged: _autoBackup == null ? null : _toggleAutoBackup,
-          ),
           ListTile(
             leading: const Icon(Icons.backup_outlined),
-            title: const Text('立即备份一次'),
-            subtitle: Text(_backingUp ? '备份中…' : '导出全部数据（含附件）为备份文件'),
-            trailing: _backingUp
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.chevron_right),
-            onTap: _backingUp ? null : _backupNow,
+            title: const Text('备份与恢复'),
+            subtitle: const Text('自动备份 / 立即备份 / 导出到文件 / 打开备份文件夹 / 从文件恢复'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const BackupPage()),
+            ),
           ),
           const Divider(),
           ListTile(

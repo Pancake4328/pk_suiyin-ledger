@@ -1,12 +1,13 @@
 name: bookkeeping_app
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.4.47+87
+version: 0.4.48+88
 
 environment:
   sdk: ^3.13.2
 
 dependencies:
+  android_intent_plus: ^6.1.0
   archive: ^3.6.1
   charset: ^2.0.1
   crypto: ^3.0.7
