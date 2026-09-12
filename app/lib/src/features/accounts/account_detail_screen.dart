@@ -7,11 +7,13 @@ import '../../shared/amount_format.dart';
 import '../transactions/tx_detail_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 import '../transactions/transactions_providers.dart';
+import '../transactions/transactions_controller.dart' show TransactionBrief;
 import '../categories/categories_controller.dart' show CategoryNode;
 import '../categories/categories_providers.dart';
 import 'accounts_management_screen.dart' show AccountEditDialog;
 import 'accounts_providers.dart';
 import 'account_tx_sort.dart';
+import '../../shared/day_group_header.dart';
 
 /// 账户二级页（T3）：余额大卡 → 收支折线（支出/收入切换）→ 本账户流水 → 底部横排 编辑/停用/删除。
 class AccountDetailScreen extends ConsumerStatefulWidget {
@@ -60,6 +62,13 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
     final accountTxs = sortAccountTransactions(
       txs.where((t) => t.accountId == widget.accountId).toList(),
     );
+    // 按天分组（流水已按时间倒序，分组顺序天然为最新在前）
+    final byDay = <String, List<TransactionBrief>>{};
+    for (final t in accountTxs) {
+      byDay
+          .putIfAbsent(DateFormat('yyyy-MM-dd').format(t.datetime), () => [])
+          .add(t);
+    }
 
     // 近 12 月收支聚合（按月，切换类型）
     final now = DateTime.now();
@@ -201,53 +210,45 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           Expanded(
             child: accountTxs.isEmpty
                 ? const Center(child: Text('本账户暂无流水'))
-                : ListView.builder(
-                    itemCount: accountTxs.length,
-                    itemBuilder: (context, i) {
-                      final t = accountTxs[i];
-                      final icon = switch (t.type) {
-                        'income' => '⬆️',
-                        'transfer_in' => '🔃',
-                        'transfer_out' => '🔃',
-                        'adjust' => '🔄',
-                        _ => '⬇️',
-                      };
-                      final color = switch (t.type) {
-                        'income' || 'transfer_in' => Colors.green,
-                        'expense' || 'transfer_out' => Colors.red,
-                        _ => Colors.orange,
-                      };
-                      return ListTile(
-                        dense: true,
-                        leading: Text(icon,
-                            style: const TextStyle(fontSize: 18)),
-                        title: Text(
-                          (t.type == 'transfer_out' ||
-                                  t.type == 'transfer_in')
-                              ? '转账'
-                              : (_categoryNameOf(t.categoryId) ??
-                                  (t.note.isNotEmpty ? t.note : '未分类')),
+                : ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    children: [
+                      for (final day in byDay.keys) ...[
+                        DayGroupHeader(
+                          day: day,
+                          totalText: _txDayTotal(byDay[day]!),
                         ),
-                        subtitle: Text(
-                            DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)),
-                        trailing: Text(
-                          (t.type == 'expense' ||
-                                  t.type == 'transfer_out' ||
-                                  t.type == 'adjust'
-                              ? '-'
-                              : '+') +
-                              formatFen(t.amount),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: color,
+                        for (final t in byDay[day]!)
+                          Card(
+                            margin: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+                            child: ListTile(
+                              dense: true,
+                              leading: Text(_txIcon(t.type),
+                                  style: const TextStyle(fontSize: 18)),
+                              title: Text(
+                                (t.type == 'transfer_out' ||
+                                        t.type == 'transfer_in')
+                                    ? '转账'
+                                    : (_categoryNameOf(t.categoryId) ??
+                                        (t.note.isNotEmpty ? t.note : '未分类')),
+                              ),
+                              subtitle: Text(
+                                  DateFormat('HH:mm').format(t.datetime)),
+                              trailing: Text(
+                                _txSign(t.type) + formatFen(t.amount),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: _txColor(t.type),
+                                ),
+                              ),
+                              onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          TxDetailScreen(brief: t))),
+                            ),
                           ),
-                        ),
-                        onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    TxDetailScreen(brief: t))),
-                      );
-                    },
+                      ],
+                    ],
                   ),
           ),
           // 底部横排：编辑 / 停用 / 删除
@@ -324,4 +325,39 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
       ),
     );
   }
+}
+
+/// 账户流水行图标 / 颜色 / 金额符号（十一期 R2：按天分组后的行渲染）。
+String _txIcon(String type) => switch (type) {
+      'income' => '⬆️',
+      'transfer_in' => '🔃',
+      'transfer_out' => '🔃',
+      'adjust' => '🔄',
+      _ => '⬇️',
+    };
+
+Color _txColor(String type) => switch (type) {
+      'income' || 'transfer_in' => Colors.green,
+      'expense' || 'transfer_out' => Colors.red,
+      _ => Colors.orange,
+    };
+
+String _txSign(String type) =>
+    (type == 'expense' || type == 'transfer_out' || type == 'adjust')
+        ? '-'
+        : '+';
+
+/// 当日合计（收入 - 支出，含正负号），与账单页日头口径一致。
+String _txDayTotal(List<TransactionBrief> list) {
+  var income = 0;
+  var expense = 0;
+  for (final t in list) {
+    if (t.type == 'income' || t.type == 'transfer_in') {
+      income += t.amount;
+    } else if (t.type == 'expense' || t.type == 'transfer_out') {
+      expense += t.amount;
+    }
+  }
+  final v = income - expense;
+  return '${v >= 0 ? '+' : '-'}${formatFen(v.abs())}';
 }
