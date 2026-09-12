@@ -2,12 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 普通饼图 + 外部标签 + 折线引导线（自绘 v5）：
-/// - 完整圆饼（扇区间无 gap，普通饼图观感）
-/// - 标签按扇区中心角分到**左/右两列**（列位置固定），避免标签压住饼图
-/// - 引导线为两段折线：弧边缘沿中心角外伸 → 折向本侧标签列的锚点 → 末端圆点 + 标签
-/// - **所有扇区均标注**「名称 占比%」（labelThreshold 默认 0 表示不过滤）
-/// - 同列标签防重叠：按锚点纵向排序后逐级错开，并夹在画布内
+/// 普通饼图 + 外部标签 + 折线引导线（自绘 v6）：
+/// - **曼哈顿折线**：弧边缘 → 径向小段 → 水平到标签列 → 垂直对齐标签行 → 标签（不再斜穿，消除交叉）
+/// - 起始角：**最大扇区居中于 12 点**，避免相邻小扇区群聚在同一侧
+/// - 标签按扇区中心角分**左/右两列**，同侧标签**按角度保序**分配槽位（同侧不交叉）
+/// - **全量标注**「名称 占比%」；**金额为 0 的扇区直接不画不标**（占比四舍五入为 0.0% 但金额非 0 的照常显示）
 class LabeledPieChart extends StatelessWidget {
   const LabeledPieChart({
     super.key,
@@ -38,6 +37,7 @@ class LabeledPieChart extends StatelessWidget {
 class _Label {
   _Label({
     required this.right,
+    required this.angle,
     required this.y,
     required this.p0,
     required this.p1,
@@ -47,6 +47,7 @@ class _Label {
   });
 
   final bool right;
+  final double angle;
   double y;
   final Offset p0;
   final Offset p1;
@@ -64,51 +65,61 @@ class _PiePainter extends CustomPainter {
   static const double _labelFontSize = 9;
   static const double _minLabelGap = 11;
   static const double _radialLen = 9;
-  static const double _elbowLen = 12;
+  static const double _elbowLen = 14;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final total = data.fold<double>(0, (s, d) => s + d.value);
+    // 过滤金额为 0 的扇区（不画不标；占比显示 0.0% 但金额非 0 的仍保留）
+    final items = data.where((d) => d.value != 0 && d.value.isFinite).toList();
+    final total = items.fold<double>(0, (s, d) => s + d.value.abs());
     if (total <= 0) return;
     final cx = size.width / 2;
     final cy = size.height / 2;
 
-    // ① 预排版：文字宽度决定左右标签列宽
+    // ① 计算扇区（按绝对值占比；起始角让最大扇区居中于 12 点）
+    final ratios = [for (final d in items) d.value.abs() / total];
+    var maxIndex = 0;
+    for (var i = 1; i < ratios.length; i++) {
+      if (ratios[i] > ratios[maxIndex]) maxIndex = i;
+    }
+    final maxSweep = ratios[maxIndex] * math.pi * 2;
+    var start = -math.pi / 2 - maxSweep / 2;
+
+    // ② 预排版文字，决定标签列宽
     final arcs = <({double start, double sweep, double ratio, Color color, String text})>[];
-    var start = -math.pi / 2;
-    for (final d in data) {
-      final sweep = (d.value / total) * math.pi * 2;
+    final painters = <TextPainter>[];
+    var colW = 0.0;
+    for (var i = 0; i < items.length; i++) {
+      final sweep = ratios[i] * math.pi * 2;
+      final text = '${_shortName(items[i].name)} '
+          '${(ratios[i] * 100).toStringAsFixed(1)}%';
       arcs.add((
         start: start,
         sweep: sweep,
-        ratio: d.value / total,
-        color: d.color,
-        text: '${_shortName(d.name)} ${(d.value / total * 100).toStringAsFixed(1)}%',
+        ratio: ratios[i],
+        color: items[i].color,
+        text: text,
       ));
       start += sweep;
-    }
-    final painters = <TextPainter>[];
-    var colW = 0.0;
-    for (final a in arcs) {
-      final tp = _layout(a.text);
+      final tp = _layout(text);
       painters.add(tp);
       colW = math.max(colW, tp.width);
     }
     colW = math.min(colW, math.max(12.0, size.width / 2 - 14));
 
-    // ② 饼半径：左右各留「标签列 + 折线」空间
+    // ③ 饼半径：左右各留「标签列 + 折线」空间
     final radius = math.max(
       14.0,
       math.min(size.width / 2 - colW - 16, size.height / 2 - 8),
     );
     final rect = Rect.fromCircle(center: Offset(cx, cy), radius: radius);
 
-    // ③ 画饼（无 gap）
+    // ④ 画饼（无 gap）
     for (final a in arcs) {
       canvas.drawArc(rect, a.start, a.sweep, true, Paint()..color = a.color);
     }
 
-    // ④ 生成左右两列标签锚点
+    // ⑤ 生成左右两列标签锚点（同侧按角度保序）
     final labels = <_Label>[];
     for (var i = 0; i < arcs.length; i++) {
       final a = arcs[i];
@@ -119,6 +130,7 @@ class _PiePainter extends CustomPainter {
       final right = dirX >= 0;
       labels.add(_Label(
         right: right,
+        angle: mid,
         y: cy + dirY * (radius + _radialLen),
         p0: Offset(cx + dirX * (radius - 3), cy + dirY * (radius - 3)),
         p1: Offset(cx + dirX * (radius + _radialLen),
@@ -129,10 +141,10 @@ class _PiePainter extends CustomPainter {
       ));
     }
 
-    // ⑤ 同列防重叠（正向推开 + 反向兜底 + 夹边界）
+    // ⑥ 同侧保序防重叠（按角度排序 = 按 y 排序，保序推开 → 同侧不交叉）
     for (final side in const [true, false]) {
       final list = labels.where((l) => l.right == side).toList()
-        ..sort((a, b) => a.y.compareTo(b.y));
+        ..sort((a, b) => a.angle.compareTo(b.angle));
       if (list.isEmpty) continue;
       final top = 8.0;
       final bottom = math.max(top, size.height - 8.0);
@@ -151,15 +163,18 @@ class _PiePainter extends CustomPainter {
       }
     }
 
-    // ⑥ 画折线 + 末端圆点 + 标签文字
+    // ⑦ 曼哈顿折线：径向段 → 水平到列 → 垂直对齐标签行；再画标签
     final linePaint = Paint()..strokeWidth = 1.0;
     for (final l in labels) {
       linePaint.color = l.color.withValues(alpha: 0.85);
       canvas.drawLine(l.p0, l.p1, linePaint);
+      final corner = Offset(l.colX, l.p1.dy);
+      canvas.drawLine(l.p1, corner, linePaint);
       final elbow = Offset(l.colX, l.y);
-      canvas.drawLine(l.p1, elbow, linePaint);
-      canvas.drawLine(elbow, Offset(l.colX + (l.right ? 4 : -4), l.y), linePaint);
+      canvas.drawLine(corner, elbow, linePaint);
       canvas.drawCircle(elbow, 1.6, Paint()..color = l.color);
+      canvas.drawLine(
+          elbow, Offset(l.colX + (l.right ? 4 : -4), l.y), linePaint);
 
       final tx = l.right ? l.colX + 6 : l.colX - 6 - l.painter.width;
       final ty = (l.y - l.painter.height / 2)
