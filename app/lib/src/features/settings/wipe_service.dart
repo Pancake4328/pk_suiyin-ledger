@@ -61,6 +61,9 @@ class AutoBackupService {
     return '${docs.path}/backups';
   }
 
+  /// 备份目录路径（供备份页展示 / 打开文件夹）。
+  static Future<String> dirPath() => _defaultDir();
+
   /// 开关与执行
   static Future<bool> isEnabled() async =>
       (await SharedPreferences.getInstance()).getBool(prefKey) ?? false;
