@@ -75,15 +75,15 @@ class _TrendChartState extends ConsumerState<TrendChart> {
     );
   }
 
-  /// X 轴日期 label 格式：日=y-MM-dd、周=MM-dd、月=yyyy-MM。
+  /// X 轴日期 label 格式（十一期 R1：去掉年份，避免横轴挤压）：
+  /// 日/周 = M/d（如 9/12），月 = M月（如 9月）。
   String _xLabel(DateTime bucket) {
     switch (_granularity) {
       case TrendGranularity.day:
-        return DateFormat('y-MM-dd').format(bucket);
       case TrendGranularity.week:
-        return DateFormat('MM-dd').format(bucket);
+        return DateFormat('M/d').format(bucket);
       case TrendGranularity.month:
-        return DateFormat('yyyy-MM').format(bucket);
+        return DateFormat('M月').format(bucket);
     }
   }
 
@@ -178,7 +178,10 @@ class _TrendChartState extends ConsumerState<TrendChart> {
     ].reduce((a, b) => a > b ? a : b)) * 1.2;
     final yInterval =
         (maxY / 4) > 1 ? (maxY / 4).floorToDouble() : 1.0;
-    final xInterval = (points.length / 8).ceil().clamp(1, points.length);
+    // 横轴标签数量按粒度收敛：日/周最多 5 个、月最多 7 个，避免日期挤在一起
+    final maxXLabels = _granularity == TrendGranularity.month ? 7 : 5;
+    final xInterval =
+        (points.length / maxXLabels).ceil().clamp(1, points.length);
     return LineChart(
       LineChartData(
         minX: 0,
