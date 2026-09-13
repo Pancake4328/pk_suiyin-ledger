@@ -1,0 +1,58 @@
+import 'dart:math' as math;
+
+/// 标签槽位分配（纯函数，便于单测；十一期饼图热修 v8）。
+///
+/// 输入：同侧标签的**自然 y**（已按扇区角度升序）、各自**文字高度**、可用上下边界。
+/// 输出：调整后的 y 列表，满足：
+/// 1. **严格保序**（不改动相对顺序 → 同侧引导线不交叉）
+/// 2. 相邻两标签间距 ≥ 两者半高之和 + 2（**文字不可能重叠**，与字体行高无关）
+/// 3. 全部落在 [top, bottom] 内；空间不足时**等比压缩**间距并**整组平移**（绝不塌缩到同一 y）
+List<double> distributeLabelSlots({
+  required List<double> naturalY,
+  required List<double> heights,
+  required double top,
+  required double bottom,
+}) {
+  final n = naturalY.length;
+  assert(heights.length == n, '自然位置与高度数量必须一致');
+  if (n == 0) return const <double>[];
+  if (n == 1) return <double>[naturalY.first.clamp(top, bottom)];
+
+  final span = math.max(0.0, bottom - top);
+  final y = List<double>.of(naturalY);
+
+  /// 相邻标签最小间距：两者半高之和 + 2（保证字形不接触）
+  double requiredGap(int i) => heights[i - 1] / 2 + heights[i] / 2 + 2;
+
+  var total = 0.0;
+  for (var i = 1; i < n; i++) {
+    total += requiredGap(i);
+  }
+  var scale = 1.0;
+  if (total > span && total > 0) {
+    scale = span / total;
+  }
+
+  // 保序推进
+  for (var i = 1; i < n; i++) {
+    final gap = requiredGap(i) * scale;
+    if (y[i] - y[i - 1] < gap) {
+      y[i] = y[i - 1] + gap;
+    }
+  }
+  // 整组平移：末尾不超出下界
+  final overflow = y.last - bottom;
+  if (overflow > 0) {
+    for (var i = 0; i < n; i++) {
+      y[i] -= overflow;
+    }
+  }
+  // 整组平移：首个不小于上界
+  final under = top - y.first;
+  if (under > 0) {
+    for (var i = 0; i < n; i++) {
+      y[i] += under;
+    }
+  }
+  return y;
+}
