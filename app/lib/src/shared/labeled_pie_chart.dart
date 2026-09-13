@@ -242,13 +242,12 @@ class _PiePainter extends CustomPainter {
     for (final l in labels) {
       linePaint.color = l.color.withValues(alpha: 0.9);
       final poly = Path();
-      final pts = leaderPathFor(
+      final pts = leaderPathSmart(
         center: Offset(cx, cy),
         radius: radius,
         rim: l.edge,
+        anchor: Offset(l.right ? l.colX + 6 : l.colX - 6, l.y),
         right: l.right,
-        labelY: l.y,
-        colX: l.colX,
       );
       poly.moveTo(pts.first.dx, pts.first.dy);
       for (var i = 1; i < pts.length; i++) {

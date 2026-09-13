@@ -182,4 +182,105 @@ void main() {
       }
     });
   });
+
+  group('智能引导线：能直就直、不交叉、不进入圆盘（十一期修订 v13）', () {
+    const center = Offset(200, 160);
+    const radius = 90.0;
+
+    test('直线可行时只返回两点（不弯折）', () {
+      final rim = center + const Offset(-1, -0.2) * (radius + 1);
+      final path = leaderPathSmart(
+        center: center,
+        radius: radius,
+        rim: rim,
+        anchor: const Offset(40, 148),
+        right: false,
+      );
+      expect(path.length, 2);
+    });
+
+    test('360 度全方向 × 左右侧 × 多档落差：折线始终不进入圆盘', () {
+      for (var deg = 0; deg < 360; deg += 5) {
+        final rad = deg * math.pi / 180;
+        final rim = center + Offset(math.cos(rad), math.sin(rad)) * (radius + 1);
+        for (final right in const [true, false]) {
+          for (final y in const [50.0, 110.0, 160.0, 210.0, 270.0]) {
+            final anchor = Offset(right ? 340 : 60, y);
+            final path = leaderPathSmart(
+              center: center,
+              radius: radius,
+              rim: rim,
+              anchor: anchor,
+              right: right,
+            );
+            final dists = leaderSegmentMinDistances(path: path, center: center);
+            for (final d in dists) {
+              expect(d, greaterThanOrEqualTo(radius - 0.5),
+                  reason: '角度 $deg 侧 $right 落差 $y 进入圆盘（$d）');
+            }
+          }
+        }
+      }
+    });
+
+    test('同侧相邻扇区的引导线两两不交叉', () {
+      // 左侧上半弧的 7 个相邻扇区（自然 y 从下到上），标签 y 保序排列
+      final rims = <Offset>[
+        for (var k = 0; k < 7; k++)
+          center +
+              Offset(
+                math.cos(math.pi + 0.18 * k),
+                math.sin(math.pi + 0.18 * k),
+              ) *
+                  (radius + 1),
+      ];
+      final anchors = <Offset>[
+        for (var k = 0; k < 7; k++) Offset(60, 300 - 30.0 * k),
+      ];
+      final paths = <List<Offset>>[
+        for (var k = 0; k < 7; k++)
+          leaderPathSmart(
+            center: center,
+            radius: radius,
+            rim: rims[k],
+            anchor: anchors[k],
+            right: false,
+          ),
+      ];
+      // 两两检查各段是否相交（共享端点视为不相交）
+      for (var i = 0; i < paths.length; i++) {
+        for (var j = i + 1; j < paths.length; j++) {
+          for (var a = 1; a < paths[i].length; a++) {
+            for (var b = 1; b < paths[j].length; b++) {
+              final p1 = paths[i][a - 1];
+              final p2 = paths[i][a];
+              final p3 = paths[j][b - 1];
+              final p4 = paths[j][b];
+              expect(_segmentsCross(p1, p2, p3, p4), isFalse,
+                  reason: '第 $i 条线的第 $a 段与第 $j 条线的第 $b 段交叉');
+            }
+          }
+        }
+      }
+      // 同时仍不进入圆盘
+      for (final p in paths) {
+        for (final d in leaderSegmentMinDistances(path: p, center: center)) {
+          expect(d, greaterThanOrEqualTo(radius - 0.5));
+        }
+      }
+    });
+  });
+}
+
+/// 两线段是否**真交叉**（共端点不算）。
+bool _segmentsCross(Offset p1, Offset p2, Offset p3, Offset p4) {
+  if (p1 == p3 || p1 == p4 || p2 == p3 || p2 == p4) return false;
+  double cross(Offset a, Offset b, Offset c) =>
+      (b.dx - a.dx) * (c.dy - a.dy) - (b.dy - a.dy) * (c.dx - a.dx);
+  final d1 = cross(p3, p4, p1);
+  final d2 = cross(p3, p4, p2);
+  final d3 = cross(p1, p2, p3);
+  final d4 = cross(p1, p2, p4);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+      ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
 }

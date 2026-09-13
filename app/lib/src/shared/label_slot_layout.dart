@@ -193,3 +193,61 @@ List<double> leaderSegmentMinDistances({
   }
   return out;
 }
+
+/// 点到线段的最短距离。
+double _segMinDist(Offset a, Offset b, Offset p) {
+  final ab = b - a;
+  final len2 = ab.dx * ab.dx + ab.dy * ab.dy;
+  if (len2 == 0) return (p - a).distance;
+  final ap = p - a;
+  final t = ((ap.dx * ab.dx + ap.dy * ab.dy) / len2).clamp(0.0, 1.0);
+  final proj = a + ab * t;
+  return (p - proj).distance;
+}
+
+/// 智能引导线（十一期修订 v13）：**能直就直，必要时才折，折点各自独立**。
+///
+/// 1. 若 [rim] → [anchor] 的**直线**不进入饼图圆盘 → 直接返回 2 点直线
+/// 2. 否则沿扇区射线**外移**（最多 [maxOutward]），取**最小的**外移量使「折点 → 标签」直线不进入圆盘 → 返回 3 点折线
+///    （每条线各自搜索自己的折点位置 → 折点自然错开，不会挤在同一条竖线上）
+/// 3. 再不行 → 退回三段折线 [leaderPathFor]（径向 + 水平 + 标签带内短斜段，必然在圆盘外）
+///
+/// 不变量：返回折线上任意一点到 [center] 的距离 >= [radius] - [tolerance]。
+List<Offset> leaderPathSmart({
+  required Offset center,
+  required double radius,
+  required Offset rim,
+  required Offset anchor,
+  required bool right,
+  double radialLen = 12,
+  double innerInset = 12,
+  double maxOutward = 56,
+  double tolerance = 0.5,
+}) {
+  final v = rim - center;
+  final d = v.distance;
+  final dir = d == 0 ? const Offset(1, 0) : v / d;
+
+  // ① 能直就直
+  if (_segMinDist(rim, anchor, center) >= radius - tolerance) {
+    return <Offset>[rim, anchor];
+  }
+  // ② 沿射线外移，取最小可行偏移（折点各不相同）
+  for (var t = 4.0; t <= maxOutward; t += 2.0) {
+    final b = center + dir * (radius + t);
+    if (_segMinDist(b, anchor, center) >= radius - tolerance) {
+      return <Offset>[rim, b, anchor];
+    }
+  }
+  // ③ 兜底：三段折线（必然在圆盘外）
+  return leaderPathFor(
+    center: center,
+    radius: radius,
+    rim: rim,
+    right: right,
+    labelY: anchor.dy,
+    colX: anchor.dx,
+    radialLen: radialLen,
+    innerInset: innerInset,
+  );
+}
