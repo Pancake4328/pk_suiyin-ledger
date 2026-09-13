@@ -24,6 +24,7 @@ import '../journals/journals_providers.dart';
 import '../transactions/transactions_providers.dart';
 import 'budget_vs_actual_chart.dart';
 import 'category_pie_chart.dart';
+import 'category_stats_card.dart';
 import 'monthly_overview_card.dart';
 import 'trend_chart.dart';
 
@@ -353,6 +354,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ),
               ],
             ),
+          const SizedBox(height: 8),
+          CategoryStatsCard(
+            journalId: journalId,
+            start: curStart,
+            end: curEnd,
+          ),
           const SizedBox(height: 8),
           MonthlyOverviewCard(
               journalId: journalId,
