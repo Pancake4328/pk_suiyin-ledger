@@ -135,7 +135,7 @@ List<double> layoutSideSlots({
 /// 2. 水平段：水平走到「标签带内边」x（必然在饼外；因径向终点比圆盘在该 y 处的边缘更靠外）
 /// 3. 短斜段：在标签带内（宽度 [innerInset]）斜走到标签锚点（标签带整体在饼图外）
 ///
-/// 不变量：折线上任意一点到 [center] 的距离 >= [radius]（允许 0.5 的浮点误差）。
+/// 不变量：折线上任意一点到 [center] 的距离 >= [radius]（一般还留出 [clearance] 的视觉间距）。
 List<Offset> leaderPathFor({
   required Offset center,
   required double radius,
@@ -145,6 +145,7 @@ List<Offset> leaderPathFor({
   required double colX,
   double radialLen = 12,
   double innerInset = 12,
+  double clearance = 0,
 }) {
   final v = rim - center;
   final d = v.distance;
@@ -153,7 +154,7 @@ List<Offset> leaderPathFor({
   final innerX = right ? colX - innerInset : colX + innerInset;
   final direct = <Offset>[rim, a, Offset(innerX, a.dy), Offset(colX, labelY)];
   if (leaderSegmentMinDistances(path: direct, center: center)
-      .every((m) => m >= radius - 0.5)) {
+      .every((m) => m >= radius + clearance)) {
     return direct;
   }
   // 扇区与标签分居圆盘两侧时，水平段会横穿圆盘：改为「先径向出饼、再绕行
@@ -212,7 +213,7 @@ double _segMinDist(Offset a, Offset b, Offset p) {
 ///    （每条线各自搜索自己的折点位置 → 折点自然错开，不会挤在同一条竖线上）
 /// 3. 再不行 → 退回三段折线 [leaderPathFor]（径向 + 水平 + 标签带内短斜段，必然在圆盘外）
 ///
-/// 不变量：返回折线上任意一点到 [center] 的距离 >= [radius] - [tolerance]。
+/// 不变量：返回折线上任意一点到 [center] 的距离 >= [radius]（一般还留出 [clearance] 的视觉间距）。
 List<Offset> leaderPathSmart({
   required Offset center,
   required double radius,
@@ -222,6 +223,7 @@ List<Offset> leaderPathSmart({
   double radialLen = 12,
   double innerInset = 12,
   double maxOutward = 56,
+  double clearance = 10,
   double tolerance = 0.5,
 }) {
   final v = rim - center;
@@ -229,13 +231,13 @@ List<Offset> leaderPathSmart({
   final dir = d == 0 ? const Offset(1, 0) : v / d;
 
   // ① 能直就直
-  if (_segMinDist(rim, anchor, center) >= radius - tolerance) {
+  if (_segMinDist(rim, anchor, center) >= radius + clearance) {
     return <Offset>[rim, anchor];
   }
   // ② 沿射线外移，取最小可行偏移（折点各不相同）
   for (var t = 4.0; t <= maxOutward; t += 2.0) {
     final b = center + dir * (radius + t);
-    if (_segMinDist(b, anchor, center) >= radius - tolerance) {
+    if (_segMinDist(b, anchor, center) >= radius + clearance) {
       return <Offset>[rim, b, anchor];
     }
   }
@@ -249,5 +251,26 @@ List<Offset> leaderPathSmart({
     colX: anchor.dx,
     radialLen: radialLen,
     innerInset: innerInset,
+    clearance: clearance,
   );
+}
+
+/// 各扇区起始角（十一期修订 v14）：最大扇区从 [startAngle] 开始，顺时针依次铺开。
+/// 返回数组与传入 ratios 索引一一对应；[maxIndex] 为最大占比扇区下标。
+/// 默认 [startAngle] = math.pi → 即以**9 点方向**为起点（角度定义：0 = 3 点，顺时针递增）。
+List<double> pieArcStarts({
+  required List<double> ratios,
+  required int maxIndex,
+  double startAngle = math.pi,
+}) {
+  final n = ratios.length;
+  if (n == 0) return const <double>[];
+  final out = List<double>.filled(n, 0);
+  var cursor = startAngle;
+  for (var k = 0; k < n; k++) {
+    final i = (maxIndex + k) % n;
+    out[i] = cursor;
+    cursor += ratios[i] * math.pi * 2;
+  }
+  return out;
 }

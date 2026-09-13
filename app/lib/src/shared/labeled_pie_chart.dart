@@ -36,19 +36,16 @@ class LabeledPieChart extends StatelessWidget {
     for (var i = 1; i < ratios.length; i++) {
       if (ratios[i] > ratios[maxIndex]) maxIndex = i;
     }
-    var cursor = -math.pi / 2;
+    final starts = pieArcStarts(ratios: ratios, maxIndex: maxIndex);
     var left = 0;
     var right = 0;
-    for (var k = 0; k < ratios.length; k++) {
-      final i = (maxIndex + k) % ratios.length;
-      final sweep = ratios[i] * math.pi * 2;
-      final mid = cursor + sweep / 2;
+    for (var i = 0; i < ratios.length; i++) {
+      final mid = starts[i] + ratios[i] * math.pi;
       if (math.cos(mid) >= 0) {
         right++;
       } else {
         left++;
       }
-      cursor += sweep;
     }
     return (left: left, right: right);
   }
@@ -116,22 +113,19 @@ class _PiePainter extends CustomPainter {
       if (ratios[i] > ratios[maxIndex]) maxIndex = i;
     }
 
-    // ① 扇区序列：最大扇区**从 12 点开始**顺时针展开
+    // ① 扇区序列：最大扇区**从 9 点方向开始**顺时针展开（用户要求）
+    final starts = pieArcStarts(ratios: ratios, maxIndex: maxIndex);
     final arcs =
         <({double start, double sweep, double ratio, Color color, String text})>[];
-    var cursor = -math.pi / 2;
-    for (var k = 0; k < ratios.length; k++) {
-      final i = (maxIndex + k) % ratios.length;
-      final sweep = ratios[i] * math.pi * 2;
+    for (var i = 0; i < ratios.length; i++) {
       arcs.add((
-        start: cursor,
-        sweep: sweep,
+        start: starts[i],
+        sweep: ratios[i] * math.pi * 2,
         ratio: ratios[i],
         color: items[i].color,
         text:
             '${_shortName(items[i].name)} ${(ratios[i] * 100).toStringAsFixed(1)}%',
       ));
-      cursor += sweep;
     }
 
     final top = 8.0;
@@ -213,7 +207,8 @@ class _PiePainter extends CustomPainter {
       labels.add(_Label(
         right: right,
         y: cy + dirY * (radius + _colGap),
-        edge: Offset(cx + dirX * (radius + 2), cy + dirY * (radius + 2)),
+        // 引线起点外移 6px：与扇区之间留出**可见间距**，视觉上不再"压在扇区上"
+        edge: Offset(cx + dirX * (radius + 6), cy + dirY * (radius + 6)),
         colX: right ? cx + radius + _colGap : cx - radius - _colGap,
         painter: painters[i],
         color: a.color,
@@ -248,6 +243,7 @@ class _PiePainter extends CustomPainter {
         rim: l.edge,
         anchor: Offset(l.right ? l.colX + 6 : l.colX - 6, l.y),
         right: l.right,
+        clearance: 10,
       );
       poly.moveTo(pts.first.dx, pts.first.dy);
       for (var i = 1; i < pts.length; i++) {

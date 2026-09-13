@@ -188,7 +188,7 @@ void main() {
     const radius = 90.0;
 
     test('直线可行时只返回两点（不弯折）', () {
-      final rim = center + const Offset(-1, -0.2) * (radius + 1);
+      final rim = center + const Offset(-1, -0.2) * (radius + 1 + 10);
       final path = leaderPathSmart(
         center: center,
         radius: radius,
@@ -202,7 +202,7 @@ void main() {
     test('360 度全方向 × 左右侧 × 多档落差：折线始终不进入圆盘', () {
       for (var deg = 0; deg < 360; deg += 5) {
         final rad = deg * math.pi / 180;
-        final rim = center + Offset(math.cos(rad), math.sin(rad)) * (radius + 1);
+        final rim = center + Offset(math.cos(rad), math.sin(rad)) * (radius + 1 + 10);
         for (final right in const [true, false]) {
           for (final y in const [50.0, 110.0, 160.0, 210.0, 270.0]) {
             final anchor = Offset(right ? 340 : 60, y);
@@ -215,7 +215,7 @@ void main() {
             );
             final dists = leaderSegmentMinDistances(path: path, center: center);
             for (final d in dists) {
-              expect(d, greaterThanOrEqualTo(radius - 0.5),
+              expect(d, greaterThanOrEqualTo(radius + 5),
                   reason: '角度 $deg 侧 $right 落差 $y 进入圆盘（$d）');
             }
           }
@@ -232,7 +232,7 @@ void main() {
                 math.cos(math.pi + 0.18 * k),
                 math.sin(math.pi + 0.18 * k),
               ) *
-                  (radius + 1),
+                  (radius + 1 + 10),
       ];
       final anchors = <Offset>[
         for (var k = 0; k < 7; k++) Offset(60, 300 - 30.0 * k),
@@ -265,7 +265,61 @@ void main() {
       // 同时仍不进入圆盘
       for (final p in paths) {
         for (final d in leaderSegmentMinDistances(path: p, center: center)) {
-          expect(d, greaterThanOrEqualTo(radius - 0.5));
+          expect(d, greaterThanOrEqualTo(radius + 5));
+        }
+      }
+    });
+  });
+
+  group('扇形起点（十一期修订 v14）', () {
+    test('最大扇区从 9 点方向开始（起始角 = pi）', () {
+      final ratios = <double>[0.494, 0.240, 0.142, 0.124];
+      final starts = pieArcStarts(ratios: ratios, maxIndex: 0);
+      expect(starts[0], closeTo(math.pi, 1e-9)); // 9 点方向
+      // 相邻扇区首尾相接
+      expect(starts[1], closeTo(math.pi + ratios[0] * math.pi * 2, 1e-9));
+      expect(starts[3], closeTo(math.pi + (ratios[0] + ratios[1] + ratios[2]) * math.pi * 2, 1e-9));
+    });
+
+    test('最大扇区不在首位时同样从其自身开始铺开', () {
+      final ratios = <double>[0.1, 0.5, 0.4];
+      final starts = pieArcStarts(ratios: ratios, maxIndex: 1);
+      expect(starts[1], closeTo(math.pi, 1e-9));
+      expect(starts[2], closeTo(math.pi + 0.5 * math.pi * 2, 1e-9));
+      expect(starts[0], closeTo(math.pi + 0.9 * math.pi * 2, 1e-9));
+    });
+  });
+
+  group('按真实饼图几何：引线全程离圆边 >= 5px（十一期 v15）', () {
+    const center = Offset(200, 160);
+    const radius = 90.0;
+    const colGap = 22.0;
+
+    test('360 度 × 左右侧 × 多档落差：起点外移 6px + 安全间距 10px 后全程 >= 半径+5', () {
+      for (var deg = 0; deg < 360; deg += 5) {
+        final rad = deg * math.pi / 180;
+        final rim = center +
+            Offset(math.cos(rad), math.sin(rad)) * (radius + 6); // 起点外移 6px
+        for (final right in const [true, false]) {
+          final colX = right
+              ? center.dx + radius + colGap
+              : center.dx - radius - colGap;
+          for (final y in const [40.0, 100.0, 160.0, 220.0, 280.0]) {
+            final anchor = Offset(right ? colX + 6 : colX - 6, y);
+            final path = leaderPathSmart(
+              center: center,
+              radius: radius,
+              rim: rim,
+              anchor: anchor,
+              right: right,
+              clearance: 10,
+            );
+            final dists = leaderSegmentMinDistances(path: path, center: center);
+            for (final d in dists) {
+              expect(d, greaterThanOrEqualTo(radius + 5),
+                  reason: '角度 $deg 侧 $right 落差 $y 时引线离圆边过近（$d）');
+            }
+          }
         }
       }
     });
