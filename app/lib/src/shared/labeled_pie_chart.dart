@@ -207,7 +207,8 @@ class _PiePainter extends CustomPainter {
       labels.add(_Label(
         right: right,
         y: cy + dirY * (radius + _colGap),
-        edge: Offset(cx + dirX * (radius + 2), cy + dirY * (radius + 2)),
+        // 引线起点外移 6px：与扇区之间留出**可见间距**，视觉上不再"压在扇区上"
+        edge: Offset(cx + dirX * (radius + 6), cy + dirY * (radius + 6)),
         colX: right ? cx + radius + _colGap : cx - radius - _colGap,
         painter: painters[i],
         color: a.color,

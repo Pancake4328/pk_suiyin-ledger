@@ -289,6 +289,41 @@ void main() {
       expect(starts[0], closeTo(math.pi + 0.9 * math.pi * 2, 1e-9));
     });
   });
+
+  group('按真实饼图几何：引线全程离圆边 >= 5px（十一期 v15）', () {
+    const center = Offset(200, 160);
+    const radius = 90.0;
+    const colGap = 22.0;
+
+    test('360 度 × 左右侧 × 多档落差：起点外移 6px + 安全间距 10px 后全程 >= 半径+5', () {
+      for (var deg = 0; deg < 360; deg += 5) {
+        final rad = deg * math.pi / 180;
+        final rim = center +
+            Offset(math.cos(rad), math.sin(rad)) * (radius + 6); // 起点外移 6px
+        for (final right in const [true, false]) {
+          final colX = right
+              ? center.dx + radius + colGap
+              : center.dx - radius - colGap;
+          for (final y in const [40.0, 100.0, 160.0, 220.0, 280.0]) {
+            final anchor = Offset(right ? colX + 6 : colX - 6, y);
+            final path = leaderPathSmart(
+              center: center,
+              radius: radius,
+              rim: rim,
+              anchor: anchor,
+              right: right,
+              clearance: 10,
+            );
+            final dists = leaderSegmentMinDistances(path: path, center: center);
+            for (final d in dists) {
+              expect(d, greaterThanOrEqualTo(radius + 5),
+                  reason: '角度 $deg 侧 $right 落差 $y 时引线离圆边过近（$d）');
+            }
+          }
+        }
+      }
+    });
+  });
 }
 
 /// 两线段是否**真交叉**（共端点不算）。
