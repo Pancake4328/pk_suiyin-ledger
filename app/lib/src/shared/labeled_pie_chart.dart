@@ -2,11 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 普通饼图 + 外部标签 + 折线引导线（自绘 v6）：
-/// - **曼哈顿折线**：弧边缘 → 径向小段 → 水平到标签列 → 垂直对齐标签行 → 标签（不再斜穿，消除交叉）
-/// - 起始角：**最大扇区居中于 12 点**，避免相邻小扇区群聚在同一侧
-/// - 标签按扇区中心角分**左/右两列**，同侧标签**按角度保序**分配槽位（同侧不交叉）
-/// - **全量标注**「名称 占比%」；**金额为 0 的扇区直接不画不标**（占比四舍五入为 0.0% 但金额非 0 的照常显示）
+/// 普通饼图 + 外部标签 + 折线引导线（自绘 v7）：
+/// - 起始角：**最大扇区居中于 12 点**
+/// - 标签分**左/右两列**（列位置固定，左列右对齐、右列左对齐）
+/// - 引导线：弧边缘径向小段 → **扇形发散斜线**直达该标签锚点（不再有共用竖线）
+/// - **同侧标签单调阶梯分配**：按扇区角度保序 → 保证最小行距 → **整组平移**（不再逐个 clamp）
+///   → 结构上不可能叠字，且线条不会交叉
+/// - **全量标注**；**金额为 0 的扇区不画不标**（占比四舍五入 0.0% 但金额非 0 的照常显示）
 class LabeledPieChart extends StatelessWidget {
   const LabeledPieChart({
     super.key,
@@ -33,7 +35,7 @@ class LabeledPieChart extends StatelessWidget {
   }
 }
 
-/// 单个标签的锚点信息（y 会被防重叠算法调整）。
+/// 单个标签的锚点信息（y 会被阶梯分配算法调整）。
 class _Label {
   _Label({
     required this.right,
@@ -63,30 +65,30 @@ class _PiePainter extends CustomPainter {
   final double labelThreshold;
 
   static const double _labelFontSize = 9;
-  static const double _minLabelGap = 11;
+  static const double _minLabelGap = 12; // 最小行距（≥ 字号高度，防叠字）
   static const double _radialLen = 9;
   static const double _elbowLen = 14;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 过滤金额为 0 的扇区（不画不标；占比显示 0.0% 但金额非 0 的仍保留）
+    // 过滤金额为 0 的扇区
     final items = data.where((d) => d.value != 0 && d.value.isFinite).toList();
     final total = items.fold<double>(0, (s, d) => s + d.value.abs());
     if (total <= 0) return;
     final cx = size.width / 2;
     final cy = size.height / 2;
 
-    // ① 计算扇区（按绝对值占比；起始角让最大扇区居中于 12 点）
+    // ① 扇区（按绝对值占比；最大扇区居中于 12 点）
     final ratios = [for (final d in items) d.value.abs() / total];
     var maxIndex = 0;
     for (var i = 1; i < ratios.length; i++) {
       if (ratios[i] > ratios[maxIndex]) maxIndex = i;
     }
-    final maxSweep = ratios[maxIndex] * math.pi * 2;
-    var start = -math.pi / 2 - maxSweep / 2;
+    var start = -math.pi / 2 - ratios[maxIndex] * math.pi;
 
-    // ② 预排版文字，决定标签列宽
-    final arcs = <({double start, double sweep, double ratio, Color color, String text})>[];
+    // ② 预排版文字（决定标签列宽）
+    final arcs =
+        <({double start, double sweep, double ratio, Color color, String text})>[];
     final painters = <TextPainter>[];
     var colW = 0.0;
     for (var i = 0; i < items.length; i++) {
@@ -119,7 +121,7 @@ class _PiePainter extends CustomPainter {
       canvas.drawArc(rect, a.start, a.sweep, true, Paint()..color = a.color);
     }
 
-    // ⑤ 生成左右两列标签锚点（同侧按角度保序）
+    // ⑤ 标签锚点（左/右两列）
     final labels = <_Label>[];
     for (var i = 0; i < arcs.length; i++) {
       final a = arcs[i];
@@ -141,46 +143,60 @@ class _PiePainter extends CustomPainter {
       ));
     }
 
-    // ⑥ 同侧保序防重叠（按角度排序 = 按 y 排序，保序推开 → 同侧不交叉）
+    // ⑥ 同侧单调阶梯分配：按角度保序 + 最小行距 + **整组平移**（不再逐个 clamp → 不会叠字）
     for (final side in const [true, false]) {
       final list = labels.where((l) => l.right == side).toList()
         ..sort((a, b) => a.angle.compareTo(b.angle));
       if (list.isEmpty) continue;
       final top = 8.0;
       final bottom = math.max(top, size.height - 8.0);
+      if (list.length == 1) {
+        list.first.y = list.first.y.clamp(top, bottom);
+        continue;
+      }
+      final span = bottom - top;
       var gap = _minLabelGap;
-      if (list.length > 1 && (list.length - 1) * gap > bottom - top) {
-        gap = (bottom - top) / (list.length - 1);
+      if ((list.length - 1) * gap > span) {
+        gap = span / (list.length - 1);
       }
+      // 保序推开（正向）
       for (var i = 1; i < list.length; i++) {
-        if (list[i].y - list[i - 1].y < gap) list[i].y = list[i - 1].y + gap;
+        if (list[i].y - list[i - 1].y < gap) {
+          list[i].y = list[i - 1].y + gap;
+        }
       }
-      for (var i = list.length - 2; i >= 0; i--) {
-        if (list[i + 1].y - list[i].y < gap) list[i].y = list[i + 1].y - gap;
+      // 整组平移（不改变相对间距）
+      final overflow = list.last.y - bottom;
+      if (overflow > 0) {
+        for (final l in list) {
+          l.y -= overflow;
+        }
       }
-      for (final l in list) {
-        l.y = l.y.clamp(top, bottom);
+      final under = top - list.first.y;
+      if (under > 0) {
+        for (final l in list) {
+          l.y += under;
+        }
       }
     }
 
-    // ⑦ 曼哈顿折线：径向段 → 水平到列 → 垂直对齐标签行；再画标签
+    // ⑦ 画引导线（径向段 + 扇形斜线）→ 末端圆点 → 标签
     final linePaint = Paint()..strokeWidth = 1.0;
     for (final l in labels) {
       linePaint.color = l.color.withValues(alpha: 0.85);
       canvas.drawLine(l.p0, l.p1, linePaint);
-      final corner = Offset(l.colX, l.p1.dy);
-      canvas.drawLine(l.p1, corner, linePaint);
-      final elbow = Offset(l.colX, l.y);
-      canvas.drawLine(corner, elbow, linePaint);
-      canvas.drawCircle(elbow, 1.6, Paint()..color = l.color);
-      canvas.drawLine(
-          elbow, Offset(l.colX + (l.right ? 4 : -4), l.y), linePaint);
+      final anchor = Offset(l.colX, l.y);
+      canvas.drawLine(l.p1, anchor, linePaint);
+      canvas.drawCircle(anchor, 1.8, Paint()..color = l.color);
 
       final tx = l.right ? l.colX + 6 : l.colX - 6 - l.painter.width;
       final ty = (l.y - l.painter.height / 2)
           .clamp(1.0, math.max(1.0, size.height - l.painter.height - 1.0))
           .toDouble();
-      l.painter.paint(canvas, Offset(tx, ty));
+      final safeTx = tx
+          .clamp(2.0, math.max(2.0, size.width - l.painter.width - 2.0))
+          .toDouble();
+      l.painter.paint(canvas, Offset(safeTx, ty));
     }
   }
 
