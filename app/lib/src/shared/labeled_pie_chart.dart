@@ -204,20 +204,20 @@ class _PiePainter extends CustomPainter {
       ));
     }
 
-    // ⑤ 保序分配槽位（行高自适应）+ 整组居中（用上上下两侧空间）
+    // ⑤ 槽位布局：**按扇区的垂直位置（自然 y）排序**——绝不能按角度排序，
+    //    否则左侧扇区顺序会被反转（下方的扇形拿到上方的标签）→ 引导线交叉。
+    //    layoutSideSlots = 按垂直位置排序 + 行高自适应间距 + 整组居中。
     for (final side in const [true, false]) {
-      final list = labels.where((l) => l.right == side).toList()
-        ..sort((a, b) => a.angle.compareTo(b.angle));
+      final list = labels.where((l) => l.right == side).toList();
       if (list.isEmpty) continue;
-      final ys = distributeLabelSlots(
+      final ys = layoutSideSlots(
         naturalY: [for (final l in list) l.y],
         heights: [for (final l in list) l.painter.height + 2],
         top: top,
         bottom: bottom,
       );
-      final centered = centerSlots(slots: ys, top: top, bottom: bottom);
       for (var i = 0; i < list.length; i++) {
-        list[i].y = centered[i];
+        list[i].y = ys[i];
       }
     }
 
