@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'src/features/auth/auth_providers.dart';
 import 'src/features/auth/login_screen.dart';
 import 'src/features/shell/main_shell.dart';
+import 'src/features/settings/theme_providers.dart';
 
 class App extends ConsumerWidget {
   const App({super.key});
@@ -15,10 +16,11 @@ class App extends ConsumerWidget {
     if (!authState.isLoggedIn) {
       ref.read(authControllerProvider.notifier).restoreSession();
     }
+    final seedKey = ref.watch(themeSeedProvider);
     return MaterialApp(
       title: '记账',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        colorScheme: ColorScheme.fromSeed(seedColor: themeSeedColor(seedKey)),
       ),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('zh'), Locale('en')],
