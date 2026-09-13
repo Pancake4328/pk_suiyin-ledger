@@ -8,6 +8,7 @@ import '../categories/categories_management_screen.dart';
 import '../tags/tags_management_screen.dart';
 import 'wipe_service.dart';
 import 'backup_page.dart';
+import 'theme_page.dart';
 
 /// 设置页：自动备份开关 + 一键清除。
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -122,6 +123,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   body: const TagsManagementScreen(),
                 ),
               ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('主题配色'),
+            subtitle: const Text('内置 8 套配色，选择即生效'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ThemePage()),
             ),
           ),
           const Divider(),
