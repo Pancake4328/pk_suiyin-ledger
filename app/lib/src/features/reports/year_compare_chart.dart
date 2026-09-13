@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import 'package:bookkeeping_app/src/data/database.dart';
-import 'package:bookkeeping_app/src/data/database_provider.dart';
-import 'package:bookkeeping_app/src/shared/amount_format.dart';
-import 'package:bookkeeping_app/src/shared/report_cache.dart';
-import 'package:bookkeeping_app/src/shared/trend_aggregator.dart';
+import 'package:qianji/src/data/database.dart';
+import 'package:qianji/src/data/database_provider.dart';
+import 'package:qianji/src/shared/amount_format.dart';
+import 'package:qianji/src/shared/report_cache.dart';
+import 'package:qianji/src/shared/trend_aggregator.dart';
 
 /// 某年某月的对比点（金额单位：分）。
 class YearComparePoint {

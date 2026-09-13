@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:bookkeeping_app/src/features/import_export/wechat_parser.dart';
+import 'package:qianji/src/features/import_export/wechat_parser.dart';
 import 'package:charset/charset.dart';
 import 'package:flutter_test/flutter_test.dart';
 

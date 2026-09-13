@@ -5,9 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:bookkeeping_app/src/data/database.dart';
-import 'package:bookkeeping_app/src/features/settings/wipe_service.dart';
-import 'package:bookkeeping_app/src/features/transactions/attachment_store.dart';
+import 'package:qianji/src/data/database.dart';
+import 'package:qianji/src/features/settings/wipe_service.dart';
+import 'package:qianji/src/features/transactions/attachment_store.dart';
 
 class FakePathProviderPlatform extends PathProviderPlatform {
   @override

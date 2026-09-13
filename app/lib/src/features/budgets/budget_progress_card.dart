@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:bookkeeping_app/src/shared/amount_format.dart';
+import 'package:qianji/src/shared/amount_format.dart';
 import 'budgets_controller.dart';
 
 /// 预算进度卡片：分类/账本整体名 + 周期 + 进度条（healthy 蓝/warning 橙/exceeded 红）+ 金额文本。
