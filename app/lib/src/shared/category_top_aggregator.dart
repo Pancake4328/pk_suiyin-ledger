@@ -1,4 +1,4 @@
-import 'package:qianji/src/data/database.dart';
+import 'package:suiyin_ledger/src/data/database.dart';
 
 import 'category_aggregator.dart';
 

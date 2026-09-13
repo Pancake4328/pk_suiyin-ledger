@@ -1,4 +1,4 @@
-import 'package:qianji/src/data/database.dart';
+import 'package:suiyin_ledger/src/data/database.dart';
 
 /// 分类占比聚合工具（报表公共基础，M2.2 饼图使用）。
 class CategoryAggregator {

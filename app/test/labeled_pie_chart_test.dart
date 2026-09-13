@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:qianji/src/shared/labeled_pie_chart.dart';
+import 'package:suiyin_ledger/src/shared/labeled_pie_chart.dart';
 
 void main() {
   testWidgets('LabeledPieChart：多分类（含极小占比）渲染不抛异常', (tester) async {

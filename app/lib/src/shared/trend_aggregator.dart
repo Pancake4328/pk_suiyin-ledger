@@ -1,4 +1,4 @@
-import 'package:qianji/src/data/database.dart';
+import 'package:suiyin_ledger/src/data/database.dart';
 
 /// 聚合粒度：日 / 周（ISO 周一起点为桶起点，跨区间首尾的周按完整周输出）/ 月。
 enum TrendGranularity { day, week, month }

@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import 'package:qianji/src/data/database.dart';
-import 'package:qianji/src/data/database_provider.dart';
-import 'package:qianji/src/features/budgets/budgets_controller.dart';
-import 'package:qianji/src/features/budgets/budgets_providers.dart';
-import 'package:qianji/src/shared/report_cache.dart';
+import 'package:suiyin_ledger/src/data/database.dart';
+import 'package:suiyin_ledger/src/data/database_provider.dart';
+import 'package:suiyin_ledger/src/features/budgets/budgets_controller.dart';
+import 'package:suiyin_ledger/src/features/budgets/budgets_providers.dart';
+import 'package:suiyin_ledger/src/shared/report_cache.dart';
 
 /// 单条预算的实际支出数据。
 class BudgetVsActualItem {
