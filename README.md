@@ -1,7 +1,7 @@
 # 钱迹（Qianji）
 
 > **离线优先的个人记账应用** · Flutter 单代码库（Android + Web）
-> 当前版本：**v0.5.0-beta（第一个公测版）** · 仓库：http://192.168.5.175:8418/hermes/bookkeeping
+> 当前版本：**v0.5.0-beta（第一个公测版）** · 仓库：http://192.168.5.175:8418/hermes/Qianji
 
 ---
 
@@ -35,7 +35,7 @@
 
 ## 三、下载与安装
 
-**下载地址**：仓库 Releases 页 → http://192.168.5.175:8418/hermes/bookkeeping/releases
+**下载地址**：仓库 Releases 页 → http://192.168.5.175:8418/hermes/Qianji/releases
 
 | 平台 | 附件 | 说明 |
 |---|---|---|
