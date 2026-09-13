@@ -5,9 +5,9 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-import 'package:qianji/src/data/database.dart';
-import 'package:qianji/src/features/transactions/recurrence.dart';
-import 'package:qianji/src/features/transactions/recurrence_service.dart';
+import 'package:suiyin_ledger/src/data/database.dart';
+import 'package:suiyin_ledger/src/features/transactions/recurrence.dart';
+import 'package:suiyin_ledger/src/features/transactions/recurrence_service.dart';
 
 class FakePathProvider extends PathProviderPlatform {
   @override

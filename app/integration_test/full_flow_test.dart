@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-import 'package:qianji/app.dart' as app;
+import 'package:suiyin_ledger/app.dart' as app;
 
 /// 全链路集成测试（M4.4）：
 /// 注册 → 默认账本 → 建账户 → 快捷记账 → 报表 → 搜索/管理/设置导航 → 登出。

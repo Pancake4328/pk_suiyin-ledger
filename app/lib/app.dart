@@ -18,7 +18,7 @@ class App extends ConsumerWidget {
     }
     final seedKey = ref.watch(themeSeedProvider);
     return MaterialApp(
-      title: '钱迹',
+      title: '碎银本',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: themeSeedColor(seedKey)),
       ),
