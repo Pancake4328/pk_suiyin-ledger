@@ -1,8 +1,8 @@
-# 钱迹（Qianji）· 应用层
+# 碎银本（Suiyin Ledger）· 应用层
 
 离线优先的个人记账应用 —— **Android + Web** 单代码库（Flutter）。
 
-- Dart 包名：`qianji`
+- Dart 包名：`suiyin_ledger`
 - 应用版本：见 `pubspec.yaml` 的 `version:` 字段
 - 完整项目说明、安装包下载、文档索引：见**仓库根目录 README**
 

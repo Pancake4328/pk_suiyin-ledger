@@ -1,13 +1,13 @@
-# 钱迹（Qianji）
+# 碎银本（Suiyin Ledger）
 
 > **离线优先的个人记账应用** · Flutter 单代码库（Android + Web）
-> 当前版本：**v0.5.0-beta（第一个公测版）** · 仓库：http://192.168.5.175:8418/hermes/Qianji
+> 当前版本：**v0.5.2-beta（碎银本改名版）** · 仓库：http://192.168.5.175:8418/hermes/suiyin-ledger
 
 ---
 
 ## 一、这是什么
 
-**钱迹**是一款**离线优先**的个人记账应用：所有数据保存在本机（SQLite），无需注册、无需联网即可完整使用；不采集、不上传任何账目数据。目标是「打开就能记、记完能看清」——记账快、看账清、数据在自己手里。
+**碎银本**是一款**离线优先**的个人记账应用：所有数据保存在本机（SQLite），无需注册、无需联网即可完整使用；不采集、不上传任何账目数据。目标是「打开就能记、记完能看清」——记账快、看账清、数据在自己手里。
 
 - **形态**：Flutter 单代码库，同时产出 **Android APK** 与 **Web 版**
 - **数据**：本地 SQLite（离线优先），支持手动备份 / 从备份恢复
@@ -35,14 +35,14 @@
 
 ## 三、下载与安装
 
-**下载地址**：仓库 Releases 页 → http://192.168.5.175:8418/hermes/Qianji/releases
+**下载地址**：仓库 Releases 页 → http://192.168.5.175:8418/hermes/suiyin-ledger/releases
 
 | 平台 | 附件 | 说明 |
 |---|---|---|
-| Android | `qianji-v<版本号>.apk` | 允许「安装未知来源应用」后安装；覆盖安装不会丢失数据 |
-| Web | `qianji-web-v<版本号>.zip` | 解压后用任意静态服务器托管（如 `python3 -m http.server`）即可访问 |
+| Android | `suiyin-ledger-v<版本号>.apk` | 允许「安装未知来源应用」后安装；覆盖安装不会丢失数据 |
+| Web | `suiyin-ledger-web-v<版本号>.zip` | 解压后用任意静态服务器托管（如 `python3 -m http.server`）即可访问 |
 
-> 附件命名规范：APK 为 `qianji-v<版本号>.apk`，Web 为 `qianji-web-v<版本号>.zip`（自 v0.4.59 起执行）。
+> 附件命名规范：APK 为 `suiyin-ledger-v<版本号>.apk`，Web 为 `suiyin-ledger-web-v<版本号>.zip`（自 v0.4.59 起执行）。
 
 ---
 
