@@ -1,6 +1,6 @@
 # 记账软件 · Git 版本控制规范 v1.2
 
-> 适用范围：`hermes/bookkeeping` 仓库全部编码任务（VibeCoding 工作流）
+> 适用范围：`hermes/Qianji` 仓库全部编码任务（VibeCoding 工作流）
 > 执行角色：**编排者（Hermes）** — 分发任务、测试、合并；**编码者（opencode）** — 按分支规范分步编码
 > 配套：`记账软件一期开发流程.md` v2.0（任务手册）
 
