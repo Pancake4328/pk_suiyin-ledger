@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bookkeeping_app/src/shared/label_slot_layout.dart';
+import 'package:qianji/src/shared/label_slot_layout.dart';
 
 void main() {
   group('标签槽位分配（十一期饼图热修 v8）', () {

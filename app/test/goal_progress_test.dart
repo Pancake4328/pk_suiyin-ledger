@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart';
 
-import 'package:bookkeeping_app/src/data/database.dart';
-import 'package:bookkeeping_app/src/features/goals/goals_controller.dart';
+import 'package:qianji/src/data/database.dart';
+import 'package:qianji/src/features/goals/goals_controller.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:bookkeeping_app/src/features/import_export/excel_parser.dart';
+import 'package:qianji/src/features/import_export/excel_parser.dart';
 import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 

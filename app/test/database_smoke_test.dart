@@ -4,7 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-import 'package:bookkeeping_app/src/data/database.dart';
+import 'package:qianji/src/data/database.dart';
 
 class FakePathProviderPlatform extends PathProviderPlatform {
   @override

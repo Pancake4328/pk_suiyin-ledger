@@ -1,4 +1,4 @@
-import 'package:bookkeeping_app/src/data/database.dart';
+import 'package:qianji/src/data/database.dart';
 
 import 'category_aggregator.dart';
 
