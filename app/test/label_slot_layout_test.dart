@@ -324,6 +324,34 @@ void main() {
       }
     });
   });
+
+  group('槽位居中平移的边界安全（UI v2 修复）', () {
+    test('标签组高度超过可用区间时不崩溃、保持原样', () {
+      final slots = <double>[for (var i = 0; i < 20; i++) 100.0 + i * 16];
+      final out = centerSlots(slots: slots, top: 8, bottom: 120);
+      expect(out.length, slots.length);
+      for (var i = 0; i < slots.length; i++) {
+        expect(out[i], slots[i]);
+      }
+    });
+
+    test('常规情况：居中且不越界、保序', () {
+      final slots = <double>[150, 165, 180, 195];
+      final out = centerSlots(slots: slots, top: 8, bottom: 212);
+      for (var i = 1; i < out.length; i++) {
+        expect(out[i], greaterThan(out[i - 1]));
+      }
+      expect(out.first, greaterThanOrEqualTo(8));
+      expect(out.last, lessThanOrEqualTo(212));
+    });
+
+    test('首个已在上界之上时只做向下平移（不越界）', () {
+      final slots = <double>[-40, -20, 0];
+      final out = centerSlots(slots: slots, top: 8, bottom: 212);
+      expect(out.first, greaterThanOrEqualTo(8));
+      expect(out.last, lessThanOrEqualTo(212));
+    });
+  });
 }
 
 /// 两线段是否**真交叉**（共端点不算）。
