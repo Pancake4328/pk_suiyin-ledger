@@ -355,12 +355,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               ],
             ),
           const SizedBox(height: 8),
-          CategoryStatsCard(
-            journalId: journalId,
-            start: curStart,
-            end: curEnd,
-          ),
-          const SizedBox(height: 8),
           MonthlyOverviewCard(
               journalId: journalId,
               month: _month,
@@ -373,6 +367,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
               month: _month,
               start: curStart,
               end: curEnd),
+          const SizedBox(height: 8),
+          CategoryStatsCard(
+            journalId: journalId,
+            start: curStart,
+            end: curEnd,
+          ),
           const SizedBox(height: 8),
           TrendChart(journalId: journalId, start: curStart, end: curEnd),
           const SizedBox(height: 8),
