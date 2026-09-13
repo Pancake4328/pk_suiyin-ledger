@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bookkeeping_app/src/features/accounts/account_tx_sort.dart';
-import 'package:bookkeeping_app/src/features/transactions/transactions_controller.dart';
+import 'package:qianji/src/features/accounts/account_tx_sort.dart';
+import 'package:qianji/src/features/transactions/transactions_controller.dart';
 
 TransactionBrief _tx(int id, int accountId, DateTime dt) => TransactionBrief(
       id: id,

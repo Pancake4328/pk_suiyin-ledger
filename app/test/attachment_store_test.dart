@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bookkeeping_app/src/data/database.dart';
-import 'package:bookkeeping_app/src/features/transactions/attachment_store.dart';
+import 'package:qianji/src/data/database.dart';
+import 'package:qianji/src/features/transactions/attachment_store.dart';
 
 void main() {
   group('附件存储（M3.7）', () {

@@ -6,16 +6,16 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:bookkeeping_app/src/data/database.dart';
-import 'package:bookkeeping_app/src/data/database_provider.dart';
-import 'package:bookkeeping_app/src/features/accounts/accounts_providers.dart';
-import 'package:bookkeeping_app/src/features/auth/auth_controller.dart';
-import 'package:bookkeeping_app/src/features/auth/auth_providers.dart';
-import 'package:bookkeeping_app/src/features/categories/categories_providers.dart';
-import 'package:bookkeeping_app/src/features/journals/journals_controller.dart';
-import 'package:bookkeeping_app/src/features/journals/journals_providers.dart';
-import 'package:bookkeeping_app/src/shared/category_aggregator.dart';
-import 'package:bookkeeping_app/src/shared/money_aggregator.dart';
+import 'package:qianji/src/data/database.dart';
+import 'package:qianji/src/data/database_provider.dart';
+import 'package:qianji/src/features/accounts/accounts_providers.dart';
+import 'package:qianji/src/features/auth/auth_controller.dart';
+import 'package:qianji/src/features/auth/auth_providers.dart';
+import 'package:qianji/src/features/categories/categories_providers.dart';
+import 'package:qianji/src/features/journals/journals_controller.dart';
+import 'package:qianji/src/features/journals/journals_providers.dart';
+import 'package:qianji/src/shared/category_aggregator.dart';
+import 'package:qianji/src/shared/money_aggregator.dart';
 
 class FakePathProvider extends PathProviderPlatform {
   @override

@@ -1,4 +1,4 @@
-import 'package:bookkeeping_app/src/data/database.dart';
+import 'package:qianji/src/data/database.dart';
 
 /// 流水金额聚合工具（报表公共基础，M2.2-M2.6 复用）。
 class MoneyAggregator {

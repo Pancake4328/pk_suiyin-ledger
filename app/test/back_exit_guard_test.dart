@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:bookkeeping_app/src/shared/back_exit_guard.dart';
+import 'package:qianji/src/shared/back_exit_guard.dart';
 
 void main() {
   group('返回退出判定（十一期 R1）', () {
