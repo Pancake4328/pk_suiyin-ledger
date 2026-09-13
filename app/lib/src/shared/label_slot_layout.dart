@@ -81,7 +81,6 @@ List<double> centerSlots({
   required double bottom,
 }) {
   if (slots.length <= 1) return slots;
-  final n = slots.length;
   final centerTop = slots.first;
   final centerBottom = slots.last;
   final groupCenter = (centerTop + centerBottom) / 2;
