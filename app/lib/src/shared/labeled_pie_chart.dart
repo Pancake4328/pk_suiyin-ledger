@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 
 import 'label_slot_layout.dart';
 
-/// 普通饼图 + 外部标签 + 引导线（自绘 v8，Excel 风格）：
+/// 普通饼图 + 外部标签 + 引导线（自绘 v9）：
+/// - **动态图高**：标签多时自动加高框（[pieChartHeightFor]），不再硬塞进固定高度
 /// - 起始角：**最大扇区居中于 12 点**
-/// - 标签分**左/右两列**（左列右对齐、右列左对齐），锚点列在饼边缘外 22px（引导线更长、扇形更清晰）
-/// - 引导线：弧边缘径向小段 → 一条直达该标签锚点的斜线 → 末端圆点 → 标签
-/// - **行距 = 该侧实际文字行高 + 2**（真机中文字体自适应）；放不下时**字号自适应缩小**（9 → 最低 6.5）
-/// - 同侧标签按扇区角度**保序**分配槽位（正向推开 + **整组平移**），结构上不叠字、不交叉
+/// - 标签分左右两列；槽位由 [distributeLabelSlots] **保序 + 行高自适应**分配，再经 [centerSlots] **整组居中**
+///   → 标签同时利用上下空间，结构上不可能叠字
+/// - 引导线：弧边缘径向小段 → 一条直达标签锚点的折线 → 末端圆点
 /// - **全量标注**；金额为 0 的扇区不画不标
 class LabeledPieChart extends StatelessWidget {
   const LabeledPieChart({
@@ -21,17 +21,48 @@ class LabeledPieChart extends StatelessWidget {
 
   final List<({String name, double value, Color color})> data;
 
-  /// 图高（宽自适应）。
+  /// 基准图高（标签多时会自动加高）。
   final double height;
 
   /// 低于该占比的扇区不标注（默认 0 = 全部标注）。
   final double labelThreshold;
 
+  /// 统计左右两侧各有多少个需要标注的扇区（用于估算所需高度）。
+  ({int left, int right}) _sideCounts() {
+    final items = data.where((d) => d.value != 0 && d.value.isFinite).toList();
+    final total = items.fold<double>(0, (s, d) => s + d.value.abs());
+    if (total <= 0) return (left: 0, right: 0);
+    final ratios = [for (final d in items) d.value.abs() / total];
+    var maxIndex = 0;
+    for (var i = 1; i < ratios.length; i++) {
+      if (ratios[i] > ratios[maxIndex]) maxIndex = i;
+    }
+    var start = -math.pi / 2 - ratios[maxIndex] * math.pi;
+    var left = 0;
+    var right = 0;
+    for (final r in ratios) {
+      final sweep = r * math.pi * 2;
+      final mid = start + sweep / 2;
+      if (math.cos(mid) >= 0) {
+        right++;
+      } else {
+        left++;
+      }
+      start += sweep;
+    }
+    return (left: left, right: right);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final counts = _sideCounts();
+    final chartHeight = pieChartHeightFor(
+      maxSideLabels: math.max(counts.left, counts.right),
+      baseHeight: height,
+    );
     return SizedBox(
       width: double.infinity,
-      height: height,
+      height: chartHeight,
       child: CustomPaint(painter: _PiePainter(data, labelThreshold)),
     );
   }
@@ -67,9 +98,9 @@ class _PiePainter extends CustomPainter {
   final double labelThreshold;
 
   static const double _baseFontSize = 9;
-  static const double _minFontSize = 6.5;
+  static const double _minFontSize = 7;
   static const double _radialLen = 12; // 径向小段
-  static const double _colGap = 22; // 饼边缘 → 标签锚点列（Excel 式较长引导线）
+  static const double _colGap = 22; // 饼边缘 → 标签锚点列
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -107,7 +138,7 @@ class _PiePainter extends CustomPainter {
 
     bool sideOf(double mid) => math.cos(mid) >= 0;
 
-    // ① 字号自适应：保证两侧最长侧能按「行高 + 2」排下
+    // ① 字号自适应（仅在极端情况下才缩小）
     var fontSize = _baseFontSize;
     late List<TextPainter> painters;
     var colW = 0.0;
@@ -130,7 +161,7 @@ class _PiePainter extends CustomPainter {
         for (final i in idxs) {
           h = math.max(h, painters[i].height);
         }
-        if ((idxs.length - 1) * (h + 2) > span) {
+        if ((idxs.length - 1) * (h + 4) > span) {
           ok = false;
           break;
         }
@@ -167,31 +198,30 @@ class _PiePainter extends CustomPainter {
         p0: Offset(cx + dirX * (radius - 3), cy + dirY * (radius - 3)),
         p1: Offset(cx + dirX * (radius + _radialLen),
             cy + dirY * (radius + _radialLen)),
-        colX: right
-            ? cx + radius + _colGap
-            : cx - radius - _colGap,
+        colX: right ? cx + radius + _colGap : cx - radius - _colGap,
         painter: painters[i],
         color: a.color,
       ));
     }
 
-    // ⑤ 同侧保序分配槽位（纯函数：相邻间距 = 半高之和 + 2，绝不叠字、绝不塌缩）
+    // ⑤ 保序分配槽位（行高自适应）+ 整组居中（用上上下两侧空间）
     for (final side in const [true, false]) {
       final list = labels.where((l) => l.right == side).toList()
         ..sort((a, b) => a.angle.compareTo(b.angle));
       if (list.isEmpty) continue;
       final ys = distributeLabelSlots(
         naturalY: [for (final l in list) l.y],
-        heights: [for (final l in list) l.painter.height],
+        heights: [for (final l in list) l.painter.height + 2],
         top: top,
         bottom: bottom,
       );
+      final centered = centerSlots(slots: ys, top: top, bottom: bottom);
       for (var i = 0; i < list.length; i++) {
-        list[i].y = ys[i];
+        list[i].y = centered[i];
       }
     }
 
-    // ⑥ 引导线（径向小段 + 直达锚点斜线）+ 末端圆点 + 标签
+    // ⑥ 引导线 + 末端圆点 + 标签
     final linePaint = Paint()..strokeWidth = 1.0;
     for (final l in labels) {
       linePaint.color = l.color.withValues(alpha: 0.85);

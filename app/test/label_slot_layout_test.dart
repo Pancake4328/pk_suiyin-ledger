@@ -52,4 +52,31 @@ void main() {
       expect(distributeLabelSlots(naturalY: const [], heights: const [], top: 8, bottom: 212), isEmpty);
     });
   });
+
+  group('饼图高度与居中（十一期热修三 v9）', () {
+    test('分类少时保持基准高度', () {
+      expect(pieChartHeightFor(maxSideLabels: 1), 220);
+      expect(pieChartHeightFor(maxSideLabels: 2), 220);
+    });
+
+    test('分类多时加高（不再压字号）', () {
+      final h = pieChartHeightFor(maxSideLabels: 12);
+      expect(h, greaterThan(220));
+      // 12 行 × 16 = 192；加内边距 40 → 232
+      expect(h, greaterThanOrEqualTo(232));
+    });
+
+    test('居中后仍保序且不越界', () {
+      final slots = <double>[150, 165, 180, 195];
+      final out = centerSlots(slots: slots, top: 8, bottom: 212);
+      for (var i = 1; i < out.length; i++) {
+        expect(out[i], greaterThan(out[i - 1]));
+      }
+      expect(out.first, greaterThanOrEqualTo(8));
+      expect(out.last, lessThanOrEqualTo(212));
+      // 组中心应更靠近区间中心（110）
+      final center = (out.first + out.last) / 2;
+      expect((center - 110).abs(), lessThan((((slots.first + slots.last) / 2) - 110).abs()));
+    });
+  });
 }
