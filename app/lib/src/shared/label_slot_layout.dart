@@ -91,3 +91,38 @@ List<double> centerSlots({
   shift = shift.clamp(-maxUp, maxDown);
   return [for (final s in slots) s + shift];
 }
+
+/// 单侧标签槽位的**完整布局**（十一期热修四 v10）：
+/// 1. 按**自然 y 升序**排序（= 扇区的垂直位置，**不能按角度**，否则左侧顺序会反转导致引导线交叉）
+/// 2. 调 [distributeLabelSlots] 保序分配（行高自适应、不叠字）
+/// 3. 调 [centerSlots] 整组居中（利用上下空间）
+///
+/// 返回值与**传入顺序一一对应**（内部排序不影响调用方索引）。
+///
+/// 不变量：若 naturalY[i] < naturalY[j]，则返回 y[i] <= y[j]（**垂直同序 → 引导线不交叉**）。
+List<double> layoutSideSlots({
+  required List<double> naturalY,
+  required List<double> heights,
+  required double top,
+  required double bottom,
+}) {
+  final n = naturalY.length;
+  assert(heights.length == n, '自然位置与高度数量必须一致');
+  if (n == 0) return const <double>[];
+  final order = List<int>.generate(n, (i) => i)
+    ..sort((a, b) => naturalY[a].compareTo(naturalY[b]));
+  final sortedY = <double>[for (final i in order) naturalY[i]];
+  final sortedH = <double>[for (final i in order) heights[i]];
+  final placed = distributeLabelSlots(
+    naturalY: sortedY,
+    heights: sortedH,
+    top: top,
+    bottom: bottom,
+  );
+  final centered = centerSlots(slots: placed, top: top, bottom: bottom);
+  final out = List<double>.filled(n, 0);
+  for (var k = 0; k < order.length; k++) {
+    out[order[k]] = centered[k];
+  }
+  return out;
+}

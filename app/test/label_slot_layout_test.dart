@@ -79,4 +79,54 @@ void main() {
       expect((center - 110).abs(), lessThan((((slots.first + slots.last) / 2) - 110).abs()));
     });
   });
+
+  group('标签与扇形垂直同序（十一期热修四 v10）', () {
+    test('左侧扇区（自然 y 从下到上）不得被反转 → 引线不交叉', () {
+      // 模拟左侧：角度升序的自然 y 实际是"从下往上"（y 递减）
+      // 吃饭(最下方) 630 → 猫粮猫砂 560 → 抖音月付 520 → 其他 490 → 车费 470 → 零食 455 → token 445
+      final naturalY = <double>[630, 560, 520, 490, 470, 455, 445];
+      final heights = List<double>.filled(7, 13.5);
+      final y = layoutSideSlots(
+        naturalY: naturalY,
+        heights: heights,
+        top: 8,
+        bottom: 432,
+      );
+
+      // 垂直同序：自然位置更靠下的（数值更大）分配到的 y 也必须更大
+      for (var i = 0; i < naturalY.length; i++) {
+        for (var j = 0; j < naturalY.length; j++) {
+          if (naturalY[i] < naturalY[j]) {
+            expect(y[i], lessThanOrEqualTo(y[j]),
+                reason: '第 $i 个（自然 y ${naturalY[i]}）不应排到第 $j 个（${naturalY[j]}）下方');
+          }
+        }
+      }
+      // 不叠字 + 不越界
+      final sorted = List<double>.of(y)..sort();
+      for (var i = 1; i < sorted.length; i++) {
+        expect(sorted[i] - sorted[i - 1], greaterThanOrEqualTo(13.5));
+      }
+      expect(sorted.first, greaterThanOrEqualTo(8));
+      expect(sorted.last, lessThanOrEqualTo(432));
+    });
+
+    test('返回值与传入顺序一一对应（内部排序不改变索引）', () {
+      final naturalY = <double>[300, 100, 200];
+      final heights = List<double>.filled(3, 13.5);
+      final y = layoutSideSlots(
+        naturalY: naturalY,
+        heights: heights,
+        top: 8,
+        bottom: 400,
+      );
+      expect(y.length, 3);
+      expect(y[0], greaterThan(y[1])); // 自然位置最下 → 分配到的 y 最大
+      expect(y[2], greaterThan(y[1]));
+      final sorted = List<double>.of(y)..sort();
+      for (var i = 1; i < sorted.length; i++) {
+        expect(sorted[i] - sorted[i - 1], greaterThanOrEqualTo(13.5));
+      }
+    });
+  });
 }
