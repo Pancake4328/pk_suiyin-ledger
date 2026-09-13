@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 /// 标签槽位分配（纯函数，便于单测；十一期饼图热修 v8）。
 ///
@@ -123,6 +124,72 @@ List<double> layoutSideSlots({
   final out = List<double>.filled(n, 0);
   for (var k = 0; k < order.length; k++) {
     out[order[k]] = centered[k];
+  }
+  return out;
+}
+
+/// 引导线折线（十一期热修五 v12）：**全程绕开饼图圆盘**，绝不压在扇区上。
+///
+/// 返回四点多段折线：[扇区外沿点, 径向段终点, 水平段终点, 标签锚点]
+/// 1. 径向段：沿扇区方向从 [rim] 外移 [radialLen]（必然在饼外）
+/// 2. 水平段：水平走到「标签带内边」x（必然在饼外；因径向终点比圆盘在该 y 处的边缘更靠外）
+/// 3. 短斜段：在标签带内（宽度 [innerInset]）斜走到标签锚点（标签带整体在饼图外）
+///
+/// 不变量：折线上任意一点到 [center] 的距离 >= [radius]（允许 0.5 的浮点误差）。
+List<Offset> leaderPathFor({
+  required Offset center,
+  required double radius,
+  required Offset rim,
+  required bool right,
+  required double labelY,
+  required double colX,
+  double radialLen = 12,
+  double innerInset = 12,
+}) {
+  final v = rim - center;
+  final d = v.distance;
+  final dir = d == 0 ? const Offset(1, 0) : v / d;
+  final a = center + dir * (radius + radialLen);
+  final innerX = right ? colX - innerInset : colX + innerInset;
+  final direct = <Offset>[rim, a, Offset(innerX, a.dy), Offset(colX, labelY)];
+  if (leaderSegmentMinDistances(path: direct, center: center)
+      .every((m) => m >= radius - 0.5)) {
+    return direct;
+  }
+  // 扇区与标签分居圆盘两侧时，水平段会横穿圆盘：改为「先径向出饼、再绕行
+  // 圆盘上下边缘、最后回到标签带」的折线（扇区侧与标签带 x 都恒在饼外）。
+  final s = a.dx >= center.dx ? 1.0 : -1.0;
+  final farX = center.dx + s * (radius + radialLen);
+  final safeY = a.dy <= center.dy
+      ? center.dy - radius - radialLen
+      : center.dy + radius + radialLen;
+  return <Offset>[
+    rim,
+    Offset(farX, a.dy),
+    Offset(farX, safeY),
+    Offset(innerX, safeY),
+    Offset(colX, labelY),
+  ];
+}
+
+/// 折线上各段到圆心的最短距离（供测试断言"不进入圆盘"）。
+List<double> leaderSegmentMinDistances({
+  required List<Offset> path,
+  required Offset center,
+}) {
+  final out = <double>[];
+  for (var i = 1; i < path.length; i++) {
+    final a = path[i - 1];
+    final b = path[i];
+    final ab = b - a;
+    final len2 = ab.dx * ab.dx + ab.dy * ab.dy;
+    var t = 0.0;
+    if (len2 > 0) {
+      final ac = center - a;
+      t = ((ac.dx * ab.dx + ac.dy * ab.dy) / len2).clamp(0.0, 1.0);
+    }
+    final p = a + ab * t;
+    out.add((p - center).distance);
   }
   return out;
 }

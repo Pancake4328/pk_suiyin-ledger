@@ -101,7 +101,6 @@ class _PiePainter extends CustomPainter {
   static const double _baseFontSize = 9;
   static const double _minFontSize = 7;
   static const double _colGap = 22; // 饼边缘 → 标签锚点列
-  static const double _elbowLen = 14; // 水平段长度
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -236,14 +235,26 @@ class _PiePainter extends CustomPainter {
       }
     }
 
-    // ⑦ 引导线（水平段 + 斜线段，无端点圆点）+ 彩色标签
-    final linePaint = Paint()..strokeWidth = 1.0;
+    // ⑦ 引导线：径向段 → 水平段 → 标签带内短斜段（**全程在饼图外**，绝不压在扇区上）
+    final linePaint = Paint()
+      ..strokeWidth = 1.0
+      ..style = PaintingStyle.stroke;
     for (final l in labels) {
       linePaint.color = l.color.withValues(alpha: 0.9);
-      final edgeX = l.right ? l.colX + 6 : l.colX - 6;
-      final elbow = Offset(l.right ? edgeX - _elbowLen : edgeX + _elbowLen, l.y);
-      canvas.drawLine(Offset(edgeX, l.y), elbow, linePaint);
-      canvas.drawLine(elbow, l.edge, linePaint);
+      final poly = Path();
+      final pts = leaderPathFor(
+        center: Offset(cx, cy),
+        radius: radius,
+        rim: l.edge,
+        right: l.right,
+        labelY: l.y,
+        colX: l.colX,
+      );
+      poly.moveTo(pts.first.dx, pts.first.dy);
+      for (var i = 1; i < pts.length; i++) {
+        poly.lineTo(pts[i].dx, pts[i].dy);
+      }
+      canvas.drawPath(poly, linePaint);
 
       final tx = l.right ? l.colX + 6 : l.colX - 6 - l.painter.width;
       final ty = (l.y - l.painter.height / 2)
