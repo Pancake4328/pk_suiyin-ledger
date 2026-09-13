@@ -82,14 +82,15 @@ List<double> centerSlots({
   required double bottom,
 }) {
   if (slots.length <= 1) return slots;
-  final centerTop = slots.first;
-  final centerBottom = slots.last;
-  final groupCenter = (centerTop + centerBottom) / 2;
-  var shift = (top + bottom) / 2 - groupCenter;
-  // 保证平移后仍在界内
-  final maxUp = centerTop - top; // 允许上移量（正数表示可上移）
-  final maxDown = bottom - centerBottom; // 允许下移量（正数表示可下移）
-  shift = shift.clamp(-maxUp, maxDown);
+  final first = slots.first;
+  final last = slots.last;
+  final target = (top + bottom) / 2 - (first + last) / 2;
+  // 合法平移区间：首个不少于 top、末尾不超过 bottom
+  final lower = top - first;
+  final upper = bottom - last;
+  // 标签组高度超过可用区间时不可平移（保持原样，由槽位分配保证不重叠）
+  if (lower > upper) return slots;
+  final shift = target.clamp(lower, upper);
   return [for (final s in slots) s + shift];
 }
 

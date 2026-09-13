@@ -3,11 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/category_aggregator.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/report_cache.dart';
 
-/// 分类占比饼图：按分类 SUM 支出/收入画饼图，可切换支出/收入，展示图例与占比总和。
+/// 分类聚合结果行（分类 id / 金额（分）/ 名称）。
+typedef CategoryPieRow = ({int categoryId, int amount, String name});
+
+/// 分类占比饼图：按分类 SUM 支出/收入画饼图，可切换支出/收入，展示占比总和。
+///
+/// UI v2：浅色柔和卡片 + 胶囊 Tab + 金额层级排版；**业务逻辑、数据流、文案均保持不变**。
 class CategoryPieChart extends ConsumerStatefulWidget {
   const CategoryPieChart({
     super.key,
@@ -29,19 +35,6 @@ class CategoryPieChart extends ConsumerStatefulWidget {
 }
 
 class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
-  static const _palette = [
-    Color(0xFFF44336),
-    Color(0xFFFF9800),
-    Color(0xFFFFC107),
-    Color(0xFF4CAF50),
-    Color(0xFF2196F3),
-    Color(0xFF3F51B5),
-    Color(0xFF9C27B0),
-    Color(0xFF009688),
-    Color(0xFF795548),
-    Color(0xFF607D8B),
-  ];
-
   String _type = 'expense';
 
   (DateTime, DateTime) get _range {
@@ -53,7 +46,7 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
     return (start, end);
   }
 
-  Future<List<({int categoryId, int amount, String name})>> _load() {
+  Future<List<CategoryPieRow>> _load() {
     final (start, end) = _range;
     return cachedReportAggregate(
       'category-$_type-${widget.journalId!}-${start.microsecondsSinceEpoch}-${end.microsecondsSinceEpoch}',
@@ -71,83 +64,121 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
   Widget build(BuildContext context) {
     final journalId = widget.journalId;
     if (journalId == null) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('请先选择账本'),
-        ),
-      );
+      return const SoftCard(child: Text('请先选择账本'));
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '分类占比饼图',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'expense', label: Text('支出')),
-                ButtonSegment(value: 'income', label: Text('收入')),
-              ],
-              selected: {_type},
-              onSelectionChanged: (selection) =>
-                  setState(() => _type = selection.first),
-            ),
-            const SizedBox(height: 12),
-            FutureBuilder<List<({int categoryId, int amount, String name})>>(
-              future: _load(),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Text('加载失败：${snapshot.error}');
-                }
-                final data = snapshot.data;
-                if (data == null) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: CircularProgressIndicator(),
+    return SoftCard(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader(title: '分类占比饼图'),
+          const SizedBox(height: 14),
+          PillTabs(
+            items: const ['支出', '收入'],
+            selectedIndex: _type == 'expense' ? 0 : 1,
+            onChanged: (i) =>
+                setState(() => _type = i == 0 ? 'expense' : 'income'),
+          ),
+          const SizedBox(height: 18),
+          FutureBuilder<List<CategoryPieRow>>(
+            future: _load(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Text('加载失败：${snapshot.error}'),
+                );
+              }
+              final data = snapshot.data;
+              if (data == null) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.2),
                     ),
-                  );
-                }
-                final total = data.fold<int>(
-                    0, (sum, item) => sum + item.amount);
-                if (data.isEmpty) {
-                  final label = _type == 'expense' ? '支出' : '收入';
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: Text('暂无$label数据')),
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '占比总和 = ${_type == 'expense' ? '总支出' : '总收入'} ${formatFen(total)}',
+                  ),
+                );
+              }
+              final total =
+                  data.fold<int>(0, (sum, item) => sum + item.amount);
+              if (data.isEmpty) {
+                final label = _type == 'expense' ? '支出' : '收入';
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 30),
+                  child: Center(
+                    child: Text(
+                      '暂无$label数据',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                    const SizedBox(height: 12),
-                    LabeledPieChart(
-                      data: [
-                        for (var i = 0; i < data.length; i++)
-                          (
-                            name: data[i].name,
-                            value: data[i].amount.toDouble(),
-                            color: _palette[i % _palette.length],
-                          ),
-                      ],
-                    ),
-                  ],
+                  ),
                 );
-              },
-            ),
+              }
+              return CategoryPieCardView(
+                type: _type,
+                total: total,
+                data: data,
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 卡片展示层（纯 UI，可独立预览 / 单测）：金额层级 + 饼图。
+class CategoryPieCardView extends StatelessWidget {
+  const CategoryPieCardView({
+    super.key,
+    required this.type,
+    required this.total,
+    required this.data,
+    this.palette = defaultPalette,
+  });
+
+  /// 分类配色（沿用既有色板）
+  static const List<Color> defaultPalette = <Color>[
+    Color(0xFFF44336),
+    Color(0xFFFF9800),
+    Color(0xFFFFC107),
+    Color(0xFF4CAF50),
+    Color(0xFF2196F3),
+    Color(0xFF3F51B5),
+    Color(0xFF9C27B0),
+    Color(0xFF009688),
+    Color(0xFF795548),
+    Color(0xFF607D8B),
+  ];
+
+  final String type;
+  final int total;
+  final List<CategoryPieRow> data;
+  final List<Color> palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AmountHero(
+          label: '占比总和 = ${type == 'expense' ? '总支出' : '总收入'}',
+          amount: formatFen(total),
+        ),
+        const SizedBox(height: 16),
+        LabeledPieChart(
+          data: [
+            for (var i = 0; i < data.length; i++)
+              (
+                name: data[i].name,
+                value: data[i].amount.toDouble(),
+                color: palette[i % palette.length],
+              ),
           ],
         ),
-      ),
+      ],
     );
   }
 }
