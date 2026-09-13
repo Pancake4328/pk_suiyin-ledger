@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'label_slot_layout.dart';
+
 /// 普通饼图 + 外部标签 + 引导线（自绘 v8，Excel 风格）：
 /// - 起始角：**最大扇区居中于 12 点**
 /// - 标签分**左/右两列**（左列右对齐、右列左对齐），锚点列在饼边缘外 22px（引导线更长、扇形更清晰）
@@ -173,39 +175,19 @@ class _PiePainter extends CustomPainter {
       ));
     }
 
-    // ⑤ 同侧保序分配槽位：行距 = 实际行高 + 2；整组平移（不叠字）
+    // ⑤ 同侧保序分配槽位（纯函数：相邻间距 = 半高之和 + 2，绝不叠字、绝不塌缩）
     for (final side in const [true, false]) {
       final list = labels.where((l) => l.right == side).toList()
         ..sort((a, b) => a.angle.compareTo(b.angle));
       if (list.isEmpty) continue;
-      if (list.length == 1) {
-        list.first.y = list.first.y.clamp(top, bottom);
-        continue;
-      }
-      var lineHeight = 0.0;
-      for (final l in list) {
-        lineHeight = math.max(lineHeight, l.painter.height);
-      }
-      var gap = lineHeight + 2;
-      if ((list.length - 1) * gap > span) {
-        gap = span / (list.length - 1);
-      }
-      for (var i = 1; i < list.length; i++) {
-        if (list[i].y - list[i - 1].y < gap) {
-          list[i].y = list[i - 1].y + gap;
-        }
-      }
-      final overflow = list.last.y - bottom;
-      if (overflow > 0) {
-        for (final l in list) {
-          l.y -= overflow;
-        }
-      }
-      final under = top - list.first.y;
-      if (under > 0) {
-        for (final l in list) {
-          l.y += under;
-        }
+      final ys = distributeLabelSlots(
+        naturalY: [for (final l in list) l.y],
+        heights: [for (final l in list) l.painter.height],
+        top: top,
+        bottom: bottom,
+      );
+      for (var i = 0; i < list.length; i++) {
+        list[i].y = ys[i];
       }
     }
 
