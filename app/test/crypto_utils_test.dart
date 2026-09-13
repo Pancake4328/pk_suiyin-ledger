@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:qianji/src/data/crypto_utils.dart';
+import 'package:suiyin_ledger/src/data/crypto_utils.dart';
 
 void main() {
   group('CryptoUtils AES-256-GCM 加密解密测试', () {

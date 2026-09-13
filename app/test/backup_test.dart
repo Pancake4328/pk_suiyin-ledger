@@ -8,15 +8,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:qianji/src/data/database.dart';
-import 'package:qianji/src/data/database_provider.dart';
-import 'package:qianji/src/features/accounts/accounts_providers.dart';
-import 'package:qianji/src/features/auth/auth_providers.dart';
-import 'package:qianji/src/features/categories/categories_providers.dart';
-import 'package:qianji/src/features/import_export/backup_service.dart';
-import 'package:qianji/src/features/journals/journals_providers.dart';
-import 'package:qianji/src/features/transactions/attachment_store.dart';
-import 'package:qianji/src/features/transactions/transactions_providers.dart';
+import 'package:suiyin_ledger/src/data/database.dart';
+import 'package:suiyin_ledger/src/data/database_provider.dart';
+import 'package:suiyin_ledger/src/features/accounts/accounts_providers.dart';
+import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
+import 'package:suiyin_ledger/src/features/categories/categories_providers.dart';
+import 'package:suiyin_ledger/src/features/import_export/backup_service.dart';
+import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
+import 'package:suiyin_ledger/src/features/transactions/attachment_store.dart';
+import 'package:suiyin_ledger/src/features/transactions/transactions_providers.dart';
 
 class FakePathProviderPlatform extends PathProviderPlatform {
   @override
