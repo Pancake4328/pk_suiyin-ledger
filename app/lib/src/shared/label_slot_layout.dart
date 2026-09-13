@@ -56,3 +56,39 @@ List<double> distributeLabelSlots({
   }
   return y;
 }
+
+/// 饼图所需最小高度（十一期热修三 v9）：
+/// 标签多时**把框加高**（而不是把字号压小），让标签列排得下。
+/// [maxSideLabels]：左右两侧中标签较多的一侧数量；[lineHeight]：单行标签占高（含行距）。
+double pieChartHeightFor({
+  required int maxSideLabels,
+  double baseHeight = 220,
+  double lineHeight = 16,
+  double minPieDiameter = 140,
+  double padding = 20,
+}) {
+  if (maxSideLabels <= 1) return baseHeight;
+  final labelsNeed = maxSideLabels * lineHeight;
+  final needed = padding * 2 + math.max(labelsNeed, minPieDiameter);
+  return math.max(baseHeight, needed);
+}
+
+/// 把一组已分配好的槽位**整组居中**到 [top, bottom] 区间（十一期热修三 v9）：
+/// 让标签同时利用**上下两侧**空间（此前只会往下堆，导致下半部拥挤）。
+List<double> centerSlots({
+  required List<double> slots,
+  required double top,
+  required double bottom,
+}) {
+  if (slots.length <= 1) return slots;
+  final n = slots.length;
+  final centerTop = slots.first;
+  final centerBottom = slots.last;
+  final groupCenter = (centerTop + centerBottom) / 2;
+  var shift = (top + bottom) / 2 - groupCenter;
+  // 保证平移后仍在界内
+  final maxUp = centerTop - top; // 允许上移量（正数表示可上移）
+  final maxDown = bottom - centerBottom; // 允许下移量（正数表示可下移）
+  shift = shift.clamp(-maxUp, maxDown);
+  return [for (final s in slots) s + shift];
+}
