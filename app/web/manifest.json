@@ -1,6 +1,6 @@
 {
-    "name": "bookkeeping_app",
-    "short_name": "bookkeeping_app",
+    "name": "钱迹",
+    "short_name": "钱迹",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
