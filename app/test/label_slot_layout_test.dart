@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bookkeeping_app/src/shared/label_slot_layout.dart';
@@ -126,6 +128,57 @@ void main() {
       final sorted = List<double>.of(y)..sort();
       for (var i = 1; i < sorted.length; i++) {
         expect(sorted[i] - sorted[i - 1], greaterThanOrEqualTo(13.5));
+      }
+    });
+  });
+
+  group('引导线不进入饼图圆盘（十一期热修五 v12）', () {
+    const center = Offset(200, 160);
+    const radius = 90.0;
+
+    test('标签与扇区垂直落差很大时，折线仍全在饼图外', () {
+      // 模拟实测缺陷场景：扇区在上方，标签在左中部（原实现会切进圆盘）
+      final rim = center + const Offset(-0.34, -0.94) * (radius + 1);
+      final path = leaderPathFor(
+        center: center,
+        radius: radius,
+        rim: rim,
+        right: false,
+        labelY: 250,
+        colX: center.dx - radius - 22,
+      );
+      expect(path.length, 4);
+      final dists = leaderSegmentMinDistances(path: path, center: center);
+      for (final d in dists) {
+        expect(d, greaterThanOrEqualTo(radius - 0.5),
+            reason: '引导线进入饼图圆盘（离圆心仅 $d）');
+      }
+    });
+
+    test('等分扫描：各方向扇区 + 大幅落差，折线始终不进入圆盘', () {
+      for (var deg = 0; deg < 360; deg += 7) {
+        final rad = deg * math.pi / 180;
+        final rim = center +
+            Offset(math.cos(rad), math.sin(rad)) * (radius + 1);
+        for (final right in const [true, false]) {
+          for (final labelY in const [40.0, 120.0, 200.0, 280.0]) {
+            final path = leaderPathFor(
+              center: center,
+              radius: radius,
+              rim: rim,
+              right: right,
+              labelY: labelY,
+              colX: right
+                  ? center.dx + radius + 22
+                  : center.dx - radius - 22,
+            );
+            final dists = leaderSegmentMinDistances(path: path, center: center);
+            for (final d in dists) {
+              expect(d, greaterThanOrEqualTo(radius - 0.5),
+                  reason: '角度 $deg 落差 $labelY 时进入圆盘（$d）');
+            }
+          }
+        }
       }
     });
   });
