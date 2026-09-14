@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+
+import '../app_theme.dart';
+
+/// 单个指标项定义
+class MetricItem {
+  const MetricItem({
+    required this.label,
+    required this.value,
+    this.sub,
+    this.valueColor,
+    this.dotColor,
+  });
+
+  /// 指标名（如「结余」）
+  final String label;
+
+  /// 指标值（已格式化，如 "¥1,234.56"）
+  final String value;
+
+  /// 次要说明（如「日均 ¥74」）
+  final String? sub;
+
+  /// 数值颜色（默认主文字色）
+  final Color? valueColor;
+
+  /// 左侧色点（可选，用于收入/支出等语义着色）
+  final Color? dotColor;
+}
+
+/// 指标网格（默认 2 列）：关键数字一眼可比。
+class MetricGrid extends StatelessWidget {
+  const MetricGrid({super.key, required this.items, this.columns = 2});
+
+  final List<MetricItem> items;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < items.length; i += columns) {
+      final rowItems = items.skip(i).take(columns).toList();
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var j = 0; j < columns; j++) ...[
+                Expanded(
+                  child: j < rowItems.length
+                      ? MetricTile(item: rowItems[j])
+                      : const SizedBox.shrink(),
+                ),
+                if (j != columns - 1)
+                  const VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: AppTokens.hairline,
+                  ),
+              ],
+            ],
+          ),
+        ),
+      );
+      if (i + columns < items.length) {
+        rows.add(
+          const Divider(
+            height: 22,
+            thickness: 1,
+            color: AppTokens.hairline,
+          ),
+        );
+      }
+    }
+    return Column(children: rows);
+  }
+}
+
+/// 单个指标卡片单元（标签小而灰 + 数值大而粗 + 可选说明）
+class MetricTile extends StatelessWidget {
+  const MetricTile({super.key, required this.item, this.compact = false});
+
+  final MetricItem item;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: compact ? 8 : 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              if (item.dotColor != null) ...[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: item.dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                item.label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTokens.textTertiary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              item.value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: compact ? 17 : 20,
+                fontWeight: FontWeight.w700,
+                color: item.valueColor ?? AppTokens.textPrimary,
+                letterSpacing: -0.2,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          if (item.sub != null) ...[
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                item.sub!,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppTokens.textTertiary,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
