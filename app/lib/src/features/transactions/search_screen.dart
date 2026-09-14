@@ -9,6 +9,12 @@ import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/transaction_search.dart';
+import '../../shared/ui/app_scaffold.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_button.dart';
+import '../../shared/ui/soft_list_tile.dart';
+import '../../shared/ui/tag_pill.dart';
 import '../accounts/accounts_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
@@ -179,10 +185,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       appBar: AppBar(
         title: const Text('搜索流水'),
         actions: [
-          IconButton(
+          IconBubbleButton(
+            icon: Icons.filter_alt_off,
             tooltip: '清除筛选',
-            icon: const Icon(Icons.filter_alt_off),
-            onPressed: _clearFilters,
+            onTap: _clearFilters,
           ),
         ],
       ),
@@ -201,7 +207,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               decoration: InputDecoration(
                 hintText: '搜索备注 / 分类 / 标签',
                 prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
                 suffixIcon: _keywordCtrl.text.isEmpty
                     ? null
                     : IconButton(
@@ -218,16 +223,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.date_range),
-                    label: Text('时间：$_dateLabel'),
+                  child: SoftButton(
+                    label: '时间：$_dateLabel',
+                    icon: Icons.date_range,
+                    variant: SoftButtonVariant.secondary,
+                    expand: true,
                     onPressed: _pickDateRange,
                   ),
                 ),
-                TextButton.icon(
+                const SizedBox(width: 8),
+                SoftButton(
+                  label: '更多筛选',
+                  icon: _expanded ? Icons.expand_less : Icons.expand_more,
+                  variant: SoftButtonVariant.ghost,
                   onPressed: () => setState(() => _expanded = !_expanded),
-                  icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
-                  label: const Text('更多筛选'),
                 ),
               ],
             ),
@@ -342,58 +351,81 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             const Divider(),
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 36),
+                      child: Center(
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.2),
+                        ),
+                      ),
+                    )
                   : _results.isEmpty
-                      ? const Center(child: Text('未找到匹配流水'))
-                      : ListView.separated(
+                      ? const EmptyState(
+                          icon: Icons.search_off,
+                          title: '未找到匹配流水',
+                        )
+                      : ListView(
                           controller: _scrollController,
-                          itemCount: _loadedCount,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final row = _results[index];
-                            return ListTile(
-                              leading: ConstrainedBox(
-                                constraints: const BoxConstraints(minWidth: 40),
-                                child: Text(
-                                  _typeIcons[row.type] ?? '•',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 20),
-                                ),
-                              ),
-                              title: Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      row.categoryName ??
-                                          _typeChinese[row.type] ??
-                                          row.type,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (row.tags.isNotEmpty) ...[
-                                    const SizedBox(width: 6),
-                                    for (final t in row.tags) _TagChip(name: t),
-                                  ],
-                                ],
-                              ),
-                              subtitle: Text(
-                                _formatDateTime(row.datetime),
-                              ),
-                              trailing: Text(
-                                _amountText(row.type, row.amount),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: _typeColor(row.type),
-                                ),
-                              ),
-                              onTap: () => _showDetail(row),
-                            );
-                          },
+                          padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
+                          children: [
+                            SoftGroupCard(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              children: [
+                                for (var i = 0;
+                                    i < _loadedCount && i < _results.length;
+                                    i++)
+                                  _resultTile(_results[i]),
+                              ],
+                            ),
+                          ],
                         ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _resultTile(SearchResultRow row) {
+    return SoftListTile(
+      leading: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 40),
+        child: Text(
+          _typeIcons[row.type] ?? '•',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 20),
+        ),
+      ),
+      title: row.categoryName ?? _typeChinese[row.type] ?? row.type,
+      subtitle: _formatDateTime(row.datetime),
+      trailing: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(
+            _amountText(row.type, row.amount),
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: _typeColor(row.type),
+            ),
+          ),
+          if (row.tags.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              alignment: WrapAlignment.end,
+              children: [
+                for (final t in row.tags) TagPill(label: t, dense: true),
+              ],
+            ),
+          ],
+        ],
+      ),
+      onTap: () => _showDetail(row),
     );
   }
 
@@ -587,24 +619,6 @@ class _FilterDropdown<T> extends StatelessWidget {
       ),
       items: items,
       onChanged: onChanged,
-    );
-  }
-}
-
-class _TagChip extends StatelessWidget {
-  const _TagChip({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.blue.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(name, style: const TextStyle(fontSize: 11)),
     );
   }
 }
