@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 
@@ -9,99 +12,113 @@ import '../categories/categories_providers.dart';
 class TagsManagementScreen extends ConsumerWidget {
   const TagsManagementScreen({super.key});
 
+  Widget _buildNewTag(BuildContext context, TagsController controller) {
+    return SoftGroupCard(
+      children: [
+        SoftListTile(
+          icon: Icons.add,
+          title: '新建标签',
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (_) => TagEditDialog(controller: controller),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tags = ref.watch(tagsControllerProvider);
     final controller = ref.read(tagsControllerProvider.notifier);
     if (tags.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(12),
         children: [
-          ListTile(
-            leading: const Icon(Icons.add),
-            title: const Text('新建标签'),
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (_) => TagEditDialog(controller: controller),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: Text('暂无标签')),
+          _buildNewTag(context, controller),
+          const SizedBox(height: 24),
+          const EmptyState(
+            icon: Icons.label_outline,
+            title: '暂无标签',
           ),
         ],
       );
     }
-    return ListView.separated(
-      padding: const EdgeInsets.all(8),
-      itemCount: tags.length + 1,
-      separatorBuilder: (_, _) => const Divider(height: 1),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return ListTile(
-            leading: const Icon(Icons.add),
-            title: const Text('新建标签'),
-            onTap: () => showDialog<void>(
-              context: context,
-              builder: (_) => TagEditDialog(controller: controller),
-            ),
-          );
-        }
-        final tag = tags[index - 1];
-        return ListTile(
-          leading: CircleAvatar(
-            radius: 12,
-            backgroundColor:
-                tag.color == null ? Colors.grey : _parseColor(tag.color!),
-          ),
-          title: Text(tag.name),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
+    final groups = <String, List<Tag>>{};
+    for (final tag in tags) {
+      final key = tag.name.substring(0, 1).toUpperCase();
+      groups.putIfAbsent(key, () => []).add(tag);
+    }
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        _buildNewTag(context, controller),
+        for (final entry in groups.entries)
+          SoftGroupCard(
+            title: entry.key,
             children: [
-              IconButton(
-                tooltip: '编辑',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => TagEditDialog(controller: controller, tag: tag),
+              for (final tag in entry.value)
+                SoftListTile(
+                  leading: CircleAvatar(
+                    radius: 12,
+                    backgroundColor: tag.color == null
+                        ? Colors.grey
+                        : _parseColor(tag.color!),
+                  ),
+                  title: tag.name,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: '编辑',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (_) =>
+                              TagEditDialog(controller: controller, tag: tag),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: '删除',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('删除标签'),
+                              content: Text(
+                                  '确定删除标签「${tag.name}」？关联流水中的该标签将一并移除。'),
+                              actions: [
+                                TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(false),
+                                    child: const Text('取消')),
+                                FilledButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(true),
+                                    child: const Text('删除')),
+                              ],
+                            ),
+                          );
+                          if (ok == true) {
+                            try {
+                              await controller.delete(tag.id);
+                              messenger.showSnackBar(SnackBar(
+                                  content: Text('已删除「${tag.name}」')));
+                            } on StateError catch (e) {
+                              messenger.showSnackBar(
+                                  SnackBar(content: Text(e.message)));
+                            }
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: '删除',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('删除标签'),
-                      content: Text('确定删除标签「${tag.name}」？关联流水中的该标签将一并移除。'),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(false),
-                            child: const Text('取消')),
-                        FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(true),
-                            child: const Text('删除')),
-                      ],
-                    ),
-                  );
-                  if (ok == true) {
-                    try {
-                      await controller.delete(tag.id);
-                      messenger.showSnackBar(
-                          SnackBar(content: Text('已删除「${tag.name}」')));
-                    } on StateError catch (e) {
-                      messenger.showSnackBar(
-                          SnackBar(content: Text(e.message)));
-                    }
-                  }
-                },
-              ),
             ],
           ),
-        );
-      },
+      ],
     );
   }
 
@@ -183,14 +200,13 @@ class _TagEditDialogState extends ConsumerState<TagEditDialog> {
           children: [
             TextFormField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                  labelText: '名称', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: '名称'),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _colorCtrl,
-              decoration: const InputDecoration(
-                  labelText: '颜色（#RRGGBB，可选）', border: OutlineInputBorder()),
+              decoration:
+                  const InputDecoration(labelText: '颜色（#RRGGBB，可选）'),
             ),
           ],
         ),

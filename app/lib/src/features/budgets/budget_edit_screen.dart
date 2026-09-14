@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/database.dart';
+import '../../shared/app_theme.dart';
+import '../../shared/ui/soft_button.dart';
+import '../../shared/ui/tag_pill.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
 import 'budgets_controller.dart';
@@ -133,13 +136,11 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
             // 覆盖范围
             Text('覆盖范围', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('全部支出')),
-                ButtonSegment(value: true, label: Text('按分类')),
-              ],
-              selected: {_byCategory},
-              onSelectionChanged: (s) => setState(() => _byCategory = s.first),
+            PillTabs(
+              items: const ['全部支出', '按分类'],
+              selectedIndex: _byCategory ? 1 : 0,
+              onChanged: (i) =>
+                  setState(() => _byCategory = i == 1),
             ),
             const SizedBox(height: 12),
             if (_byCategory) ...[
@@ -151,14 +152,14 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
                 runSpacing: 6,
                 children: [
                   for (final cat in cats)
-                    FilterChip(
-                      label: Text('${cat.icon} ${cat.name}'),
+                    TagPill(
+                      label: '${cat.icon} ${cat.name}',
                       selected: _selectedCats.contains(cat.id),
-                      onSelected: (sel) => setState(() {
-                        if (sel) {
-                          _selectedCats.add(cat.id);
-                        } else {
+                      onTap: () => setState(() {
+                        if (_selectedCats.contains(cat.id)) {
                           _selectedCats.remove(cat.id);
+                        } else {
+                          _selectedCats.add(cat.id);
                         }
                       }),
                     ),
@@ -171,7 +172,7 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
               controller: _amountCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
-                  labelText: '预算金额（元）', border: OutlineInputBorder()),
+                  labelText: '预算金额（元）'),
               validator: (v) {
                 final x = double.tryParse((v ?? '').trim());
                 if (x == null || x <= 0) return '请输入有效金额';
@@ -192,7 +193,7 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
               DropdownButtonFormField<BudgetPeriod>(
                 initialValue: _period,
                 decoration: const InputDecoration(
-                    labelText: '周期', border: OutlineInputBorder()),
+                    labelText: '周期'),
                 items: const [
                   DropdownMenuItem(value: BudgetPeriod.month, child: Text('月')),
                   DropdownMenuItem(value: BudgetPeriod.quarter, child: Text('季')),
@@ -204,7 +205,12 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: SoftButton(
+                      label: _customStart == null
+                          ? '开始日期'
+                          : DateFormat('yyyy-MM-dd').format(_customStart!),
+                      variant: SoftButtonVariant.secondary,
+                      expand: true,
                       onPressed: () async {
                         final now = DateTime.now();
                         final picked = await showDatePicker(
@@ -217,14 +223,16 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
                           setState(() => _customStart = picked);
                         }
                       },
-                      child: Text(_customStart == null
-                          ? '开始日期'
-                          : DateFormat('yyyy-MM-dd').format(_customStart!)),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: OutlinedButton(
+                    child: SoftButton(
+                      label: _customEnd == null
+                          ? '结束日期'
+                          : DateFormat('yyyy-MM-dd').format(_customEnd!),
+                      variant: SoftButtonVariant.secondary,
+                      expand: true,
                       onPressed: () async {
                         final now = DateTime.now();
                         final picked = await showDatePicker(
@@ -237,24 +245,18 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
                           setState(() => _customEnd = picked);
                         }
                       },
-                      child: Text(_customEnd == null
-                          ? '结束日期'
-                          : DateFormat('yyyy-MM-dd').format(_customEnd!)),
                     ),
                   ),
                 ],
               ),
             ],
             const SizedBox(height: 24),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('保存'),
+            SoftButton(
+              label: '保存',
+              variant: SoftButtonVariant.primary,
+              expand: true,
+              loading: _saving,
+              onPressed: _save,
             ),
           ],
         ),
