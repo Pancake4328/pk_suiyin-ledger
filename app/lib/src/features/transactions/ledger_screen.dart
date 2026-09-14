@@ -6,6 +6,13 @@ import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
+import '../../shared/ui/amount_text.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/metric_grid.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
+import '../../shared/ui/tag_pill.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_providers.dart';
@@ -305,11 +312,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
+              color: AppTokens.surface,
+              borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+              boxShadow: AppTokens.cardShadow,
             ),
             child: Column(
               children: [
@@ -348,14 +356,29 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 ),
                 const Divider(height: 12),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: Row(
-                    children: [
-                      Expanded(child: _stat('收入', income, Colors.green)),
-                      Expanded(child: _stat('支出', expense, Colors.red)),
-                      Expanded(
-                          child: _stat('结余', balance,
-                              balance >= 0 ? Colors.teal : Colors.orange)),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: MetricGrid(
+                    columns: 3,
+                    items: [
+                      MetricItem(
+                        label: '收入',
+                        value: formatFen(income),
+                        valueColor: const Color(0xFF3E9C6D),
+                        dotColor: const Color(0xFF3E9C6D),
+                      ),
+                      MetricItem(
+                        label: '支出',
+                        value: formatFen(expense),
+                        valueColor: const Color(0xFFC0654F),
+                        dotColor: const Color(0xFFC0654F),
+                      ),
+                      MetricItem(
+                        label: '结余',
+                        value: formatFen(balance),
+                        valueColor: balance >= 0
+                            ? Theme.of(context).colorScheme.primary
+                            : const Color(0xFFD08C3F),
+                      ),
                     ],
                   ),
                 ),
@@ -364,21 +387,21 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           ),
           if (ref.watch(tagsControllerProvider).isNotEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
               child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  ChoiceChip(
-                    label: const Text('全部'),
+                  TagPill(
+                    label: '全部',
                     selected: _filterTagId == null,
-                    onSelected: (_) => _selectTag(null),
+                    onTap: () => _selectTag(null),
                   ),
                   for (final tag in ref.watch(tagsControllerProvider))
-                    ChoiceChip(
-                      label: Text(tag.name),
+                    TagPill(
+                      label: tag.name,
                       selected: _filterTagId == tag.id,
-                      onSelected: (_) => _selectTag(tag.id),
+                      onTap: () => _selectTag(tag.id),
                     ),
                 ],
 ),
@@ -386,65 +409,86 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           _budgetCard(context, expenseAmount),
           Expanded(
             child: visibleTx.isEmpty
-                ? const Center(child: Text('本月暂无流水'))
+                ? const EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: '本月暂无流水',
+                    message: '点击「记账」开始记录第一笔',
+                  )
                 : ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 16),
                     children: [
                       for (final day in byDay.keys) ...[
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                          padding: const EdgeInsets.fromLTRB(6, 12, 6, 8),
                           child: Row(
                             children: [
                               Text(
                                 day,
-                                style: Theme.of(context).textTheme.titleSmall,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTokens.textSecondary,
+                                ),
                               ),
                               const Spacer(),
                               Text(
                                 _dayTotal(byDay[day]!),
                                 style: const TextStyle(
-                                    fontSize: 12, color: Colors.grey),
+                                  fontSize: 11.5,
+                                  color: AppTokens.textTertiary,
+                                ),
                               ),
                             ],
                           ),
                         ),
-                        for (final t in byDay[day]!)
-                          Card(
-                            margin:
-                                const EdgeInsets.fromLTRB(12, 2, 12, 4),
-                            child: ListTile(
-                              dense: true,
-                              leading: Text(
-                                _ledgerTypeIcons[t.type] ?? '•',
-                                style: const TextStyle(fontSize: 18),
-                              ),
-                              title: Text(allCategories[t.categoryId] ?? '—'),
-                              subtitle: Text(
-                                  DateFormat('HH:mm').format(t.datetime)),
-                              trailing: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    _ledgerAmountText(t.type, t.amount),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
+                        SoftGroupCard(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          children: [
+                            for (final t in byDay[day]!)
+                              SoftListTile(
+                                title: allCategories[t.categoryId] ?? '—',
+                                subtitle:
+                                    DateFormat('HH:mm').format(t.datetime),
+                                leading: Container(
+                                  width: 40,
+                                  height: 40,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: AppTokens.surfaceSunk,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    _ledgerTypeIcons[t.type] ?? '•',
+                                    style: const TextStyle(fontSize: 18),
+                                  ),
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    AmountText(
+                                      _ledgerAmountText(t.type, t.amount),
+                                      size: AmountSize.body,
                                       color: _ledgerTypeColor(t.type),
                                     ),
-                                  ),
-                                  Text(
-                                    _accountNameOf(t.accountId),
-                                    style: const TextStyle(
-                                        fontSize: 10, color: Colors.grey),
-                                  ),
-                                ],
-                              ),
-                              onTap: () => Navigator.of(context).push(
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _accountNameOf(t.accountId),
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        color: AppTokens.textTertiary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          TxDetailScreen(brief: t))),
-                            ),
-                          ),
+                                    builder: (_) => TxDetailScreen(brief: t),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                     ],
                   ),
@@ -585,24 +629,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _stat(String label, int fen, Color color) {
-    return Column(
-      children: [
-        Text(label,
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
-        const SizedBox(height: 2),
-        Text(
-          (label == '结余' ? '' : (label == '支出' ? '-' : '+')) + formatFen(fen),
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-        ),
-      ],
     );
   }
 
