@@ -9,6 +9,9 @@ import 'package:suiyin_ledger/src/features/budgets/budgets_controller.dart';
 import 'package:suiyin_ledger/src/features/budgets/budgets_providers.dart';
 import 'package:suiyin_ledger/src/shared/report_cache.dart';
 
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+
 /// 单条预算的实际支出数据。
 class BudgetVsActualItem {
   const BudgetVsActualItem({required this.budget, required this.spent});
@@ -88,86 +91,69 @@ class _BudgetVsActualChartState extends ConsumerState<BudgetVsActualChart> {
   Widget build(BuildContext context) {
     final journalId = widget.journalId;
     if (journalId == null) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('请先选择账本'),
-        ),
-      );
+      return const SectionCard(child: Text('请先选择账本'));
     }
     _ensureBudgetsLoaded();
     final budgets = ref.watch(budgetsControllerProvider);
     if (budgets.isEmpty) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('预算 vs 实际', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                alignment: Alignment.center,
-                child: Column(
-                  children: [
-                    Text('暂无预算', style: Theme.of(context).textTheme.bodyLarge),
-                  ],
-                ),
-              ),
-            ],
-          ),
+      return const SectionCard(
+        title: '预算 vs 实际',
+        child: EmptyState(
+          compact: true,
+          icon: Icons.savings_outlined,
+          title: '暂无预算',
         ),
       );
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('预算 vs 实际', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            FutureBuilder<BudgetVsActualData>(
-              future: cachedReportAggregate(
-                reportCacheKey('budgetVsActual-${budgets.length}', journalId),
-                () => BudgetVsActualData.compute(
-                  ref.read(databaseProvider),
-                  journalId: journalId,
-                  budgets: budgets,
-                ),
+    return SectionCard(
+      title: '预算 vs 实际',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FutureBuilder<BudgetVsActualData>(
+            future: cachedReportAggregate(
+              reportCacheKey('budgetVsActual-${budgets.length}', journalId),
+              () => BudgetVsActualData.compute(
+                ref.read(databaseProvider),
+                journalId: journalId,
+                budgets: budgets,
               ),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Text('加载失败：${snapshot.error}');
-                }
-                final data = snapshot.data;
-                if (data == null) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: CircularProgressIndicator(),
-                    ),
-                  );
-                }
-                if (data.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: Text('暂无预算')),
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(height: 240, child: _chart(context, data)),
-                    const SizedBox(height: 8),
-                    _legend(context),
-                  ],
-                );
-              },
             ),
-          ],
-        ),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Text('加载失败：${snapshot.error}');
+              }
+              final data = snapshot.data;
+              if (data == null) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 36),
+                  child: Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.2),
+                    ),
+                  ),
+                );
+              }
+              if (data.isEmpty) {
+                return const EmptyState(
+                  compact: true,
+                  icon: Icons.savings_outlined,
+                  title: '暂无预算',
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(height: 240, child: _chart(context, data)),
+                  const SizedBox(height: 8),
+                  _legend(context),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
