@@ -14,6 +14,7 @@ import '../settings/settings_screen.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/quick_entry_screen.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/back_exit_guard.dart';
 import '../settings/wipe_service.dart';
 
@@ -123,33 +124,23 @@ class _MainShellState extends ConsumerState<MainShell> {
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(32),
-              child: Container(
-                height: 64,
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHighest
-                      .withValues(alpha: 0.92),
-                  boxShadow: const [
-                    BoxShadow(
-                        color: Colors.black12,
-                        blurRadius: 10,
-                        offset: Offset(0, 2)),
-                  ],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _navItem(0, Icons.receipt_long_outlined, '账单'),
-                    _navItem(1, Icons.insights_outlined, '洞察'),
-                    _navItem(2, Icons.add_circle_outline, '记账',
-                        highlight: true),
-                    _navItem(3, Icons.account_balance_wallet_outlined, '资产'),
-                    _navItem(4, Icons.settings_outlined, '设置'),
-                  ],
-                ),
+            child: Container(
+              height: 64,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppTokens.surface,
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: AppTokens.cardShadow,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _navItem(0, Icons.receipt_long_outlined, '账单'),
+                  _navItem(1, Icons.insights_outlined, '洞察'),
+                  _navItem(2, Icons.add_circle_outline, '记账', highlight: true),
+                  _navItem(3, Icons.account_balance_wallet_outlined, '资产'),
+                  _navItem(4, Icons.settings_outlined, '设置'),
+                ],
               ),
             ),
           ),
@@ -161,27 +152,42 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget _navItem(int index, IconData icon, String label,
       {bool highlight = false}) {
     final selected = _index == index;
-    final color = selected
-        ? Theme.of(context).colorScheme.primary
-        : Theme.of(context).colorScheme.onSurfaceVariant;
+    final primary = Theme.of(context).colorScheme.primary;
+    final color = selected ? primary : AppTokens.textTertiary;
     return InkWell(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(999),
       onTap: () => _switchTo(index),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              highlight && !selected ? Icons.add_circle : icon,
-              size: 26,
-              color: highlight && !selected
-                  ? Theme.of(context).colorScheme.primary
-                  : color,
-            ),
-            const SizedBox(height: 2),
-            Text(label, style: TextStyle(fontSize: 11, color: color)),
-          ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? primary.withValues(alpha: 0.12) : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                highlight && !selected ? Icons.add_circle : icon,
+                size: 22,
+                color: color,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight:
+                      selected ? FontWeight.w600 : FontWeight.w500,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
