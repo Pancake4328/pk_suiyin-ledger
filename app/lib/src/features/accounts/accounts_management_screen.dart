@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../journals/journals_providers.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 
@@ -25,90 +28,108 @@ class AccountsManagementScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('账户管理')),
       body: accounts.isEmpty
-          ? const Center(child: Text('暂无账户'))
-          : ListView.separated(
-              padding: const EdgeInsets.all(8),
-              itemCount: accounts.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final a = accounts[index];
-                return ListTile(
-                  leading: Text(a.icon, style: const TextStyle(fontSize: 24)),
-                  title: Text(a.name),
-                  subtitle: a.active ? null : const Text('已停用',
-                      style: TextStyle(color: Colors.grey)),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        formatFen(a.balance),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      PopupMenuButton<String>(
-                        onSelected: (action) async {
-                          final messenger =
-                              ScaffoldMessenger.of(context);
-                          try {
-                            switch (action) {
-                              case 'edit':
-                                await showDialog<void>(
-                                  context: context,
-                                  builder: (_) => AccountEditDialog(
-                                    account: a,
-                                  ),
-                                );
-                              case 'toggle':
-                                await ref
-                                    .read(accountsControllerProvider.notifier)
-                                    .toggleActive(a.id);
-                              case 'delete':
-                                final ok = await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    title: const Text('删除账户'),
-                                    content: Text('确定删除账户「${a.name}」？'),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.of(ctx).pop(false),
-                                        child: const Text('取消'),
-                                      ),
-                                      FilledButton(
-                                        onPressed: () =>
-                                            Navigator.of(ctx).pop(true),
-                                        child: const Text('删除'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (ok == true) {
-                                  await ref
-                                      .read(accountsControllerProvider.notifier)
-                                      .delete(a.id);
-                                  messenger.showSnackBar(SnackBar(
-                                      content: Text('已删除「${a.name}」')));
-                                }
-                            }
-                          } on StateError catch (e) {
-                            messenger.showSnackBar(
-                                SnackBar(content: Text(e.message)));
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          const PopupMenuItem(
-                              value: 'edit', child: Text('编辑')),
-                          PopupMenuItem(
-                            value: 'toggle',
-                            child: Text(a.active ? '停用' : '启用'),
+          ? const Center(
+              child: EmptyState(
+                icon: Icons.account_balance_wallet_outlined,
+                title: '暂无账户',
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                for (final entry in _accountTypes.entries)
+                  if (accounts.any((a) => a.type == entry.value))
+                    SoftGroupCard(
+                      title: entry.key,
+                      children: [
+                        for (final a
+                            in accounts.where((a) => a.type == entry.value))
+                          SoftListTile(
+                            leading: Text(a.icon,
+                                style: const TextStyle(fontSize: 24)),
+                            title: a.name,
+                            subtitle: a.active ? null : '已停用',
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  formatFen(a.balance),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600),
+                                ),
+                                PopupMenuButton<String>(
+                                  onSelected: (action) async {
+                                    final messenger =
+                                        ScaffoldMessenger.of(context);
+                                    try {
+                                      switch (action) {
+                                        case 'edit':
+                                          await showDialog<void>(
+                                            context: context,
+                                            builder: (_) => AccountEditDialog(
+                                              account: a,
+                                            ),
+                                          );
+                                        case 'toggle':
+                                          await ref
+                                              .read(accountsControllerProvider
+                                                  .notifier)
+                                              .toggleActive(a.id);
+                                        case 'delete':
+                                          final ok = await showDialog<bool>(
+                                            context: context,
+                                            builder: (ctx) => AlertDialog(
+                                              title: const Text('删除账户'),
+                                              content:
+                                                  Text('确定删除账户「${a.name}」？'),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.of(ctx)
+                                                          .pop(false),
+                                                  child: const Text('取消'),
+                                                ),
+                                                FilledButton(
+                                                  onPressed: () =>
+                                                      Navigator.of(ctx)
+                                                          .pop(true),
+                                                  child: const Text('删除'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                          if (ok == true) {
+                                            await ref
+                                                .read(accountsControllerProvider
+                                                    .notifier)
+                                                .delete(a.id);
+                                            messenger.showSnackBar(SnackBar(
+                                                content:
+                                                    Text('已删除「${a.name}」')));
+                                          }
+                                      }
+                                    } on StateError catch (e) {
+                                      messenger.showSnackBar(
+                                          SnackBar(content: Text(e.message)));
+                                    }
+                                  },
+                                  itemBuilder: (_) => [
+                                    const PopupMenuItem(
+                                        value: 'edit', child: Text('编辑')),
+                                    PopupMenuItem(
+                                      value: 'toggle',
+                                      child: Text(a.active ? '停用' : '启用'),
+                                    ),
+                                    const PopupMenuItem(
+                                        value: 'delete', child: Text('删除')),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          const PopupMenuItem(
-                              value: 'delete', child: Text('删除')),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+              ],
             ),
     );
   }
@@ -224,16 +245,14 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
             children: [
               TextFormField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                    labelText: '名称', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: '名称'),
                 validator: (v) =>
                     (v ?? '').trim().isEmpty ? '请输入名称' : null,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _type,
-                decoration: const InputDecoration(
-                    labelText: '类型', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: '类型'),
                 items: [
                   for (final e in _accountTypes.entries)
                     DropdownMenuItem(value: e.value, child: Text(e.key)),
@@ -243,9 +262,8 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _iconCtrl,
-                decoration: const InputDecoration(
-                    labelText: '图标（Emoji，可选）',
-                    border: OutlineInputBorder()),
+                decoration:
+                    const InputDecoration(labelText: '图标（Emoji，可选）'),
               ),
               if (!_isEdit) ...[
                 const SizedBox(height: 16),
@@ -253,9 +271,7 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
                   controller: _balanceCtrl,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                      labelText: '初始余额（元，可为空）',
-                      border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: '初始余额（元，可为空）'),
                 ),
               ],
               const SizedBox(height: 16),
@@ -263,7 +279,6 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
                 controller: _cardNoCtrl,
                 decoration: InputDecoration(
                   labelText: _isEdit ? '卡号（已绑定，留空不修改）' : '卡号（可选）',
-                  border: const OutlineInputBorder(),
                 ),
               ),
               if (_isEdit) ...[

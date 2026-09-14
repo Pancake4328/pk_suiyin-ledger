@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import 'budget_edit_screen.dart';
 import 'budgets_controller.dart';
 import 'budgets_providers.dart';
@@ -11,6 +14,18 @@ String _periodLabel(BudgetPeriod period) => switch (period) {
       BudgetPeriod.quarter => '季',
       BudgetPeriod.year => '年',
     };
+
+String _budgetSubtitle(BudgetBrief b) {
+  final detailNotes = [
+    if (!b.recurring)
+      '至 ${b.endDate == null ? '?' : b.endDate!.toString().substring(0, 10)}',
+    if (!b.isOverall) '覆盖${b.categoryIds.length}个分类',
+  ];
+  return [
+    '${_periodLabel(b.period)} · ${formatFen(b.amount)}',
+    if (detailNotes.isNotEmpty) detailNotes.join(' · '),
+  ].join(' · ');
+}
 
 /// 预算管理页：列表（范围/周期/额度）+ 新建/编辑/删除。
 class BudgetsManagementScreen extends ConsumerWidget {
@@ -50,54 +65,50 @@ class BudgetsManagementScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('预算管理')),
       body: budgets.isEmpty
-          ? const Center(child: Text('暂无预算'))
-          : ListView.separated(
-              padding: const EdgeInsets.all(8),
-              itemCount: budgets.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final b = budgets[index];
-                final detailNotes = [
-                  if (!b.recurring)
-                    '至 ${b.endDate == null ? '?' : b.endDate!.toString().substring(0, 10)}',
-                  if (!b.isOverall) '覆盖${b.categoryIds.length}个分类',
-                ];
-                return ListTile(
-                  title: Text(b.categoryName),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                          '${_periodLabel(b.period)} · ${formatFen(b.amount)}'),
-                      if (detailNotes.isNotEmpty)
-                        Text(
-                          detailNotes.join(' · '),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: '编辑',
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => BudgetEditScreen(budget: b),
+          ? const Center(
+              child: EmptyState(
+                icon: Icons.savings_outlined,
+                title: '暂无预算',
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                for (final period in BudgetPeriod.values)
+                  if (budgets.any((b) => b.period == period))
+                    SoftGroupCard(
+                      title: '${_periodLabel(period)}度预算',
+                      children: [
+                        for (final b
+                            in budgets.where((b) => b.period == period))
+                          SoftListTile(
+                            title: b.categoryName,
+                            subtitle: _budgetSubtitle(b),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: '编辑',
+                                  icon: const Icon(Icons.edit_outlined),
+                                  onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) =>
+                                          BudgetEditScreen(budget: b),
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: '删除',
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () =>
+                                      _confirmDelete(context, ref, b.id),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: '删除',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => _confirmDelete(context, ref, b.id),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+              ],
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.of(context).push(

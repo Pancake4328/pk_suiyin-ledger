@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../shared/app_theme.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import '../journals/journals_providers.dart';
 import 'categories_controller.dart';
 import 'categories_providers.dart';
@@ -10,71 +14,86 @@ import 'categories_providers.dart';
 class CategoriesManagementScreen extends ConsumerWidget {
   const CategoriesManagementScreen({super.key});
 
+  Widget _buildNewCategory(
+      BuildContext context, CategoriesController controller) {
+    return SoftGroupCard(
+      children: [
+        SoftListTile(
+          icon: Icons.add,
+          title: '新建分类',
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (_) => CategoryEditDialog(controller: controller),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nodes = ref.watch(categoriesControllerProvider);
     final controller = ref.read(categoriesControllerProvider.notifier);
     return nodes.isEmpty
         ? ListView(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(12),
             children: [
-              ListTile(
-                leading: const Icon(Icons.add),
-                title: const Text('新建分类'),
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (_) =>
-                      CategoryEditDialog(controller: controller),
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(child: Text('暂无分类')),
+              _buildNewCategory(context, controller),
+              const SizedBox(height: 24),
+              const EmptyState(
+                icon: Icons.category_outlined,
+                title: '暂无分类',
               ),
             ],
           )
         : ListView(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(12),
             children: [
-              ListTile(
-                leading: const Icon(Icons.add),
-                title: const Text('新建分类'),
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (_) =>
-                      CategoryEditDialog(controller: controller),
-                ),
-              ),
-              for (final node in nodes) ...[
-                _CategoryTile(node: node, controller: controller),
-                for (final child in node.children)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 24),
-                    child: _CategoryTile(
-                      node: CategoryNode(child.category, []),
-                      controller: controller,
-                    ),
+              _buildNewCategory(context, controller),
+              for (final type in const ['expense', 'income'])
+                if (nodes.any((n) => n.category.type == type))
+                  SoftGroupCard(
+                    title: type == 'expense' ? '支出' : '收入',
+                    children: [
+                      for (final node
+                          in nodes.where((n) => n.category.type == type)) ...[
+                        _CategoryTile(node: node, controller: controller),
+                        for (final child in node.children)
+                          _CategoryTile(
+                            node: CategoryNode(child.category, []),
+                            controller: controller,
+                            indented: true,
+                          ),
+                      ],
+                    ],
                   ),
-              ],
             ],
           );
   }
 }
 
 class _CategoryTile extends ConsumerWidget {
-  const _CategoryTile({required this.node, required this.controller});
+  const _CategoryTile({
+    required this.node,
+    required this.controller,
+    this.indented = false,
+  });
 
   final CategoryNode node;
   final CategoriesController controller;
+  final bool indented;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = node.category;
     final messenger = ScaffoldMessenger.of(context);
-    return ListTile(
+    return SoftListTile(
       leading: Text(c.icon, style: const TextStyle(fontSize: 20)),
-      title: Text('${c.name}（${c.type == 'expense' ? '支出' : '收入'}）'),
-      subtitle: c.parentId == null ? null : const Text('子分类'),
+      title: '${c.name}（${c.type == 'expense' ? '支出' : '收入'}）',
+      subtitle: c.parentId == null ? null : '子分类',
+      padding: indented
+          ? const EdgeInsets.only(left: 40, right: 16, top: 11, bottom: 11)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -230,24 +249,21 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
             children: [
               TextFormField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(
-                    labelText: '名称', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: '名称'),
               ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _iconCtrl,
-                decoration: const InputDecoration(
-                    labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+                decoration:
+                    const InputDecoration(labelText: '图标（Emoji，可选）'),
               ),
               if (!_isEdit && widget.parent == null) ...[
                 const SizedBox(height: 16),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'expense', label: Text('支出')),
-                    ButtonSegment(value: 'income', label: Text('收入')),
-                  ],
-                  selected: {_type},
-                  onSelectionChanged: (s) => setState(() => _type = s.first),
+                PillTabs(
+                  items: const ['支出', '收入'],
+                  selectedIndex: _type == 'expense' ? 0 : 1,
+                  onChanged: (i) => setState(
+                      () => _type = i == 0 ? 'expense' : 'income'),
                 ),
               ],
               if (widget.parent != null)

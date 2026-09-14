@@ -4,7 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/labeled_pie_chart.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_button.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import '../home/home_screen.dart' show AddAccountDialog;
 import '../transactions/transactions_providers.dart';
 import 'account_detail_screen.dart';
@@ -49,20 +54,18 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
       appBar: AppBar(title: const Text('资产')),
       body: accounts.isEmpty
           ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('还没有账户'),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => const AddAccountDialog(),
-                    ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('新建账户'),
+              child: EmptyState(
+                icon: Icons.account_balance_wallet_outlined,
+                title: '还没有账户',
+                action: SoftButton(
+                  label: '新建账户',
+                  icon: Icons.add,
+                  variant: SoftButtonVariant.primary,
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const AddAccountDialog(),
                   ),
-                ],
+                ),
               ),
             )
           : ListView(
@@ -139,14 +142,10 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                 ),
                 const SizedBox(height: 12),
                 // 图表切换按钮（就地切换，不跳二级页）
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('净值趋势')),
-                    ButtonSegment(value: false, label: Text('资产构成')),
-                  ],
-                  selected: {_showNetWorth},
-                  onSelectionChanged: (s) =>
-                      setState(() => _showNetWorth = s.first),
+                PillTabs(
+                  items: const ['净值趋势', '资产构成'],
+                  selectedIndex: _showNetWorth ? 0 : 1,
+                  onChanged: (i) => setState(() => _showNetWorth = i == 0),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -181,45 +180,37 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
-                    for (final a in accounts.where((a) => a.type == type))
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: Text(a.icon,
-                              style: const TextStyle(fontSize: 22)),
-                          title: Text(
-                            a.name + (a.active ? '' : '（停用）'),
-                            style: a.active
-                                ? null
-                                : const TextStyle(color: Colors.grey),
-                          ),
-                          trailing: Text(
-                            (a.balance < 0 ? '-' : '') +
+                    SoftGroupCard(
+                      children: [
+                        for (final a in accounts.where((a) => a.type == type))
+                          SoftListTile(
+                            leading: Text(a.icon,
+                                style: const TextStyle(fontSize: 22)),
+                            title: a.name + (a.active ? '' : '（停用）'),
+                            trailingText: (a.balance < 0 ? '-' : '') +
                                 formatFen(a.balance.abs()),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: a.balance < 0
-                                  ? Colors.red
-                                  : Colors.teal,
+                            trailingTextColor:
+                                a.balance < 0 ? Colors.red : Colors.teal,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => AccountDetailScreen(
+                                    accountId: a.id),
+                              ),
                             ),
                           ),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => AccountDetailScreen(
-                                  accountId: a.id),
-                            ),
-                          ),
-                        ),
-                      ),
+                      ],
+                    ),
                   ],
                 const SizedBox(height: 16),
-                FilledButton.icon(
+                SoftButton(
+                  label: '新建账户',
+                  icon: Icons.add,
+                  variant: SoftButtonVariant.primary,
+                  expand: true,
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (_) => const AddAccountDialog(),
                   ),
-                  icon: const Icon(Icons.add),
-                  label: const Text('新建账户'),
                 ),
               ],
             ),
@@ -329,7 +320,11 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
           (name: name, value: (sums[type] ?? 0).abs(), color: color),
     ];
     if (data.isEmpty) {
-      return const Center(child: Text('暂无数据'));
+      return const EmptyState(
+        compact: true,
+        icon: Icons.donut_small_outlined,
+        title: '暂无数据',
+      );
     }
     return Padding(
       padding: const EdgeInsets.only(top: 8),

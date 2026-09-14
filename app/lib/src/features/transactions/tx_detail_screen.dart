@@ -6,6 +6,10 @@ import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/ui/amount_text.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_button.dart';
 import '../accounts/accounts_providers.dart';
 import '../categories/categories_providers.dart';
 import 'attachment_store.dart';
@@ -59,8 +63,14 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     final t = _brief;
     if (t == null) {
       return Scaffold(
-          appBar: AppBar(title: const Text('流水')),
-          body: const Center(child: Text('流水不存在')));
+        appBar: AppBar(title: const Text('流水')),
+        body: const Center(
+          child: EmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: '流水不存在',
+          ),
+        ),
+      );
     }
     final accounts = ref.watch(accountsControllerProvider);
     final account =
@@ -99,13 +109,10 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
                   style: const TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                AmountText(
                   _amountText(t),
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
+                  size: AmountSize.hero,
+                  color: color,
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -119,45 +126,71 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                if (t.note.isNotEmpty)
-                  _infoRow(context, '备注', t.note),
-                _tagsSection(t.id),
-                _attachmentsSection(t.id),
+                SectionCard(
+                  title: '明细',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (t.note.isNotEmpty)
+                        _infoRow(context, '备注', t.note),
+                      _tagsSection(t.id),
+                      _attachmentsSection(t.id),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(
+            child: Column(
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: isTransfer ? null : _setRecurrence,
-                    child: const Text('设为周期'),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SoftButton(
+                        label: '设为周期',
+                        icon: Icons.repeat,
+                        variant: SoftButtonVariant.secondary,
+                        expand: true,
+                        onPressed: isTransfer ? null : _setRecurrence,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SoftButton(
+                        label: '生成下一笔',
+                        icon: Icons.auto_awesome,
+                        variant: SoftButtonVariant.secondary,
+                        expand: true,
+                        onPressed: isTransfer ? null : _generateNext,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: isTransfer ? null : _generateNext,
-                    child: const Text('生成下一笔'),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _edit(),
-                    child: const Text('编辑'),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red),
-                    onPressed: _delete,
-                    child: const Text('删除'),
-                  ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SoftButton(
+                        label: '编辑',
+                        icon: Icons.edit,
+                        variant: SoftButtonVariant.secondary,
+                        expand: true,
+                        onPressed: _edit,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SoftButton(
+                        label: '删除',
+                        icon: Icons.delete_outline,
+                        variant: SoftButtonVariant.danger,
+                        expand: true,
+                        onPressed: _delete,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

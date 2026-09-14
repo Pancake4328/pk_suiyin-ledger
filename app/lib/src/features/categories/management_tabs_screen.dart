@@ -1,32 +1,44 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/app_theme.dart';
 import '../tags/tags_management_screen.dart';
 import 'categories_management_screen.dart';
 
-/// 分类/标签管理入口页（TabBar 两页签）。
-class ManagementTabsScreen extends StatelessWidget {
+/// 分类/标签管理入口页（PillTabs 两页签）。
+class ManagementTabsScreen extends StatefulWidget {
   const ManagementTabsScreen({super.key});
 
   @override
+  State<ManagementTabsScreen> createState() => _ManagementTabsScreenState();
+}
+
+class _ManagementTabsScreenState extends State<ManagementTabsScreen> {
+  int _index = 0;
+
+  @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('分类与标签'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: '分类'),
-              Tab(text: '标签'),
-            ],
+    return Scaffold(
+      appBar: AppBar(title: const Text('分类与标签')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: PillTabs(
+              items: const ['分类', '标签'],
+              selectedIndex: _index,
+              onChanged: (i) => setState(() => _index = i),
+            ),
           ),
-        ),
-        body: const TabBarView(
-          children: [
-            CategoriesManagementScreen(),
-            TagsManagementScreen(),
-          ],
-        ),
+          Expanded(
+            child: IndexedStack(
+              index: _index,
+              children: const [
+                CategoriesManagementScreen(),
+                TagsManagementScreen(),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

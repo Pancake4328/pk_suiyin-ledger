@@ -4,6 +4,9 @@ import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
 import '../../shared/day_group_header.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import '../transactions/tx_detail_screen.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
@@ -74,37 +77,38 @@ class CategoryTransactionsScreen extends ConsumerWidget {
           const Divider(height: 1),
           Expanded(
             child: txs.isEmpty
-                ? const Center(child: Text('该区间内本分类暂无流水'))
+                ? const Center(
+                    child: EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: '该区间内本分类暂无流水',
+                    ),
+                  )
                 : ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                     children: [
                       for (final day in byDay.keys) ...[
                         DayGroupHeader(
                           day: day,
                           totalText: _dayTotal(byDay[day]!),
                         ),
-                        for (final t in byDay[day]!)
-                          Card(
-                            margin: const EdgeInsets.fromLTRB(12, 2, 12, 4),
-                            child: ListTile(
-                              dense: true,
-                              title: Text(
-                                t.note.isNotEmpty ? t.note : '流水',
-                              ),
-                              subtitle: Text(
-                                  DateFormat('HH:mm').format(t.datetime)),
-                              trailing: Text(
-                                formatFen(t.amount),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600),
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => TxDetailScreen(brief: t),
+                        SoftGroupCard(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          children: [
+                            for (final t in byDay[day]!)
+                              SoftListTile(
+                                dense: true,
+                                title: t.note.isNotEmpty ? t.note : '流水',
+                                subtitle:
+                                    DateFormat('HH:mm').format(t.datetime),
+                                trailingText: formatFen(t.amount),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => TxDetailScreen(brief: t),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
+                          ],
+                        ),
                       ],
                     ],
                   ),
