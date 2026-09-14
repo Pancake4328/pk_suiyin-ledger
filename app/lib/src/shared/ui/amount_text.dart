@@ -51,9 +51,8 @@ class AmountText extends StatelessWidget {
     final symbol = match?.group(1) ?? '';
     final value = match?.group(2) ?? text;
 
-    return RichText(
-      textAlign: textAlign,
-      text: TextSpan(
+    return Text.rich(
+      TextSpan(
         style: TextStyle(color: color),
         children: [
           if (symbol.isNotEmpty)
@@ -76,6 +75,7 @@ class AmountText extends StatelessWidget {
           ),
         ],
       ),
+      textAlign: textAlign,
     );
   }
 }
