@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../shared/app_theme.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import '../../data/database_provider.dart';
 import '../auth/auth_providers.dart';
 import '../categories/categories_management_screen.dart';
 import '../tags/tags_management_screen.dart';
 import 'wipe_service.dart';
 import 'backup_page.dart';
-import 'theme_page.dart';
+import 'theme_providers.dart';
 
 /// 设置页：自动备份开关 + 一键清除。
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -72,140 +75,200 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (mounted) setState(() => _avatarEmoji = saved);
   }
 
+  /// 主题配色：8 个圆形色点，选中描边 + 对勾，点击实时生效。
+  Widget _themePicker() {
+    final current = ref.watch(themeSeedProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '主题配色',
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w500,
+              color: AppTokens.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 3),
+          const Text(
+            '内置 8 套配色，选择即生效',
+            style: TextStyle(fontSize: 12, color: AppTokens.textTertiary),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            children: [
+              for (final preset in kThemePresets)
+                InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () =>
+                      ref.read(themeSeedProvider.notifier).select(preset.key),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: preset.color,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: current == preset.key
+                            ? AppTokens.textPrimary
+                            : Colors.transparent,
+                        width: 3,
+                      ),
+                    ),
+                    child: current == preset.key
+                        ? const Icon(Icons.check,
+                            size: 18, color: Colors.white)
+                        : null,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final db = ref.read(databaseProvider);
+    final username =
+        ref.watch(authControllerProvider).user?.username ?? '未登录';
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(12),
         children: [
-          // 账户信息（用户名 + 头像）
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor:
-                    Theme.of(context).colorScheme.primaryContainer,
-                child: Text(_avatarEmoji,
-                    style: const TextStyle(fontSize: 20)),
+          // 账户
+          SoftGroupCard(
+            title: '账户',
+            children: [
+              SoftListTile(
+                leading: CircleAvatar(
+                  backgroundColor:
+                      Theme.of(context).colorScheme.primaryContainer,
+                  child: Text(_avatarEmoji,
+                      style: const TextStyle(fontSize: 20)),
+                ),
+                title: username,
+                subtitle: '账户信息',
+                trailing: const Icon(Icons.edit_outlined, size: 20),
+                onTap: _editAccount,
               ),
-              title: Text(
-                  ref.watch(authControllerProvider).user?.username ??
-                      '未登录'),
-              subtitle: const Text('账户信息'),
-              trailing: const Icon(Icons.edit_outlined, size: 20),
-              onTap: _editAccount,
-            ),
+              SoftListTile(
+                title: '退出登录',
+                icon: Icons.logout,
+                iconColor: Colors.red,
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final nav = Navigator.of(context);
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('退出登录'),
+                      content: const Text('确定退出当前账号？'),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('取消')),
+                        FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('退出')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) {
+                    nav.popUntil((r) => r.isFirst);
+                    ref.read(authControllerProvider.notifier).logout();
+                    messenger.showSnackBar(
+                        const SnackBar(content: Text('已退出登录')));
+                  }
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          const Text('分类与标签', style: TextStyle(fontSize: 12, color: Colors.grey)),
-          ListTile(
-            leading: const Icon(Icons.category_outlined),
-            title: const Text('分类管理'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('分类管理')),
-                  body: const CategoriesManagementScreen(),
+          // 数据
+          SoftGroupCard(
+            title: '数据',
+            children: [
+              SoftListTile(
+                title: '分类管理',
+                icon: Icons.category_outlined,
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('分类管理')),
+                      body: const CategoriesManagementScreen(),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.label_outline),
-            title: const Text('标签管理'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => Scaffold(
-                  appBar: AppBar(title: const Text('标签管理')),
-                  body: const TagsManagementScreen(),
+              SoftListTile(
+                title: '标签管理',
+                icon: Icons.label_outline,
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(title: const Text('标签管理')),
+                      body: const TagsManagementScreen(),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.palette_outlined),
-            title: const Text('主题配色'),
-            subtitle: const Text('内置 8 套配色，选择即生效'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const ThemePage()),
-            ),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.backup_outlined),
-            title: const Text('备份与恢复'),
-            subtitle: const Text('自动备份 / 立即备份 / 导出到文件 / 打开备份文件夹 / 从文件恢复'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const BackupPage()),
-            ),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.delete_forever, color: Colors.red),
-            title: const Text('一键清除所有数据',
-                style: TextStyle(color: Colors.red)),
-            subtitle: const Text('删除全部账本/账户/流水/附件并重置'),
-            onTap: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              final nav = Navigator.of(context);
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('一键清除'),
-                  content: const Text('将删除全部数据（含附件文件），且无法恢复。确定继续？'),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('取消')),
-                    FilledButton(
-                        onPressed: () => Navigator.of(ctx).pop(true),
-                        child: const Text('清除')),
-                  ],
+              SoftListTile(
+                title: '备份与恢复',
+                subtitle: '自动备份 / 立即备份 / 导出到文件 / 打开备份文件夹 / 从文件恢复',
+                icon: Icons.backup_outlined,
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => const BackupPage()),
                 ),
-              );
-              if (ok == true) {
-                await WipeService(db).wipeAll();
-                ref.read(authControllerProvider.notifier).logout();
-                nav.pop();
-                messenger.showSnackBar(
-                    const SnackBar(content: Text('已清除全部数据')));
-              }
-            },
+              ),
+              SoftListTile(
+                title: '一键清除所有数据',
+                subtitle: '删除全部账本/账户/流水/附件并重置',
+                icon: Icons.delete_forever,
+                iconColor: Colors.red,
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final nav = Navigator.of(context);
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('一键清除'),
+                      content:
+                          const Text('将删除全部数据（含附件文件），且无法恢复。确定继续？'),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('取消')),
+                        FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('清除')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) {
+                    await WipeService(db).wipeAll();
+                    ref.read(authControllerProvider.notifier).logout();
+                    nav.pop();
+                    messenger.showSnackBar(
+                        const SnackBar(content: Text('已清除全部数据')));
+                  }
+                },
+              ),
+            ],
           ),
-          const Divider(),
-          const Text('账户', style: TextStyle(fontSize: 12, color: Colors.grey)),
-          ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text('退出登录', style: TextStyle(color: Colors.red)),
-            onTap: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              final nav = Navigator.of(context);
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (ctx) => AlertDialog(
-                  title: const Text('退出登录'),
-                  content: const Text('确定退出当前账号？'),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('取消')),
-                    FilledButton(
-                        onPressed: () => Navigator.of(ctx).pop(true),
-                        child: const Text('退出')),
-                  ],
-                ),
-              );
-              if (ok == true) {
-                nav.popUntil((r) => r.isFirst);
-                ref.read(authControllerProvider.notifier).logout();
-                messenger.showSnackBar(const SnackBar(content: Text('已退出登录')));
-              }
-            },
+          // 外观
+          SoftGroupCard(
+            title: '外观',
+            children: [_themePicker()],
           ),
         ],
       ),

@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'journals_controller.dart';
 import 'journals_providers.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import '../accounts/accounts_providers.dart';
 import '../transactions/transactions_providers.dart';
 import '../budgets/budgets_providers.dart';
@@ -21,85 +24,113 @@ class JournalsManagementScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('账本管理')),
       body: journals.isEmpty
-          ? const Center(child: Text('暂无账本'))
-          : ListView.separated(
-              padding: const EdgeInsets.all(8),
-              itemCount: journals.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final j = journals[index];
-                return ListTile(
-                  leading: Text(j.icon, style: const TextStyle(fontSize: 24)),
-                  title: Text(j.name),
-                  subtitle: Text([
-                    if (j.isDefault) '默认',
-                    if (j.id == currentId) '当前',
-                  ].join(' · ')),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (j.id != currentId)
-                        IconButton(
-                          tooltip: '切换当前',
-                          icon: const Icon(Icons.swap_horiz),
-                          onPressed: () async {
-                            controller.setCurrentJournal(j.id);
-                            final messenger = ScaffoldMessenger.of(context);
-                            await ref.read(journalsControllerProvider.notifier).load();
-                            await ref.read(accountsControllerProvider.notifier).load();
-                            await ref.read(transactionsControllerProvider.notifier).load();
-                            await ref.read(budgetsControllerProvider.notifier).load();
-                            await ref.read(goalsControllerProvider.notifier).load();
-                            await ref.read(categoriesControllerProvider.notifier).load();
-                            messenger.showSnackBar(
-                                SnackBar(content: Text('已切换到「${j.name}」')));
-                          },
-                        ),
-                      IconButton(
-                        tooltip: '编辑',
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () => showDialog<void>(
-                          context: context,
-                          builder: (_) =>
-                              JournalEditDialog(controller: controller, journal: j),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: '删除',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          final ok = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('删除账本'),
-                              content: Text('确定删除账本「${j.name}」？有流水的账本无法删除。'),
-                              actions: [
-                                TextButton(
-                                    onPressed: () => Navigator.of(ctx).pop(false),
-                                    child: const Text('取消')),
-                                FilledButton(
-                                    onPressed: () => Navigator.of(ctx).pop(true),
-                                    child: const Text('删除')),
-                              ],
+          ? const Center(
+              child: EmptyState(
+                icon: Icons.menu_book_outlined,
+                title: '暂无账本',
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                SoftGroupCard(
+                  title: '账本',
+                  children: [
+                    for (final j in journals)
+                      SoftListTile(
+                        leading:
+                            Text(j.icon, style: const TextStyle(fontSize: 24)),
+                        title: j.name,
+                        subtitle: [
+                          if (j.isDefault) '默认',
+                          if (j.id == currentId) '当前',
+                        ].join(' · '),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (j.id != currentId)
+                              IconButton(
+                                tooltip: '切换当前',
+                                icon: const Icon(Icons.swap_horiz),
+                                onPressed: () async {
+                                  controller.setCurrentJournal(j.id);
+                                  final messenger =
+                                      ScaffoldMessenger.of(context);
+                                  await ref
+                                      .read(journalsControllerProvider.notifier)
+                                      .load();
+                                  await ref
+                                      .read(accountsControllerProvider.notifier)
+                                      .load();
+                                  await ref
+                                      .read(transactionsControllerProvider
+                                          .notifier)
+                                      .load();
+                                  await ref
+                                      .read(budgetsControllerProvider.notifier)
+                                      .load();
+                                  await ref
+                                      .read(goalsControllerProvider.notifier)
+                                      .load();
+                                  await ref
+                                      .read(categoriesControllerProvider
+                                          .notifier)
+                                      .load();
+                                  messenger.showSnackBar(SnackBar(
+                                      content: Text('已切换到「${j.name}」')));
+                                },
+                              ),
+                            IconButton(
+                              tooltip: '编辑',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => showDialog<void>(
+                                context: context,
+                                builder: (_) => JournalEditDialog(
+                                    controller: controller, journal: j),
+                              ),
                             ),
-                          );
-                          if (ok == true) {
-                            try {
-                              await controller.delete(j.id);
-                              messenger.showSnackBar(
-                                  SnackBar(content: Text('已删除「${j.name}」')));
-                            } on StateError catch (e) {
-                              messenger.showSnackBar(
-                                  SnackBar(content: Text(e.message)));
-                            }
-                          }
-                        },
+                            IconButton(
+                              tooltip: '删除',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () async {
+                                final messenger =
+                                    ScaffoldMessenger.of(context);
+                                final ok = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    title: const Text('删除账本'),
+                                    content: Text(
+                                        '确定删除账本「${j.name}」？有流水的账本无法删除。'),
+                                    actions: [
+                                      TextButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(false),
+                                          child: const Text('取消')),
+                                      FilledButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(true),
+                                          child: const Text('删除')),
+                                    ],
+                                  ),
+                                );
+                                if (ok == true) {
+                                  try {
+                                    await controller.delete(j.id);
+                                    messenger.showSnackBar(SnackBar(
+                                        content: Text('已删除「${j.name}」')));
+                                  } on StateError catch (e) {
+                                    messenger.showSnackBar(
+                                        SnackBar(content: Text(e.message)));
+                                  }
+                                }
+                              },
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                );
-              },
+                  ],
+                ),
+              ],
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showDialog<void>(
@@ -188,14 +219,13 @@ class _JournalEditDialogState extends ConsumerState<JournalEditDialog> {
           children: [
             TextFormField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(
-                  labelText: '名称', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: '名称'),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _iconCtrl,
-              decoration: const InputDecoration(
-                  labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+              decoration:
+                  const InputDecoration(labelText: '图标（Emoji，可选）'),
             ),
           ],
         ),

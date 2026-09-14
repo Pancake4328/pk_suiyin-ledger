@@ -4,6 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_button.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import '../transactions/tx_detail_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 import '../transactions/transactions_providers.dart';
@@ -55,7 +60,12 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
     if (account == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('账户')),
-        body: const Center(child: Text('账户不存在')),
+        body: const Center(
+          child: EmptyState(
+            icon: Icons.account_circle_outlined,
+            title: '账户不存在',
+          ),
+        ),
       );
     }
     final txs = ref.watch(transactionsControllerProvider);
@@ -130,16 +140,14 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: [
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: false, label: Text('支出')),
-                    ButtonSegment(value: true, label: Text('收入')),
-                  ],
-                  selected: {_showIncome},
-                  onSelectionChanged: (s) =>
-                      setState(() => _showIncome = s.first),
+                Expanded(
+                  child: PillTabs(
+                    items: const ['支出', '收入'],
+                    selectedIndex: _showIncome ? 1 : 0,
+                    onChanged: (i) => setState(() => _showIncome = i == 1),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 12),
                 Text(_showIncome ? '近 12 月收入' : '近 12 月支出',
                     style: Theme.of(context).textTheme.bodySmall),
               ],
@@ -209,44 +217,47 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           // 本账户流水
           Expanded(
             child: accountTxs.isEmpty
-                ? const Center(child: Text('本账户暂无流水'))
+                ? const Center(
+                    child: EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: '本账户暂无流水',
+                    ),
+                  )
                 : ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                     children: [
                       for (final day in byDay.keys) ...[
                         DayGroupHeader(
                           day: day,
                           totalText: _txDayTotal(byDay[day]!),
                         ),
-                        for (final t in byDay[day]!)
-                          Card(
-                            margin: const EdgeInsets.fromLTRB(12, 2, 12, 4),
-                            child: ListTile(
-                              dense: true,
-                              leading: Text(_txIcon(t.type),
-                                  style: const TextStyle(fontSize: 18)),
-                              title: Text(
-                                (t.type == 'transfer_out' ||
+                        SoftGroupCard(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          children: [
+                            for (final t in byDay[day]!)
+                              SoftListTile(
+                                dense: true,
+                                leading: Text(_txIcon(t.type),
+                                    style: const TextStyle(fontSize: 18)),
+                                title: (t.type == 'transfer_out' ||
                                         t.type == 'transfer_in')
                                     ? '转账'
                                     : (_categoryNameOf(t.categoryId) ??
-                                        (t.note.isNotEmpty ? t.note : '未分类')),
+                                        (t.note.isNotEmpty
+                                            ? t.note
+                                            : '未分类')),
+                                subtitle:
+                                    DateFormat('HH:mm').format(t.datetime),
+                                trailingText:
+                                    _txSign(t.type) + formatFen(t.amount),
+                                trailingTextColor: _txColor(t.type),
+                                onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            TxDetailScreen(brief: t))),
                               ),
-                              subtitle: Text(
-                                  DateFormat('HH:mm').format(t.datetime)),
-                              trailing: Text(
-                                _txSign(t.type) + formatFen(t.amount),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: _txColor(t.type),
-                                ),
-                              ),
-                              onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          TxDetailScreen(brief: t))),
-                            ),
-                          ),
+                          ],
+                        ),
                       ],
                     ],
                   ),
@@ -257,31 +268,39 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: SoftButton(
+                    label: '编辑',
+                    icon: Icons.edit,
+                    variant: SoftButtonVariant.secondary,
+                    expand: true,
                     onPressed: () => showDialog<void>(
                       context: context,
                       builder: (_) => AccountEditDialog(account: account),
                     ),
-                    icon: const Icon(Icons.edit, size: 18),
-                    label: const Text('编辑'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: SoftButton(
+                    label: '调账',
+                    icon: Icons.repeat,
+                    variant: SoftButtonVariant.secondary,
+                    expand: true,
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) =>
                             const QuickEntryScreen(initialType: 'adjust'),
                       ),
                     ),
-                    icon: const Icon(Icons.repeat, size: 18),
-                    label: const Text('调账'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: SoftButton(
+                    label: '删除',
+                    icon: Icons.delete_outline,
+                    variant: SoftButtonVariant.danger,
+                    expand: true,
                     onPressed: () async {
                       final ok = await showDialog<bool>(
                         context: context,
@@ -312,10 +331,6 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                         }
                       }
                     },
-                    icon: const Icon(Icons.delete_outline,
-                        size: 18, color: Colors.red),
-                    label: const Text('删除',
-                        style: TextStyle(color: Colors.red)),
                   ),
                 ),
               ],

@@ -11,9 +11,17 @@ import '../budgets/budgets_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
+import '../accounts/accounts_controller.dart';
+import '../../shared/app_theme.dart';
+import '../../shared/back_exit_guard.dart';
+import '../../shared/ui/amount_text.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/picker_row.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_button.dart';
+import '../../shared/ui/tag_pill.dart';
 import 'attachment_store.dart';
 import 'transactions_providers.dart';
-import '../../shared/back_exit_guard.dart';
 
 int? _parseYuanToFen(String text) {
   final value = double.tryParse(text.trim());
@@ -58,12 +66,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     'adjust': ('调账', Icons.repeat, '余额调整（入口在资产页）'),
   };
 
-  /// 记账页类型卡片只显示前三项（调账隐藏，入口在资产页二级页）。
-  static const _typeCardOrder = [
-    ('expense', '支出', Icons.south_west, '记录花销，计入支出分类'),
-    ('income', '收入', Icons.north_east, '记录进账，计入收入分类'),
-    ('transfer', '转账', Icons.swap_horiz, '从一个账户转到另一个账户'),
-  ];
+  /// 类型选择顺序（与 _typeMeta 一一对应）。
+  static const _typeOrder = ['expense', 'income', 'transfer', 'adjust'];
 
   @override
   void initState() {
@@ -89,9 +93,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   }
 
   List<Category> _allOf(CategoryNode node) => [
-        node.category,
-        ...node.children.expand((c) => _allOf(c)),
-      ];
+    node.category,
+    ...node.children.expand((c) => _allOf(c)),
+  ];
 
   String get _typeLabel => _typeMeta[_type]!.$1;
 
@@ -109,8 +113,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final journalId =
-        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    final journalId = ref
+        .read(journalsControllerProvider.notifier)
+        .currentJournalId;
     if (journalId == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('当前没有账本')));
@@ -121,18 +126,18 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       final fromId = _fromAccountId;
       final toId = _toAccountId;
       if (fromId == null || toId == null) {
-        messenger.showSnackBar(
-            const SnackBar(content: Text('请选择转出与转入账户')));
+        messenger.showSnackBar(const SnackBar(content: Text('请选择转出与转入账户')));
         return;
       }
       if (fromId == toId) {
-        messenger.showSnackBar(
-            const SnackBar(content: Text('转出与转入账户不能相同')));
+        messenger.showSnackBar(const SnackBar(content: Text('转出与转入账户不能相同')));
         return;
       }
       setState(() => _submitting = true);
       try {
-        await ref.read(transactionsControllerProvider.notifier).transfer(
+        await ref
+            .read(transactionsControllerProvider.notifier)
+            .transfer(
               journalId: journalId,
               fromAccountId: fromId,
               toAccountId: toId,
@@ -159,7 +164,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     if (accountId == null) return;
     setState(() => _submitting = true);
     try {
-      final tx = await ref.read(transactionsControllerProvider.notifier).add(
+      final tx = await ref
+          .read(transactionsControllerProvider.notifier)
+          .add(
             journalId: journalId,
             accountId: accountId,
             type: _type,
@@ -167,8 +174,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             categoryId: _type == 'adjust' ? null : _categoryId,
             datetime: _selectedDate,
             note: _noteCtrl.text.trim(),
-            tagIds:
-                _selectedTagIds.isEmpty ? null : _selectedTagIds.toList(),
+            tagIds: _selectedTagIds.isEmpty ? null : _selectedTagIds.toList(),
           );
       for (final att in _pendingAttachments) {
         await _attachmentStore!.attachToTx(att.id, tx.id);
@@ -207,23 +213,29 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               controller: nameCtrl,
               autofocus: true,
               decoration: const InputDecoration(
-                  labelText: '名称', border: OutlineInputBorder()),
+                labelText: '名称',
+                border: OutlineInputBorder(),
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: iconCtrl,
               decoration: const InputDecoration(
-                  labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+                labelText: '图标（Emoji，可选）',
+                border: OutlineInputBorder(),
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消')),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
-              child: const Text('创建')),
+            onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
+            child: const Text('创建'),
+          ),
         ],
       ),
     );
@@ -231,8 +243,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     iconCtrl.dispose();
     if (created == null || created.isEmpty || !mounted) return;
     try {
-      final journalId =
-          ref.read(journalsControllerProvider.notifier).currentJournalId;
+      final journalId = ref
+          .read(journalsControllerProvider.notifier)
+          .currentJournalId;
       if (journalId == null) {
         messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
         return;
@@ -313,167 +326,334 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         }
         ScaffoldMessenger.of(context)
           ..clearSnackBars()
-          ..showSnackBar(const SnackBar(
-            content: Text('再按一次返回退出应用'),
-            duration: Duration(seconds: 2),
-          ));
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('再按一次返回退出应用'),
+              duration: Duration(seconds: 2),
+            ),
+          );
       },
       child: Scaffold(
         appBar: AppBar(
-        leading: _step > 0
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => setState(() => _step =
-                    _step == 2 && _type != 'adjust' ? 1 : 0),
-              )
-            : null,
-        title: Text(_step == 0 ? '记一笔' : (_step == 1 ? '选择分类' : '记一笔')),
-      ),
-      body: switch (_step) {
-        0 => _buildTypeStep(context),
-        1 => _buildCategoryStep(context),
-        _ => _buildFormStep(context),
-      },
+          leading: _step > 0
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: () => setState(
+                    () => _step = _step == 2 && _type != 'adjust' ? 1 : 0,
+                  ),
+                )
+              : null,
+          title: Text(_step == 0 ? '记一笔' : (_step == 1 ? '选择分类' : '记一笔')),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: _buildStepBar(),
+            ),
+            const SizedBox(height: 4),
+            Expanded(
+              child: switch (_step) {
+                0 => _buildTypeStep(context),
+                1 => _buildCategoryStep(context),
+                _ => _buildFormStep(context),
+              },
+            ),
+          ],
+        ),
       ),
     );
+  }
+
+  /// 现代步骤条：三圆点（当前实心 / 已完成描边 / 未到浅灰）+ 当前步骤标题与副说明。
+  Widget _buildStepBar() {
+    final scheme = Theme.of(context).colorScheme;
+    const titles = ['选择类型', '选择分类', '填写信息'];
+    final categories = _categoriesOf(_type);
+    final subtitles = [
+      _typeMeta[_type]!.$3,
+      '$_typeLabel · ${categories.length} 个分类',
+      '填写金额与账户',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            for (var i = 0; i < 3; i++) ...[
+              _stepDot(i, scheme),
+              if (i != 2)
+                Expanded(
+                  child: Container(
+                    height: 2,
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    color: i < _step ? scheme.primary : AppTokens.hairline,
+                  ),
+                ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(titles[_step], style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 2),
+        Text(
+          subtitles[_step],
+          style: const TextStyle(fontSize: 12.5, color: AppTokens.textTertiary),
+        ),
+      ],
+    );
+  }
+
+  Widget _stepDot(int i, ColorScheme scheme) {
+    if (i == _step) {
+      return Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: scheme.primary,
+          shape: BoxShape.circle,
+        ),
+      );
+    }
+    if (i < _step) {
+      return Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: scheme.primary, width: 2),
+        ),
+      );
+    }
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: const BoxDecoration(
+        color: AppTokens.surfaceSunk,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  void _onTypeChanged(int index) {
+    final key = _typeOrder[index];
+    setState(() {
+      _type = key;
+      _categoryId = null;
+      _step = (key == 'transfer' || key == 'adjust') ? 2 : 1;
+    });
   }
 
   Widget _buildTypeStep(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        for (final (key, label, icon, desc) in _typeCardOrder)
-          Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: ListTile(
-              leading: Icon(icon, size: 28, color: _typeColor(key)),
-              title: Text(label,
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(desc),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => setState(() {
-                _type = key;
-                _categoryId = null;
-                _step = key == 'transfer' ? 2 : 1;
-              }),
-            ),
+        SectionCard(
+          title: '记账类型',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PillTabs(
+                items: [for (final key in _typeOrder) _typeMeta[key]!.$1],
+                selectedIndex: _typeOrder.indexOf(_type),
+                onChanged: _onTypeChanged,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Icon(
+                    _typeMeta[_type]!.$2,
+                    size: 18,
+                    color: _typeColor(_type),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _typeMeta[_type]!.$3,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
+        ),
       ],
     );
   }
 
   Color _typeColor(String type) => switch (type) {
-        'expense' => Colors.red,
-        'income' => Colors.green,
-        'transfer' => Colors.blue,
-        _ => Colors.orange,
-      };
+    'expense' => Colors.red,
+    'income' => Colors.green,
+    'transfer' => Colors.blue,
+    _ => Colors.orange,
+  };
 
   Widget _buildCategoryStep(BuildContext context) {
     final categories = _categoriesOf(_type);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Row(
-            children: [
-              Chip(label: Text('类型：$_typeLabel')),
-              const Spacer(),
-              Text('${categories.length} 个分类',
-                  style: Theme.of(context).textTheme.bodySmall),
-            ],
+    if (categories.isEmpty) {
+      return Center(
+        child: EmptyState(
+          icon: Icons.category_outlined,
+          title: '该类型暂无分类',
+          action: SoftButton(
+            label: '新建分类',
+            icon: Icons.add_circle_outline,
+            variant: SoftButtonVariant.secondary,
+            onPressed: _createCategory,
           ),
         ),
-        Expanded(
-          child: categories.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text('该类型暂无分类'),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        onPressed: _createCategory,
-                        icon:
-                            const Icon(Icons.add_circle_outline, color: Colors.teal),
-                        label: const Text('新建分类'),
-                      ),
-                    ],
+      );
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const spacing = 8.0;
+          final itemWidth = (constraints.maxWidth - spacing * 3) / 4;
+          return Align(
+            alignment: Alignment.topLeft,
+            child: Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (final c in categories)
+                  _categoryTile(
+                    width: itemWidth,
+                    label: c.name,
+                    emoji: c.icon,
+                    selected: _categoryId == c.id,
+                    onTap: () => setState(() {
+                      _categoryId = c.id;
+                      _step = 2;
+                    }),
                   ),
-                )
-              : SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final c in categories)
-                          SizedBox(
-                            width: 78,
-                            height: 62,
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 6),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12)),
-                              ),
-                              onPressed: () => setState(() {
-                                _categoryId = c.id;
-                                _step = 2;
-                              }),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(c.icon,
-                                      style: const TextStyle(fontSize: 18)),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    c.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        SizedBox(
-                          width: 78,
-                          height: 62,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 4, vertical: 6),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onPressed: _createCategory,
-                            child: const Column(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.add_circle_outline,
-                                    color: Colors.teal, size: 18),
-                                SizedBox(height: 2),
-                                Text('新建分类',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                _categoryTile(
+                  width: itemWidth,
+                  label: '新建分类',
+                  icon: Icons.add_circle_outline,
+                  selected: false,
+                  onTap: _createCategory,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// 分类网格单元：圆角 12 方块，选中主色淡底 + 主色描边。
+  Widget _categoryTile({
+    required double width,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    String? emoji,
+    IconData? icon,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: width,
+      height: 56,
+      child: Material(
+        color: selected
+            ? scheme.primary.withValues(alpha: 0.12)
+            : AppTokens.surfaceSunk,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? scheme.primary : Colors.transparent,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (emoji != null)
+                  Text(emoji, style: const TextStyle(fontSize: 20))
+                else
+                  Icon(icon, size: 20, color: AppTokens.textSecondary),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? scheme.primary : AppTokens.textSecondary,
                   ),
                 ),
+              ],
+            ),
+          ),
         ),
-      ],
+      ),
+    );
+  }
+
+  /// 账户选择：PickerRow + 底部弹层；沿用原下拉的校验文案。
+  Widget _buildAccountPicker({
+    required String label,
+    required String errorText,
+    required int? value,
+    required List<AccountBrief> accounts,
+    required ValueChanged<int> onChanged,
+  }) {
+    return FormField<int>(
+      initialValue: value,
+      validator: (v) => v == null ? errorText : null,
+      builder: (field) {
+        final selectedName = accounts
+            .where((a) => a.id == field.value)
+            .map((a) => a.name)
+            .firstOrNull;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PickerRow(
+              label: label,
+              value: selectedName,
+              placeholder: '请选择',
+              onTap: () async {
+                final picked = await showSoftPickerSheet<int>(
+                  context: context,
+                  title: label,
+                  current: field.value,
+                  options: [
+                    for (final a in accounts)
+                      SoftPickerOption(
+                        value: a.id,
+                        label: a.name,
+                        icon: Icons.account_balance_wallet_outlined,
+                      ),
+                  ],
+                );
+                if (picked == null) return;
+                field.didChange(picked);
+                onChanged(picked);
+              },
+            ),
+            if (field.hasError)
+              Padding(
+                padding: const EdgeInsets.only(left: 16, top: 4),
+                child: Text(
+                  field.errorText!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -499,20 +679,31 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              isTransfer
-                  ? '转账'
-                  : '$_typeLabel · ${categoryName ?? '未选分类'}',
+              isTransfer ? '转账' : '$_typeLabel · ${categoryName ?? '未选分类'}',
               style: TextStyle(
-                  color: _typeColor(_type), fontWeight: FontWeight.w600),
+                color: _typeColor(_type),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: 16),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _amountCtrl,
+            builder: (context, value, child) {
+              final text = value.text.trim();
+              return AmountText(
+                text.isEmpty ? '¥0.00' : '¥$text',
+                size: AmountSize.hero,
+                color: Theme.of(context).colorScheme.primary,
+              );
+            },
+          ),
+          const SizedBox(height: 6),
           TextFormField(
             controller: _amountCtrl,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration:
-                const InputDecoration(labelText: '金额（元）', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: '金额（元）'),
             validator: (value) {
               final fen = _parseYuanToFen(value ?? '');
               if (fen == null) return '请输入有效金额';
@@ -536,17 +727,17 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     if (picked != null && mounted) {
                       setState(() {
                         _selectedDate = DateTime(
-                            picked.year,
-                            picked.month,
-                            picked.day,
-                            _selectedDate.hour,
-                            _selectedDate.minute);
+                          picked.year,
+                          picked.month,
+                          picked.day,
+                          _selectedDate.hour,
+                          _selectedDate.minute,
+                        );
                       });
                     }
                   },
                   child: InputDecorator(
-                    decoration: const InputDecoration(
-                        labelText: '日期', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: '日期'),
                     child: Text(
                       DateFormat('yyyy-MM-dd').format(_selectedDate),
                       style: const TextStyle(fontSize: 14),
@@ -561,8 +752,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     final picked = await showTimePicker(
                       context: context,
                       initialTime: TimeOfDay(
-                          hour: _selectedDate.hour,
-                          minute: _selectedDate.minute),
+                        hour: _selectedDate.hour,
+                        minute: _selectedDate.minute,
+                      ),
                       builder: (ctx, child) => MediaQuery(
                         data: MediaQuery.of(ctx)
                             .copyWith(alwaysUse24HourFormat: true),
@@ -572,17 +764,17 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     if (picked != null && mounted) {
                       setState(() {
                         _selectedDate = DateTime(
-                            _selectedDate.year,
-                            _selectedDate.month,
-                            _selectedDate.day,
-                            picked.hour,
-                            picked.minute);
+                          _selectedDate.year,
+                          _selectedDate.month,
+                          _selectedDate.day,
+                          picked.hour,
+                          picked.minute,
+                        );
                       });
                     }
                   },
                   child: InputDecorator(
-                    decoration: const InputDecoration(
-                        labelText: '时间', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(labelText: '时间'),
                     child: Text(
                       DateFormat('HH:mm').format(_selectedDate),
                       style: const TextStyle(fontSize: 14),
@@ -594,54 +786,43 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           ),
           const SizedBox(height: 16),
           if (isTransfer) ...[
-            DropdownButtonFormField<int>(
-              initialValue: _fromAccountId,
-              decoration:
-                  const InputDecoration(labelText: '转出账户', border: OutlineInputBorder()),
-              items: [
-                for (final a in activeAccounts)
-                  DropdownMenuItem(value: a.id, child: Text(a.name)),
-              ],
-              onChanged: (value) => setState(() => _fromAccountId = value),
-              validator: (value) => value == null ? '请选择转出账户' : null,
+            _buildAccountPicker(
+              label: '转出账户',
+              errorText: '请选择转出账户',
+              value: _fromAccountId,
+              accounts: activeAccounts,
+              onChanged: (v) => setState(() => _fromAccountId = v),
             ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<int>(
-              initialValue: _toAccountId,
-              decoration:
-                  const InputDecoration(labelText: '转入账户', border: OutlineInputBorder()),
-              items: [
-                for (final a in activeAccounts)
-                  DropdownMenuItem(value: a.id, child: Text(a.name)),
-              ],
-              onChanged: (value) => setState(() => _toAccountId = value),
-              validator: (value) => value == null ? '请选择转入账户' : null,
+            const SizedBox(height: 12),
+            _buildAccountPicker(
+              label: '转入账户',
+              errorText: '请选择转入账户',
+              value: _toAccountId,
+              accounts: activeAccounts,
+              onChanged: (v) => setState(() => _toAccountId = v),
             ),
           ] else ...[
-            DropdownButtonFormField<int>(
-              initialValue: _accountId,
-              decoration:
-                  const InputDecoration(labelText: '账户', border: OutlineInputBorder()),
-              items: [
-                for (final a in activeAccounts)
-                  DropdownMenuItem(value: a.id, child: Text(a.name)),
-              ],
-              onChanged: (value) => setState(() => _accountId = value),
-              validator: (value) => value == null ? '请选择账户' : null,
+            _buildAccountPicker(
+              label: '账户',
+              errorText: '请选择账户',
+              value: _accountId,
+              accounts: activeAccounts,
+              onChanged: (v) => setState(() => _accountId = v),
             ),
           ],
           if (!isTransfer) ...[
             const SizedBox(height: 16),
             TextFormField(
               controller: _noteCtrl,
-              decoration:
-                  const InputDecoration(labelText: '备注（可选）', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: '备注（可选）'),
             ),
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: Text('标签（可多选）',
-                  style: Theme.of(context).textTheme.bodySmall),
+              child: Text(
+                '标签（可多选）',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ),
             const SizedBox(height: 4),
             Wrap(
@@ -649,14 +830,14 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               runSpacing: 6,
               children: [
                 for (final tag in ref.watch(tagsControllerProvider))
-                  FilterChip(
-                    label: Text(tag.name),
+                  TagPill(
+                    label: tag.name,
                     selected: _selectedTagIds.contains(tag.id),
-                    onSelected: (sel) => setState(() {
-                      if (sel) {
-                        _selectedTagIds.add(tag.id);
-                      } else {
+                    onTap: () => setState(() {
+                      if (_selectedTagIds.contains(tag.id)) {
                         _selectedTagIds.remove(tag.id);
+                      } else {
+                        _selectedTagIds.add(tag.id);
                       }
                     }),
                   ),
@@ -664,13 +845,12 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             ),
           ],
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: _picking ? null : _pickAttachments,
-              icon: const Icon(Icons.attach_file, size: 18),
-              label: const Text('添加附件'),
-            ),
+          SoftButton(
+            label: '添加附件',
+            icon: Icons.attach_file,
+            variant: SoftButtonVariant.secondary,
+            expand: true,
+            onPressed: _picking ? null : _pickAttachments,
           ),
           if (_pendingAttachments.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -700,7 +880,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                           child: const CircleAvatar(
                             radius: 10,
                             backgroundColor: Colors.black54,
-                            child: Icon(Icons.close, size: 14, color: Colors.white),
+                            child: Icon(
+                              Icons.close,
+                              size: 14,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -710,15 +894,12 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          FilledButton(
+          SoftButton(
+            label: isTransfer ? '确认转账' : '保存',
+            variant: SoftButtonVariant.primary,
+            expand: true,
+            loading: _submitting,
             onPressed: _submitting ? null : _submit,
-            child: _submitting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(isTransfer ? '确认转账' : '保存'),
           ),
         ],
       ),

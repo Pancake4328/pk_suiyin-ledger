@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
 import '../transactions/transactions_providers.dart';
 
 /// 净值趋势页（T2）：近 12 个月净资产净流入累计折线（期初 0 + 逐月 income−expense 差额累计）。
@@ -36,19 +38,23 @@ class NetWorthTrendScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('净值趋势')),
       body: values.isEmpty
-          ? const Center(child: Text('暂无数据'))
+          ? const Center(
+              child: EmptyState(
+                icon: Icons.show_chart,
+                title: '暂无数据',
+              ),
+            )
           : Padding(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('近 12 月净资产累计（元）',
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text('最新：${formatFen((values.last * 100).round())}',
-                      style: Theme.of(context).textTheme.bodyMedium),
-                  const SizedBox(height: 16),
-                  SizedBox(
+              child: SectionCard(
+                title: '近 12 月净资产累计（元）',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('最新：${formatFen((values.last * 100).round())}',
+                        style: Theme.of(context).textTheme.bodyMedium),
+                    const SizedBox(height: 16),
+                    SizedBox(
                     height: 320,
                     child: LineChart(
                       LineChartData(
@@ -106,6 +112,7 @@ class NetWorthTrendScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
     );
