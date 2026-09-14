@@ -7,6 +7,7 @@ import 'src/features/auth/login_screen.dart';
 import 'src/features/shell/main_shell.dart';
 import 'src/features/settings/theme_providers.dart';
 import 'src/shared/app_theme.dart';
+import 'src/shared/app_channel.dart';
 
 class App extends ConsumerWidget {
   const App({super.key});
@@ -19,7 +20,7 @@ class App extends ConsumerWidget {
     }
     final seedKey = ref.watch(themeSeedProvider);
     return MaterialApp(
-      title: '碎银本',
+      title: AppChannel.title,
       theme: AppTheme.light(themeSeedColor(seedKey)),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('zh'), Locale('en')],

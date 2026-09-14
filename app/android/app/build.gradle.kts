@@ -29,6 +29,27 @@ android {
         versionName = flutter.versionName
     }
 
+    // 发布三渠道（用户 2026-09-14 规范）：三者是独立 App，applicationId 不同 → 安装互不覆盖
+    flavorDimensions += "channel"
+    productFlavors {
+        create("alpha") {
+            dimension = "channel"
+            applicationIdSuffix = ".alpha"
+            versionNameSuffix = "-alpha"
+            resValue("string", "app_name", "碎银本-alpha")
+        }
+        create("beta") {
+            dimension = "channel"
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            resValue("string", "app_name", "碎银本-beta")
+        }
+        create("prod") {
+            dimension = "channel"
+            resValue("string", "app_name", "碎银本")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
