@@ -7,6 +7,7 @@ import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/report_cache.dart';
 import '../../shared/trend_aggregator.dart';
+import '../../shared/ui/section_card.dart';
 
 /// 收支趋势折线图：按日/周/月粒度聚合某账本区间，绘制支出（蓝）/收入（绿）双序列折线，
 /// 顶部展示区间总支出/总收入，无数据时显示「暂无数据」。
@@ -91,82 +92,74 @@ class _TrendChartState extends ConsumerState<TrendChart> {
   Widget build(BuildContext context) {
     final journalId = widget.journalId;
     if (journalId == null) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('请先选择账本'),
-        ),
-      );
+      return const SectionCard(child: Text('请先选择账本'));
     }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '收支趋势',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            FutureBuilder<List<TrendPoint>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Text('加载失败：${snapshot.error}');
-                }
-                final points = snapshot.data;
-                if (points == null) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: CircularProgressIndicator(),
+    return SectionCard(
+      title: '收支趋势',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FutureBuilder<List<TrendPoint>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Text('加载失败：${snapshot.error}');
+              }
+              final points = snapshot.data;
+              if (points == null) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 36),
+                  child: Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.2),
                     ),
-                  );
-                }
-                if (points.every((p) => p.expense == 0 && p.income == 0)) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: Text('暂无数据')),
-                  );
-                }
-                final expense =
-                    points.fold<int>(0, (sum, p) => sum + p.expense);
-                final income =
-                    points.fold<int>(0, (sum, p) => sum + p.income);
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          '总支出 ${formatFen(expense)}',
-                          style: const TextStyle(
-                            color: Colors.blue,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '总收入 ${formatFen(income)}',
-                          style: const TextStyle(
-                            color: Colors.green,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(height: 240, child: _chart(points)),
-                    const SizedBox(height: 8),
-                    _legend(context),
-                  ],
+                  ),
                 );
-              },
-            ),
-          ],
-        ),
+              }
+              if (points.every((p) => p.expense == 0 && p.income == 0)) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: Text('暂无数据')),
+                );
+              }
+              final expense =
+                  points.fold<int>(0, (sum, p) => sum + p.expense);
+              final income =
+                  points.fold<int>(0, (sum, p) => sum + p.income);
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        '总支出 ${formatFen(expense)}',
+                        style: const TextStyle(
+                          color: Colors.blue,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '总收入 ${formatFen(income)}',
+                        style: const TextStyle(
+                          color: Colors.green,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(height: 240, child: _chart(points)),
+                  const SizedBox(height: 8),
+                  _legend(context),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
