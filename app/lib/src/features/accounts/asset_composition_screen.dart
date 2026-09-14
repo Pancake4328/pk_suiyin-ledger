@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/amount_format.dart';
 import '../../shared/labeled_pie_chart.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/section_card.dart';
 import 'accounts_providers.dart';
 
 /// 资产构成页（T2）：六类账户活跃余额占比饼图 + 图例。
@@ -35,40 +37,47 @@ class AssetCompositionScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('资产构成')),
       body: data.isEmpty
-          ? const Center(child: Text('暂无数据'))
+          ? const Center(
+              child: EmptyState(
+                icon: Icons.donut_small_outlined,
+                title: '暂无数据',
+              ),
+            )
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 图高固定；整体高度随图例行数（账户类型数）自适应
-                  LabeledPieChart(data: data, height: 220),
-                  const SizedBox(height: 8),
-                  for (final (type, name, color) in _typeOrder)
-                    if ((sums[type] ?? 0) != 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration:
-                                  BoxDecoration(color: color, shape: BoxShape.circle),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(name,
-                                style: Theme.of(context).textTheme.bodyMedium),
-                            const Spacer(),
-                            Text(
-                              formatFen(((sums[type] ?? 0) * 100).round()),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                          ],
+              child: SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 图高固定；整体高度随图例行数（账户类型数）自适应
+                    LabeledPieChart(data: data, height: 220),
+                    const SizedBox(height: 8),
+                    for (final (type, name, color) in _typeOrder)
+                      if ((sums[type] ?? 0) != 0)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                    color: color, shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(name,
+                                  style: Theme.of(context).textTheme.bodyMedium),
+                              const Spacer(),
+                              Text(
+                                formatFen(((sums[type] ?? 0) * 100).round()),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                ],
+                  ],
+                ),
               ),
             ),
     );

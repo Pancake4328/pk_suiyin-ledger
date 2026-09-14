@@ -8,6 +8,7 @@ import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/amount_text.dart';
+import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
@@ -211,10 +212,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       appBar: AppBar(
         title: Text(journalName),
         actions: [
-          IconButton(
+          IconBubbleButton(
+            icon: Icons.search,
             tooltip: '搜索',
-            icon: const Icon(Icons.search),
-            onPressed: () => Navigator.of(context).push(
+            onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const SearchScreen(),
               ),
@@ -252,20 +253,20 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 child: ListView(
                   children: [
                     for (final j in journals)
-                      ListTile(
-                        leading: Icon(
-                            j.id == journalCtrl.currentJournalId
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_off,
-                            color: j.id == journalCtrl.currentJournalId
-                                ? Colors.teal
-                                : Colors.grey),
-                        title: Text(j.name),
-                        subtitle: Text(
-                            j.id == journalCtrl.currentJournalId
-                                ? '当前账本'
-                                : ''),
-                        trailing: const Icon(Icons.chevron_right),
+                      SoftListTile(
+                        title: j.name,
+                        subtitle: j.id == journalCtrl.currentJournalId
+                            ? '当前账本'
+                            : null,
+                        trailing: Icon(
+                          j.id == journalCtrl.currentJournalId
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                          color: j.id == journalCtrl.currentJournalId
+                              ? Colors.teal
+                              : Colors.grey,
+                        ),
+                        showChevron: false,
                         onTap: () async {
                           final messenger = ScaffoldMessenger.of(context);
                           try {
@@ -298,10 +299,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 ),
               ),
               const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.add_circle_outline,
-                    color: Colors.teal),
-                title: const Text('新建账本'),
+              SoftListTile(
+                icon: Icons.add_circle_outline,
+                iconColor: Colors.teal,
+                title: '新建账本',
                 onTap: _createJournal,
               ),
             ],
