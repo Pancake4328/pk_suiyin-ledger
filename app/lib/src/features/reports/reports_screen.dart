@@ -27,6 +27,10 @@ import 'category_pie_chart.dart';
 import 'category_stats_card.dart';
 import 'monthly_overview_card.dart';
 import 'trend_chart.dart';
+import '../../shared/app_theme.dart';
+import '../../shared/ui/app_scaffold.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_button.dart';
 
 /// 简易报表页：当前只展示月度收支总览卡片，后续 M2.2-M2.6 逐步加卡片。
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -170,12 +174,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       _ => '月度收支总览',
     };
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          '洞察-${_currentJournalName(journals, journalController)}',
-        ),
-        actions: [
+    const granularities = ['week', 'month', 'year', 'custom'];
+    return AppScaffold(
+      title: '洞察-${_currentJournalName(journals, journalController)}',
+      actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_upload),
             tooltip: '导入',
@@ -197,22 +199,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ],
           ),
         ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'week', label: Text('周')),
-              ButtonSegment(value: 'month', label: Text('月')),
-              ButtonSegment(value: 'year', label: Text('年')),
-              ButtonSegment(value: 'custom', label: Text('自定义')),
-            ],
-            selected: {_granularity},
-            onSelectionChanged: (s) =>
-                setState(() => _granularity = s.first),
+      children: [
+          PillTabs(
+            items: const ['周', '月', '年', '自定义'],
+            selectedIndex: granularities.indexOf(_granularity),
+            onChanged: (i) => setState(() => _granularity = granularities[i]),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
           if (_granularity == 'month')
             Row(
               children: [
@@ -382,17 +375,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ..._buildBudgetSection(context),
           
           const SizedBox(height: 8),
-          OutlinedButton.icon(
+          SoftButton(
+            label: '预算设置',
+            icon: Icons.tune,
+            variant: SoftButtonVariant.secondary,
+            expand: true,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const BudgetsManagementScreen(),
               ),
             ),
-            icon: const Icon(Icons.tune),
-            label: const Text('预算设置'),
           ),
         ],
-      ),
     );
   }
 
@@ -411,11 +405,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final budgets = ref.watch(budgetsControllerProvider);
     if (budgets.isEmpty) {
       return const [
-        Card(
-          child: Padding(
-            padding: EdgeInsets.all(12),
-            child: Text('暂无预算，可在设置/洞察右上导入后前往预算设置创建'),
-          ),
+        SectionCard(
+          child: Text('暂无预算，可在设置/洞察右上导入后前往预算设置创建'),
         ),
       ];
     }

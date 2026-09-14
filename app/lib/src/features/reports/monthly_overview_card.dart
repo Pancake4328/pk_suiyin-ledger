@@ -6,6 +6,12 @@ import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/money_aggregator.dart';
 import '../../shared/report_cache.dart';
+import '../../shared/ui/metric_grid.dart';
+import '../../shared/ui/section_card.dart';
+
+/// 支出「红」与收入「绿」（低饱和，配合浅色系主题）
+const Color _expenseColor = Color(0xFFC0654F);
+const Color _incomeColor = Color(0xFF3E9C6D);
 
 /// 月度收支总览数据（纯数据类，可测试）。
 class MonthlyOverviewData {
@@ -79,7 +85,9 @@ class MonthlyOverviewData {
   }
 }
 
-/// 月度收支总览卡片：支出 / 收入 / 结余 / 环比上月。
+/// 月度收支总览卡片：结余 / 支出 / 收入 / 环比（2×2 指标网格）。
+///
+/// UI v3：数据口径与缓存键完全不变，仅重做展示形态。
 class MonthlyOverviewCard extends ConsumerWidget {
   const MonthlyOverviewCard({
     super.key,
@@ -102,12 +110,7 @@ class MonthlyOverviewCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final journalId = this.journalId;
     if (journalId == null) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: Text('请先选择账本'),
-        ),
-      );
+      return const SectionCard(child: Text('请先选择账本'));
     }
     final db = ref.watch(databaseProvider);
     return FutureBuilder<MonthlyOverviewData>(
@@ -123,71 +126,74 @@ class MonthlyOverviewCard extends ConsumerWidget {
       ),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('加载失败：${snapshot.error}'),
-            ),
+          return SectionCard(
+            title: title,
+            child: Text('加载失败：${snapshot.error}'),
           );
         }
         final data = snapshot.data;
         if (data == null) {
-          return const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+          return SectionCard(
+            title: title,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.2),
+                ),
+              ),
             ),
           );
         }
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                _row(context, '支出', formatFen(data.expense), Colors.red),
-                _row(context, '收入', formatFen(data.income), Colors.green),
-                const Divider(height: 16),
-                _row(context, '结余', formatFen(data.balance), Colors.indigo),
-                _row(context, '环比', _momText(data), _momColor(context, data)),
-              ],
-            ),
+        return SectionCard(
+          title: title,
+          child: MetricGrid(
+            items: [
+              MetricItem(
+                label: '结余',
+                value: formatFen(data.balance),
+                valueColor: Theme.of(context).colorScheme.primary,
+                dotColor: Theme.of(context).colorScheme.primary,
+              ),
+              MetricItem(
+                label: '环比',
+                value: _momText(data),
+                valueColor: _momColor(context, data),
+                sub: data.hasMom ? '较上一周期支出' : null,
+              ),
+              MetricItem(
+                label: '支出',
+                value: formatFen(data.expense),
+                valueColor: _expenseColor,
+                dotColor: _expenseColor,
+              ),
+              MetricItem(
+                label: '收入',
+                value: formatFen(data.income),
+                valueColor: _incomeColor,
+                dotColor: _incomeColor,
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _row(BuildContext context, String label, String value, Color color) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          const Spacer(),
-          Text(
-            value,
-            style: TextStyle(fontWeight: FontWeight.w600, color: color),
-          ),
-        ],
-      ),
-    );
-  }
-
   String _momText(MonthlyOverviewData data) {
     final mom = data.momPercent;
-    if (mom == null) return '上月无支出';
+    if (mom == null) return '—';
     return mom >= 0 ? '↑$mom%' : '↓${-mom}%';
   }
 
   Color _momColor(BuildContext context, MonthlyOverviewData data) {
     final mom = data.momPercent;
-    if (mom == null) return Colors.grey;
-    return mom >= 0 ? Colors.red : Colors.green;
+    if (mom == null) {
+      return Theme.of(context).textTheme.bodySmall?.color ??
+          const Color(0xFF98A0AE);
+    }
+    return mom >= 0 ? _expenseColor : _incomeColor;
   }
 }
