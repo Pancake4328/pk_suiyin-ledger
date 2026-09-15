@@ -398,14 +398,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     final titles = isTwoStep
         ? const ['选择类型', '填写信息']
         : const ['选择类型', '选择分类', '填写信息'];
-    final categories = _categoriesOf(_type);
-    final subtitles = isTwoStep
-        ? [_typeMeta[_type]!.$3, '填写金额与账户']
-        : [
-            _typeMeta[_type]!.$3,
-            '$_typeLabel · ${categories.length} 个分类',
-            '填写金额与账户',
-          ];
     // 表单步在两步流程中是第 2 个圆点（索引 1）
     final visualStep = isTwoStep ? (_step == 2 ? 1 : 0) : _step;
     final count = titles.length;
@@ -430,11 +422,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ),
         const SizedBox(height: 12),
         Text(titles[visualStep], style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 2),
-        Text(
-          subtitles[visualStep],
-          style: const TextStyle(fontSize: 12.5, color: AppTokens.textTertiary),
-        ),
       ],
     );
   }
