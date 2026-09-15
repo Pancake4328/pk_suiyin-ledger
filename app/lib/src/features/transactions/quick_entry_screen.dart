@@ -21,7 +21,6 @@ import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
-import '../../shared/ui/soft_list_tile.dart';
 import '../../shared/ui/tag_pill.dart';
 import 'attachment_store.dart';
 import 'transactions_providers.dart';
@@ -651,66 +650,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     );
   }
 
-  /// 日期与时间合并选择：先选日期，再选时间（沿用原日期/时间选择逻辑）。
-  Future<void> _pickDateTime() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-    );
-    if (picked == null || !mounted) return;
-    setState(() {
-      _selectedDate = DateTime(
-        picked.year,
-        picked.month,
-        picked.day,
-        _selectedDate.hour,
-        _selectedDate.minute,
-      );
-    });
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: _selectedDate.hour,
-        minute: _selectedDate.minute,
-      ),
-      builder: (ctx, child) => MediaQuery(
-        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
-    );
-    if (time == null || !mounted) return;
-    setState(() {
-      _selectedDate = DateTime(
-        _selectedDate.year,
-        _selectedDate.month,
-        _selectedDate.day,
-        time.hour,
-        time.minute,
-      );
-    });
-  }
-
-  /// 表单内切换分类（沿用分类步的选中值回写）。
-  Future<void> _pickCategory(List<Category> categories) async {
-    final picked = await showSoftPickerSheet<int>(
-      context: context,
-      title: '选择分类',
-      current: _categoryId,
-      options: [
-        for (final c in categories)
-          SoftPickerOption(
-            value: c.id,
-            label: c.name,
-            icon: Icons.category_outlined,
-          ),
-      ],
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _categoryId = picked);
-  }
-
   Widget _buildFormStep(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
     final activeAccounts = accounts.where((a) => a.active).toList();
@@ -724,232 +663,236 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.all(16),
         children: [
-          SectionCard(
-            title: '金额',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: _typeColor(_type).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isTransfer
-                        ? '转账'
-                        : '$_typeLabel · ${categoryName ?? '未选分类'}',
-                    style: TextStyle(
-                      color: _typeColor(_type),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _amountCtrl,
-                  builder: (context, value, child) {
-                    final text = value.text.trim();
-                    return AmountText(
-                      text.isEmpty ? '¥0.00' : '¥$text',
-                      size: AmountSize.hero,
-                      color: Theme.of(context).colorScheme.primary,
-                    );
-                  },
-                ),
-                const SizedBox(height: 6),
-                TextFormField(
-                  controller: _amountCtrl,
-                  autofocus: true,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: '金额（元）'),
-                  validator: (value) {
-                    final fen = _parseYuanToFen(value ?? '');
-                    if (fen == null) return '请输入有效金额';
-                    if (fen <= 0) return '金额必须大于0';
-                    if (fen > 999999999) return '金额过大';
-                    return null;
-                  },
-                ),
-              ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _typeColor(_type).withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
             ),
-          ),
-          SectionCard(
-            title: '记账信息',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (isTransfer) ...[
-                  _buildAccountPicker(
-                    label: '转出账户',
-                    errorText: '请选择转出账户',
-                    value: _fromAccountId,
-                    accounts: activeAccounts,
-                    onChanged: (v) => setState(() => _fromAccountId = v),
-                  ),
-                  _buildAccountPicker(
-                    label: '转入账户',
-                    errorText: '请选择转入账户',
-                    value: _toAccountId,
-                    accounts: activeAccounts,
-                    onChanged: (v) => setState(() => _toAccountId = v),
-                  ),
-                ] else
-                  _buildAccountPicker(
-                    label: '账户',
-                    errorText: '请选择账户',
-                    value: _accountId,
-                    accounts: activeAccounts,
-                    onChanged: (v) => setState(() => _accountId = v),
-                  ),
-                PickerRow(
-                  label: '日期',
-                  value: DateFormat('yyyy-MM-dd HH:mm').format(_selectedDate),
-                  icon: Icons.event_outlined,
-                  onTap: _pickDateTime,
-                ),
-                if (!isTransfer)
-                  PickerRow(
-                    label: '分类',
-                    value: categoryName,
-                    placeholder: '请选择',
-                    icon: Icons.category_outlined,
-                    onTap: categories.isEmpty
-                        ? null
-                        : () => _pickCategory(categories),
-                  ),
-              ],
-            ),
-          ),
-          SectionCard(
-            title: '备注',
-            child: TextFormField(
-              controller: _noteCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: '备注（可选）'),
-            ),
-          ),
-          SectionCard(
-            title: '标签',
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final tag in ref.watch(tagsControllerProvider))
-                    TagPill(
-                      label: tag.name,
-                      selected: _selectedTagIds.contains(tag.id),
-                      onTap: () => setState(() {
-                        if (_selectedTagIds.contains(tag.id)) {
-                          _selectedTagIds.remove(tag.id);
-                        } else {
-                          _selectedTagIds.add(tag.id);
-                        }
-                      }),
-                    ),
-                ],
+            child: Text(
+              isTransfer ? '转账' : '$_typeLabel · ${categoryName ?? '未选分类'}',
+              style: TextStyle(
+                color: _typeColor(_type),
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          SectionCard(
-            title: '来源',
-            child: SoftListTile(
-              title: '来源',
-              icon: Icons.autorenew,
-              trailingText: '手动',
-              dense: true,
-              subtitle: '保存后可在流水详情中设置「周期」自动生成',
-            ),
+          const SizedBox(height: 16),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _amountCtrl,
+            builder: (context, value, child) {
+              final text = value.text.trim();
+              return AmountText(
+                text.isEmpty ? '¥0.00' : '¥$text',
+                size: AmountSize.hero,
+                color: Theme.of(context).colorScheme.primary,
+              );
+            },
           ),
-          SectionCard(
-            title: '附件',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_pendingAttachments.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final att in _pendingAttachments)
-                        Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.memory(
-                                att.data ?? Uint8List(0),
-                                width: 72,
-                                height: 72,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    const SizedBox(width: 72, height: 72),
-                              ),
-                            ),
-                            Positioned(
-                              top: 0,
-                              right: 0,
-                              child: InkWell(
-                                onTap: () => _removeAttachment(att),
-                                child: const CircleAvatar(
-                                  radius: 10,
-                                  backgroundColor: Colors.black54,
-                                  child: Icon(
-                                    Icons.close,
-                                    size: 14,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                SoftButton(
-                  label: '添加附件',
-                  icon: Icons.attach_file,
-                  variant: SoftButtonVariant.secondary,
-                  expand: true,
-                  onPressed: _picking ? null : _pickAttachments,
-                ),
-              ],
-            ),
+          const SizedBox(height: 6),
+          TextFormField(
+            controller: _amountCtrl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: '金额（元）'),
+            validator: (value) {
+              final fen = _parseYuanToFen(value ?? '');
+              if (fen == null) return '请输入有效金额';
+              if (fen <= 0) return '金额必须大于0';
+              if (fen > 999999999) return '金额过大';
+              return null;
+            },
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: SoftButton(
-                  label: '上一步',
-                  variant: SoftButtonVariant.secondary,
-                  expand: true,
-                  onPressed: _submitting
-                      ? null
-                      : () => setState(
-                            () => _step =
-                                _step == 2 && _type != 'adjust' ? 1 : 0,
-                          ),
+                child: InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _selectedDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2100),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _selectedDate = DateTime(
+                          picked.year,
+                          picked.month,
+                          picked.day,
+                          _selectedDate.hour,
+                          _selectedDate.minute,
+                        );
+                      });
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(labelText: '日期'),
+                    child: Text(
+                      DateFormat('yyyy-MM-dd').format(_selectedDate),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: SoftButton(
-                  label: isTransfer ? '确认转账' : '保存',
-                  variant: SoftButtonVariant.primary,
-                  expand: true,
-                  loading: _submitting,
-                  onPressed: _submitting ? null : _submit,
+                child: InkWell(
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay(
+                        hour: _selectedDate.hour,
+                        minute: _selectedDate.minute,
+                      ),
+                      builder: (ctx, child) => MediaQuery(
+                        data: MediaQuery.of(ctx)
+                            .copyWith(alwaysUse24HourFormat: true),
+                        child: child!,
+                      ),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() {
+                        _selectedDate = DateTime(
+                          _selectedDate.year,
+                          _selectedDate.month,
+                          _selectedDate.day,
+                          picked.hour,
+                          picked.minute,
+                        );
+                      });
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(labelText: '时间'),
+                    child: Text(
+                      DateFormat('HH:mm').format(_selectedDate),
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 16),
+          if (isTransfer) ...[
+            _buildAccountPicker(
+              label: '转出账户',
+              errorText: '请选择转出账户',
+              value: _fromAccountId,
+              accounts: activeAccounts,
+              onChanged: (v) => setState(() => _fromAccountId = v),
+            ),
+            const SizedBox(height: 12),
+            _buildAccountPicker(
+              label: '转入账户',
+              errorText: '请选择转入账户',
+              value: _toAccountId,
+              accounts: activeAccounts,
+              onChanged: (v) => setState(() => _toAccountId = v),
+            ),
+          ] else ...[
+            _buildAccountPicker(
+              label: '账户',
+              errorText: '请选择账户',
+              value: _accountId,
+              accounts: activeAccounts,
+              onChanged: (v) => setState(() => _accountId = v),
+            ),
+          ],
+          if (!isTransfer) ...[
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _noteCtrl,
+              decoration: const InputDecoration(labelText: '备注（可选）'),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '标签（可多选）',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final tag in ref.watch(tagsControllerProvider))
+                  TagPill(
+                    label: tag.name,
+                    selected: _selectedTagIds.contains(tag.id),
+                    onTap: () => setState(() {
+                      if (_selectedTagIds.contains(tag.id)) {
+                        _selectedTagIds.remove(tag.id);
+                      } else {
+                        _selectedTagIds.add(tag.id);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          SoftButton(
+            label: '添加附件',
+            icon: Icons.attach_file,
+            variant: SoftButtonVariant.secondary,
+            expand: true,
+            onPressed: _picking ? null : _pickAttachments,
+          ),
+          if (_pendingAttachments.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final att in _pendingAttachments)
+                  Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(
+                          att.data ?? Uint8List(0),
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) =>
+                              const SizedBox(width: 72, height: 72),
+                        ),
+                      ),
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: InkWell(
+                          onTap: () => _removeAttachment(att),
+                          child: const CircleAvatar(
+                            radius: 10,
+                            backgroundColor: Colors.black54,
+                            child: Icon(
+                              Icons.close,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 24),
+          SoftButton(
+            label: isTransfer ? '确认转账' : '保存',
+            variant: SoftButtonVariant.primary,
+            expand: true,
+            loading: _submitting,
+            onPressed: _submitting ? null : _submit,
           ),
         ],
       ),

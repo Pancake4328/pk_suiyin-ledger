@@ -62,7 +62,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('极小扇区与中心实心圆（十五期 F7/F8）', () {
+  group('极小扇区文字标签（十六期 F3：恢复全部标注）', () {
     final data = <({String name, double value, Color color})>[
       (name: '餐饮', value: 3000, color: const Color(0xFFF44336)),
       (name: '交通', value: 2500, color: const Color(0xFFFF9800)),
@@ -76,27 +76,19 @@ void main() {
       (name: '其他', value: 20, color: const Color(0xFF607D8B)), // 0.2%
     ];
 
-    test('占比 < 1% 的弧不显示文字（3 条），其余 7 条照常标注', () {
+    test('所有弧均显示文字标签（含 0.0x% 的极小扇区）', () {
       final arcs = buildPieArcs(data);
       expect(arcs.length, 10);
-      expect(arcs.where((a) => a.showLabel).length, 7);
-      expect(arcs.where((a) => !a.showLabel).length, 3);
-      // 恰好 1.0% 仍显示文字（阈值 ≥ 1%）
-      final onePercent =
-          arcs.firstWhere((a) => a.ratio >= 0.0099 && a.ratio <= 0.0101);
-      expect(onePercent.showLabel, isTrue);
+      expect(arcs.every((a) => a.showLabel), isTrue);
+      // 极小占比扇区（0.2%）也照常标注
+      final tiny = arcs.firstWhere((a) => a.ratio <= 0.003);
+      expect(tiny.showLabel, isTrue);
     });
 
-    test('中心实心圆取占比最大扇区的颜色', () {
-      final arcs = buildPieArcs(data);
-      final maxArc =
-          arcs.reduce((a, b) => a.ratio >= b.ratio ? a : b);
-      expect(maxArc.color, const Color(0xFFF44336));
-      expect(centerCapColorOf(arcs), const Color(0xFFF44336));
-    });
-
-    test('空数据时中心圆颜色为 null（不绘制）', () {
-      expect(centerCapColorOf(buildPieArcs(const [])), isNull);
+    test('显式传入 labelThreshold 时低于阈值的弧不标注', () {
+      final arcs = buildPieArcs(data, labelThreshold: 0.01);
+      expect(arcs.firstWhere((a) => a.ratio <= 0.003).showLabel, isFalse);
+      expect(arcs.firstWhere((a) => a.ratio >= 0.1).showLabel, isTrue);
     });
   });
 }

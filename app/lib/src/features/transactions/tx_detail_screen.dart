@@ -50,7 +50,8 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
 
   String _amountText(TransactionBrief t) {
     final colorType = t.type;
-    final sign = (colorType == 'expense' ||
+    final sign =
+        (colorType == 'expense' ||
             colorType == 'transfer_out' ||
             colorType == 'adjust')
         ? '-'
@@ -65,29 +66,24 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('流水')),
         body: const Center(
-          child: EmptyState(
-            icon: Icons.receipt_long_outlined,
-            title: '流水不存在',
-          ),
+          child: EmptyState(icon: Icons.receipt_long_outlined, title: '流水不存在'),
         ),
       );
     }
     final accounts = ref.watch(accountsControllerProvider);
-    final account =
-        accounts.where((a) => a.id == t.accountId).firstOrNull;
+    final account = accounts.where((a) => a.id == t.accountId).firstOrNull;
     final catNodes = ref.watch(categoriesControllerProvider);
     final categoryMap = <int, String>{
       for (final node in _flattenCat(catNodes))
         node.category.id: node.category.name,
     };
-    final isTransfer =
-        t.type == 'transfer_out' || t.type == 'transfer_in';
+    final isTransfer = t.type == 'transfer_out' || t.type == 'transfer_in';
     final isAdjust = t.type == 'adjust';
     final color = isTransfer
         ? Colors.blue
         : (isAdjust
-            ? Colors.orange
-            : (t.type == 'income' ? Colors.green : Colors.red));
+              ? Colors.orange
+              : (t.type == 'income' ? Colors.green : Colors.red));
 
     return Scaffold(
       appBar: AppBar(title: Text(_typeName(t.type))),
@@ -109,11 +105,7 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
                   style: const TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 4),
-                AmountText(
-                  _amountText(t),
-                  size: AmountSize.hero,
-                  color: color,
-                ),
+                AmountText(_amountText(t), size: AmountSize.hero, color: color),
                 const SizedBox(height: 4),
                 Text(
                   '${account?.name ?? '未知账户'} · ${DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)}',
@@ -124,19 +116,45 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.only(left: 16, right: 16, bottom: 24),
               children: [
                 SectionCard(
-                  title: '明细',
+                  title: '记账信息',
+                  margin: EdgeInsets.zero,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (t.note.isNotEmpty)
-                        _infoRow(context, '备注', t.note),
-                      _tagsSection(t.id),
-                      _attachmentsSection(t.id),
+                      _infoRow(context, '账户', account?.name ?? '未知账户'),
+                      _infoRow(
+                        context,
+                        '日期',
+                        DateFormat('yyyy-MM-dd HH:mm').format(t.datetime),
+                      ),
+                      _infoRow(
+                        context,
+                        '来源',
+                        Recurrence.fromJson(t.recurrence) != null ? '循环' : '手动',
+                      ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 12),
+                SectionCard(
+                  title: '备注',
+                  margin: EdgeInsets.zero,
+                  child: Text(t.note.isEmpty ? '—' : t.note),
+                ),
+                const SizedBox(height: 12),
+                SectionCard(
+                  title: '标签',
+                  margin: EdgeInsets.zero,
+                  child: _tagsSection(t.id),
+                ),
+                const SizedBox(height: 12),
+                SectionCard(
+                  title: '附件',
+                  margin: EdgeInsets.zero,
+                  child: _attachmentsSection(t.id),
                 ),
               ],
             ),
@@ -207,9 +225,9 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-              width: 56,
-              child: Text(label,
-                  style: const TextStyle(color: Colors.grey))),
+            width: 56,
+            child: Text(label, style: const TextStyle(color: Colors.grey)),
+          ),
           Expanded(child: Text(value)),
         ],
       ),
@@ -238,14 +256,14 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
 
   Future<List<String>> _loadTags(int txId) async {
     final db = ref.read(databaseProvider);
-    final refs = await (db.select(db.txTags)
-          ..where((q) => q.txId.equals(txId)))
-        .get();
+    final refs = await (db.select(
+      db.txTags,
+    )..where((q) => q.txId.equals(txId))).get();
     final names = <String>[];
     for (final r in refs) {
-      final tag =
-          await (db.select(db.tags)..where((q) => q.id.equals(r.tagId)))
-              .getSingleOrNull();
+      final tag = await (db.select(
+        db.tags,
+      )..where((q) => q.id.equals(r.tagId))).getSingleOrNull();
       if (tag != null) names.add(tag.name);
     }
     return names;
@@ -287,8 +305,8 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
                           width: 72,
                           height: 72,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const SizedBox(
-                              width: 72, height: 72),
+                          errorBuilder: (_, _, _) =>
+                              const SizedBox(width: 72, height: 72),
                         ),
                       ),
                     ),
@@ -307,9 +325,9 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     Recurrence? existing;
     try {
       final db = ref.read(databaseProvider);
-      final row = await (db.select(db.transactions)
-            ..where((q) => q.id.equals(t.id)))
-          .getSingleOrNull();
+      final row = await (db.select(
+        db.transactions,
+      )..where((q) => q.id.equals(t.id))).getSingleOrNull();
       existing = Recurrence.fromJson(row?.recurrence);
     } catch (_) {
       // 读取既有规则失败时按新建处理
@@ -343,10 +361,10 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     final hint = isDaily
         ? '每天都生成一笔'
         : freq == 'weekly'
-            ? '星期几（1-7，周一=1）'
-            : freq == 'yearly'
-                ? '月日（如 815）'
-                : '每月第几天（1-31）';
+        ? '星期几（1-7，周一=1）'
+        : freq == 'yearly'
+        ? '月日（如 815）'
+        : '每月第几天（1-31）';
     var auto = existing?.auto ?? true; // 新建规则默认开启
     final result = await showDialog<({int day, bool auto})>(
       context: context,
@@ -358,9 +376,10 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
             children: [
               if (!isDaily)
                 TextField(
-                    controller: dayCtrl,
-                    autofocus: true,
-                    keyboardType: TextInputType.number),
+                  controller: dayCtrl,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('自动生成'),
@@ -372,14 +391,16 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.of(ctx).pop(null),
-                child: const Text('取消')),
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: const Text('取消'),
+            ),
             FilledButton(
-                onPressed: () => Navigator.of(ctx).pop((
-                      day: isDaily ? 0 : int.tryParse(dayCtrl.text) ?? -1,
-                      auto: auto,
-                    )),
-                child: const Text('确定')),
+              onPressed: () => Navigator.of(ctx).pop((
+                day: isDaily ? 0 : int.tryParse(dayCtrl.text) ?? -1,
+                auto: auto,
+              )),
+              child: const Text('确定'),
+            ),
           ],
         ),
       ),
@@ -392,7 +413,9 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     }
     try {
       await RecurrenceService(ref.read(databaseProvider)).setRecurrence(
-          t.id, Recurrence(freq: freq, day: result.day, auto: result.auto));
+        t.id,
+        Recurrence(freq: freq, day: result.day, auto: result.auto),
+      );
       messenger.showSnackBar(const SnackBar(content: Text('已设为周期')));
     } on StateError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -403,8 +426,7 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     final t = _brief!;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await RecurrenceService(ref.read(databaseProvider))
-          .generateNext(t.id);
+      await RecurrenceService(ref.read(databaseProvider)).generateNext(t.id);
       await ref.read(transactionsControllerProvider.notifier).load();
       await ref.read(accountsControllerProvider.notifier).load();
       messenger.showSnackBar(const SnackBar(content: Text('已生成下一笔')));
@@ -418,9 +440,9 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       final db = ref.read(databaseProvider);
-      final row = await (db.select(db.transactions)
-            ..where((q) => q.id.equals(t.id)))
-          .getSingleOrNull();
+      final row = await (db.select(
+        db.transactions,
+      )..where((q) => q.id.equals(t.id))).getSingleOrNull();
       if (!mounted) return;
       if (row == null) {
         messenger.showSnackBar(const SnackBar(content: Text('流水不存在')));
@@ -455,11 +477,13 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
         content: const Text('确定删除这笔流水？余额将自动回算。'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(c).pop(false),
-              child: const Text('取消')),
+            onPressed: () => Navigator.of(c).pop(false),
+            child: const Text('取消'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.of(c).pop(true),
-              child: const Text('删除')),
+            onPressed: () => Navigator.of(c).pop(true),
+            child: const Text('删除'),
+          ),
         ],
       ),
     );
