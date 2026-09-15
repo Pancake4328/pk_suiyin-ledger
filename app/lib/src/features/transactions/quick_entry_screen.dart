@@ -25,6 +25,11 @@ import '../../shared/ui/tag_pill.dart';
 import 'attachment_store.dart';
 import 'transactions_providers.dart';
 
+const _boxedOutlineBorder = OutlineInputBorder(
+  borderRadius: BorderRadius.all(Radius.circular(AppTokens.radiusControl)),
+  borderSide: BorderSide(color: AppTokens.hairline),
+);
+
 int? _parseYuanToFen(String text) {
   final value = double.tryParse(text.trim());
   if (value == null) return null;
@@ -582,7 +587,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: selected ? scheme.primary : Colors.transparent,
+                color: selected ? scheme.primary : AppTokens.hairline,
               ),
             ),
             child: Column(
@@ -753,7 +758,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     }
                   },
                   child: InputDecorator(
-                    decoration: const InputDecoration(labelText: '日期'),
+                    decoration: const InputDecoration(
+                      labelText: '日期',
+                      border: _boxedOutlineBorder,
+                      enabledBorder: _boxedOutlineBorder,
+                    ),
                     child: Text(
                       DateFormat('yyyy-MM-dd').format(_selectedDate),
                       style: const TextStyle(fontSize: 14),
@@ -790,7 +799,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     }
                   },
                   child: InputDecorator(
-                    decoration: const InputDecoration(labelText: '时间'),
+                    decoration: const InputDecoration(
+                      labelText: '时间',
+                      border: _boxedOutlineBorder,
+                      enabledBorder: _boxedOutlineBorder,
+                    ),
                     child: Text(
                       DateFormat('HH:mm').format(_selectedDate),
                       style: const TextStyle(fontSize: 14),
