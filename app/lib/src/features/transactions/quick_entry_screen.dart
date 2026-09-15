@@ -11,6 +11,7 @@ import '../budgets/budgets_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
+import '../tags/tags_management_screen.dart';
 import '../accounts/accounts_controller.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/back_exit_guard.dart';
@@ -19,7 +20,6 @@ import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/picker_row.dart';
-import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
 import 'attachment_store.dart';
@@ -79,7 +79,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     super.initState();
     _type = widget.initialType ?? 'expense';
     if (widget.initialType == 'adjust') {
-      _step = 1; // 调账跳过分类直达表单
+      _step = 2; // 调账跳过分类直达表单
     }
   }
 
@@ -273,6 +273,24 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     }
   }
 
+  /// 表单内直接新建标签（复用标签管理对话框，创建后自动选中）。
+  Future<void> _createTag() async {
+    final controller = ref.read(tagsControllerProvider.notifier);
+    final before = ref.read(tagsControllerProvider).map((t) => t.id).toSet();
+    await showDialog<void>(
+      context: context,
+      builder: (_) => TagEditDialog(controller: controller),
+    );
+    if (!mounted) return;
+    final created = ref
+        .read(tagsControllerProvider)
+        .where((t) => !before.contains(t.id))
+        .firstOrNull;
+    if (created != null) {
+      setState(() => _selectedTagIds.add(created.id));
+    }
+  }
+
   Future<void> _pickAttachments() async {
     final picks = await FilePicker.pickFiles(
       type: FileType.image,
@@ -343,7 +361,10 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               ? IconButton(
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () => setState(
-                    () => _step = _step == 2 && _type != 'adjust' ? 1 : 0,
+                    () => _step =
+                        (_step == 2 && (_type == 'expense' || _type == 'income'))
+                            ? 1
+                            : 0,
                   ),
                 )
               : null,
@@ -369,47 +390,57 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     );
   }
 
-  /// 现代步骤条：三圆点（当前实心 / 已完成描边 / 未到浅灰）+ 当前步骤标题与副说明。
+  /// 现代步骤条：圆点（当前实心 / 已完成描边 / 未到浅灰）+ 当前步骤标题与副说明。
+  /// 转账/调账跳过分类步，只显示 2 步；支出/收入保持 3 步。
   Widget _buildStepBar() {
     final scheme = Theme.of(context).colorScheme;
-    const titles = ['选择类型', '选择分类', '填写信息'];
+    final isTwoStep = _type == 'transfer' || _type == 'adjust';
+    final titles = isTwoStep
+        ? const ['选择类型', '填写信息']
+        : const ['选择类型', '选择分类', '填写信息'];
     final categories = _categoriesOf(_type);
-    final subtitles = [
-      _typeMeta[_type]!.$3,
-      '$_typeLabel · ${categories.length} 个分类',
-      '填写金额与账户',
-    ];
+    final subtitles = isTwoStep
+        ? [_typeMeta[_type]!.$3, '填写金额与账户']
+        : [
+            _typeMeta[_type]!.$3,
+            '$_typeLabel · ${categories.length} 个分类',
+            '填写金额与账户',
+          ];
+    // 表单步在两步流程中是第 2 个圆点（索引 1）
+    final visualStep = isTwoStep ? (_step == 2 ? 1 : 0) : _step;
+    final count = titles.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            for (var i = 0; i < 3; i++) ...[
-              _stepDot(i, scheme),
-              if (i != 2)
+            for (var i = 0; i < count; i++) ...[
+              _stepDot(i, visualStep, scheme),
+              if (i != count - 1)
                 Expanded(
                   child: Container(
                     height: 2,
                     margin: const EdgeInsets.symmetric(horizontal: 6),
-                    color: i < _step ? scheme.primary : AppTokens.hairline,
+                    color:
+                        i < visualStep ? scheme.primary : AppTokens.hairline,
                   ),
                 ),
             ],
           ],
         ),
         const SizedBox(height: 12),
-        Text(titles[_step], style: Theme.of(context).textTheme.titleMedium),
+        Text(titles[visualStep], style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 2),
         Text(
-          subtitles[_step],
+          subtitles[visualStep],
           style: const TextStyle(fontSize: 12.5, color: AppTokens.textTertiary),
         ),
       ],
     );
   }
 
-  Widget _stepDot(int i, ColorScheme scheme) {
-    if (i == _step) {
+  Widget _stepDot(int i, int current, ColorScheme scheme) {
+    if (i == current) {
       return Container(
         width: 10,
         height: 10,
@@ -419,7 +450,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ),
       );
     }
-    if (i < _step) {
+    if (i < current) {
       return Container(
         width: 10,
         height: 10,
@@ -452,24 +483,15 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        SectionCard(
-          title: '记账类型',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < _entryOrder.length; i++) ...[
-                _TypeEntryTile(
-                  label: _typeMeta[_entryOrder[i]]!.$1,
-                  hint: _typeMeta[_entryOrder[i]]!.$3,
-                  icon: _typeMeta[_entryOrder[i]]!.$2,
-                  color: _typeColor(_entryOrder[i]),
-                  onTap: () => _onTypeChanged(_typeOrder.indexOf(_entryOrder[i])),
-                ),
-                if (i != _entryOrder.length - 1) const SizedBox(height: 10),
-              ],
-            ],
+        for (var i = 0; i < _entryOrder.length; i++) ...[
+          _TypeEntryTile(
+            label: _typeMeta[_entryOrder[i]]!.$1,
+            icon: _typeMeta[_entryOrder[i]]!.$2,
+            color: _typeColor(_entryOrder[i]),
+            onTap: () => _onTypeChanged(_typeOrder.indexOf(_entryOrder[i])),
           ),
-        ),
+          if (i != _entryOrder.length - 1) const SizedBox(height: 10),
+        ],
       ],
     );
   }
@@ -614,6 +636,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               label: label,
               value: selectedName,
               placeholder: '请选择',
+              boxed: true,
               onTap: () async {
                 final picked = await showSoftPickerSheet<int>(
                   context: context,
@@ -635,7 +658,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             ),
             if (field.hasError)
               Padding(
-                padding: const EdgeInsets.only(left: 16, top: 4),
+                padding: const EdgeInsets.only(left: 4, top: 4),
                 child: Text(
                   field.errorText!,
                   style: TextStyle(
@@ -834,6 +857,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                       }
                     }),
                   ),
+                TagPill(
+                  label: '新建标签',
+                  icon: Icons.add,
+                  onTap: _createTag,
+                ),
               ],
             ),
           ],
@@ -900,18 +928,16 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   }
 }
 
-/// 记账类型入口卡片（明确的「进入下一页」观感：图标色块 + 标题 + 说明 + 右箭头）
+/// 记账类型入口卡片（明确的「进入下一页」观感：图标色块 + 标题 + 右箭头）
 class _TypeEntryTile extends StatelessWidget {
   const _TypeEntryTile({
     required this.label,
-    required this.hint,
     required this.icon,
     required this.color,
     required this.onTap,
   });
 
   final String label;
-  final String hint;
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
@@ -922,7 +948,7 @@ class _TypeEntryTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppTokens.radiusControl),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
         decoration: BoxDecoration(
           color: AppTokens.surfaceSunk,
           borderRadius: BorderRadius.circular(AppTokens.radiusControl),
@@ -940,22 +966,12 @@ class _TypeEntryTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(label,
-                      style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: AppTokens.textPrimary)),
-                  const SizedBox(height: 3),
-                  Text(hint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppTokens.textTertiary)),
-                ],
+              child: Text(
+                label,
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppTokens.textPrimary),
               ),
             ),
             const Icon(Icons.chevron_right,
