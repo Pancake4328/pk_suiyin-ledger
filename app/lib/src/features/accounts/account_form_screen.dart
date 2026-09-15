@@ -22,6 +22,19 @@ const _accountTypes = {
   '其他': 'other',
 };
 
+/// 账户类型 → 默认图标 key（均取自 AppIcons 已注册的 key）。
+const _defaultIconByType = <String, String>{
+  'cash': 'custom:cash',
+  'savings': 'custom:card_savings',
+  'credit': 'custom:card_credit',
+  'wechat': 'brand:wechat',
+  'alipay': 'brand:alipay',
+  'other': 'custom:card_bank',
+};
+
+String _defaultIconForType(String type) =>
+    _defaultIconByType[type] ?? 'custom:card_bank';
+
 /// 账户表单（新建 / 编辑共用，全屏页）。
 class AccountFormScreen extends ConsumerStatefulWidget {
   const AccountFormScreen({super.key, this.account});
@@ -42,8 +55,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   late String _type;
   late String _icon;
 
-  /// 用户是否手动选过图标：一旦选过，名称变化不再自动覆盖。
-  bool _iconManuallyPicked = false;
+  /// 用户是否手动选过图标：一旦选过，名称/类型变化不再自动覆盖。
+  bool _iconTouched = false;
   bool _submitting = false;
 
   bool get _isEdit => widget.account != null;
@@ -59,9 +72,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
     _noteCtrl = TextEditingController(text: account?.note ?? '');
     _type = account?.type ?? 'cash';
-    _icon = account?.icon ?? defaultIconForName('');
-    // 编辑已有账户时视为已选定图标，避免名称变化覆盖存量图标。
-    _iconManuallyPicked = account != null;
+    _icon = account?.icon ?? _defaultIconForType(_type);
+    // 编辑已有账户时视为已选定图标，避免名称/类型变化覆盖存量图标。
+    _iconTouched = account != null;
   }
 
   @override
@@ -76,7 +89,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   void _onNameChanged() {
     setState(() {
-      if (!_iconManuallyPicked) {
+      if (!_iconTouched) {
         _icon = defaultIconForName(_nameCtrl.text);
       }
     });
@@ -105,7 +118,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   void _onIconChanged(String? value) {
     setState(() {
       _icon = value ?? defaultIconForName(_nameCtrl.text);
-      _iconManuallyPicked = true;
+      _iconTouched = true;
     });
   }
 
@@ -119,7 +132,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           SoftPickerOption(value: entry.value, label: entry.key),
       ],
     );
-    if (picked != null) setState(() => _type = picked);
+    if (picked != null) {
+      setState(() {
+        _type = picked;
+        // 用户未手动选过图标时，跟随类型切换为该类型的默认图标。
+        if (!_iconTouched) _icon = _defaultIconForType(picked);
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -168,6 +187,36 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     }
   }
 
+  /// 与「类型」行 `PickerRow(boxed)` 一致的框样式：圆角 + 细描边 + 同款内边距。
+  InputDecoration _fieldDecoration(String label) {
+    final primary = Theme.of(context).colorScheme.primary;
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+          borderSide: BorderSide(color: color),
+        );
+    return InputDecoration(
+      labelText: label,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      border: border(AppTokens.hairline),
+      enabledBorder: border(AppTokens.hairline),
+      focusedBorder: border(primary.withValues(alpha: 0.5)),
+    );
+  }
+
+  /// 给外部无描边的控件补上与输入框一致的外框（圆角 + 细描边）。
+  ///
+  /// 用 [Container.foregroundDecoration] 让描边覆盖在子控件背景之上，
+  /// 避免被子控件自身的圆角底色盖住。
+  Widget _boxed(Widget child) {
+    return Container(
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+        border: Border.all(color: AppTokens.hairline),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
@@ -184,16 +233,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               children: [
                 TextFormField(
                   controller: _nameCtrl,
-                  decoration: const InputDecoration(labelText: '名称'),
+                  decoration: _fieldDecoration('名称'),
                   validator: (value) => (value ?? '').trim().isEmpty
                       ? '请输入账户名称'
                       : null,
-                ),
-                const SizedBox(height: 18),
-                IconPickerField(
-                  value: _icon,
-                  fallback: AppIcons.fallbackAccount,
-                  onChanged: _onIconChanged,
                 ),
                 const SizedBox(height: 18),
                 PickerRow(
@@ -201,6 +244,14 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   value: _typeLabel,
                   boxed: true,
                   onTap: _pickType,
+                ),
+                const SizedBox(height: 18),
+                _boxed(
+                  IconPickerField(
+                    value: _icon,
+                    fallback: AppIcons.fallbackAccount,
+                    onChanged: _onIconChanged,
+                  ),
                 ),
                 const SizedBox(height: 18),
                 ValueListenableBuilder<TextEditingValue>(
@@ -219,14 +270,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   controller: _balanceCtrl,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: '初始余额（元，可为空）',
-                  ),
+                  decoration: _fieldDecoration('初始余额（元，可为空）'),
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: _noteCtrl,
-                  decoration: const InputDecoration(labelText: '备注（可选）'),
+                  decoration: _fieldDecoration('备注（可选）'),
                 ),
               ],
             ),
