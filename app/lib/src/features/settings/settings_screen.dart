@@ -271,6 +271,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: '外观',
             children: [
               _themePicker(),
+            ],
+          ),
+          SoftGroupCard(
+            title: '关于',
+            children: [
               SoftListTile(
                 title: '关于软件',
                 subtitle: '版本、渠道、开源致谢与隐私说明',
