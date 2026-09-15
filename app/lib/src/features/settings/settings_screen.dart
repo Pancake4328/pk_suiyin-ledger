@@ -9,6 +9,7 @@ import '../../data/database_provider.dart';
 import '../auth/auth_providers.dart';
 import '../categories/categories_management_screen.dart';
 import '../tags/tags_management_screen.dart';
+import 'recurrence_management_screen.dart';
 import 'wipe_service.dart';
 import 'backup_page.dart';
 import 'about_screen.dart';
@@ -280,6 +281,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             title: '外观',
             children: [
               _themePicker(),
+            ],
+          ),
+          SoftGroupCard(
+            title: '周期管理',
+            children: [
+              SoftListTile(
+                title: '周期规则',
+                subtitle: '查看与管理自动生成规则及其生成记录',
+                icon: Icons.repeat,
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RecurrenceManagementScreen(),
+                  ),
+                ),
+              ),
             ],
           ),
           SoftGroupCard(

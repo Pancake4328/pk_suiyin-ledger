@@ -135,15 +135,27 @@ class RecurrenceService {
     final today = now ?? DateTime.now();
     final rows = await db.select(db.transactions).get();
     var created = 0;
-    for (final tx in rows) {
-      final rec = Recurrence.fromJson(tx.recurrence);
-      if (rec == null || !rec.enabled || !rec.auto) continue;
-      var cursor = tx;
+    final endOfToday =
+        DateTime(today.year, today.month, today.day, 23, 59, 59);
+    // 只处理「源规则」：sid == null 表示该流水本身是规则，而非某规则生成的记录。
+    for (final source in rows) {
+      final rec = Recurrence.fromJson(source.recurrence);
+      if (rec == null || !rec.enabled || !rec.auto || rec.sid != null) {
+        continue;
+      }
+      // 游标 = 同组（sid == source.id）中 datetime 最大者；无生成记录则用源规则本身。
+      var cursor = source;
+      for (final t in rows) {
+        final r = Recurrence.fromJson(t.recurrence);
+        if (r != null &&
+            r.sid == source.id &&
+            t.datetime.isAfter(cursor.datetime)) {
+          cursor = t;
+        }
+      }
       for (var i = 0; i < _maxCatchUp; i++) {
         final next = nextDate(rec, cursor.datetime);
         // 只补「已到期」的期次（下一期时间不晚于今天 23:59:59）
-        final endOfToday =
-            DateTime(today.year, today.month, today.day, 23, 59, 59);
         if (next.isAfter(endOfToday)) break;
         final exists = await (db.select(db.transactions)
               ..where((t) =>
@@ -168,12 +180,94 @@ class RecurrenceService {
 
   static const int _maxCatchUp = 120;
 
+  /// 全部源规则（sid == null 且 recurrence 非空）；[journalId] 非空时只取该账本。
+  Future<List<RecurrenceRuleView>> listRules({int? journalId}) async {
+    final rows = await db.select(db.transactions).get();
+    final result = <RecurrenceRuleView>[];
+    for (final tx in rows) {
+      final rec = Recurrence.fromJson(tx.recurrence);
+      if (rec == null || rec.sid != null) continue;
+      if (journalId != null && tx.journalId != journalId) continue;
+      final children = rows
+          .where((t) {
+            final r2 = Recurrence.fromJson(t.recurrence);
+            return r2 != null && r2.sid == tx.id;
+          })
+          .toList()
+        ..sort((a, b) => b.datetime.compareTo(a.datetime));
+      final cursor = children.isNotEmpty ? children.first : tx;
+      result.add(RecurrenceRuleView(
+        source: tx,
+        rule: rec,
+        generatedCount: children.length,
+        nextDate: rec.enabled ? nextDate(rec, cursor.datetime) : null,
+      ));
+    }
+    return result;
+  }
+
+  /// 某源规则已生成的记录（按日期倒序）
+  Future<List<Transaction>> listGenerated(int ruleTxId) async {
+    final rows = await db.select(db.transactions).get();
+    final out = rows.where((t) {
+      final r = Recurrence.fromJson(t.recurrence);
+      return r != null && r.sid == ruleTxId;
+    }).toList()
+      ..sort((a, b) => b.datetime.compareTo(a.datetime));
+    return out;
+  }
+
+  /// 启用/停用规则（保留其余字段）
+  Future<void> setEnabled(int txId, bool enabled) async {
+    final tx = await (db.select(db.transactions)
+          ..where((t) => t.id.equals(txId)))
+        .getSingleOrNull();
+    if (tx == null) throw StateError('流水不存在');
+    final rec = Recurrence.fromJson(tx.recurrence);
+    if (rec == null) throw StateError('该流水未设周期规则');
+    await setRecurrence(
+      txId,
+      Recurrence(
+        freq: rec.freq,
+        day: rec.day,
+        enabled: enabled,
+        auto: rec.auto,
+        sid: rec.sid,
+      ),
+    );
+  }
+
+  /// 删除某条「生成记录」（同时按账户重算余额）
+  Future<void> deleteGenerated(int txId) async {
+    final tx = await (db.select(db.transactions)
+          ..where((t) => t.id.equals(txId)))
+        .getSingleOrNull();
+    if (tx == null) return;
+    final rec = Recurrence.fromJson(tx.recurrence);
+    if (rec == null || rec.sid == null) {
+      throw StateError('该流水不是周期生成的记录');
+    }
+    await (db.delete(db.transactions)..where((t) => t.id.equals(txId))).go();
+    await recalcAccountBalance(db, tx.accountId);
+  }
+
   /// 按源流水复制一条到 [next]（内部方法；generateNext 亦调用它）。
   Future<Transaction> _insertLike(
       Transaction tx, Recurrence rec, DateTime next) async {
     Transaction? created;
     await db.transaction(() async {
       final now = DateTime.now();
+      // 生成记录都指向最初那条源规则：游标本身是源规则（其 rec.sid == null）→ 用其 id；
+      // 游标已是生成记录 → 沿用其已有 sid。
+      final cursorRec = Recurrence.fromJson(tx.recurrence);
+      final sid = cursorRec?.sid ?? tx.id;
+      final newRec = Recurrence(
+        freq: rec.freq,
+        day: rec.day,
+        enabled: rec.enabled,
+        auto: rec.auto,
+        sid: sid,
+      );
       final id = await db.into(db.transactions).insert(
             TransactionsCompanion.insert(
               journalId: tx.journalId,
@@ -183,7 +277,7 @@ class RecurrenceService {
               categoryId: Value(tx.categoryId),
               datetime: next,
               note: Value(tx.note),
-              recurrence: Value(jsonEncode(rec.toJson())),
+              recurrence: Value(jsonEncode(newRec.toJson())),
               createdAt: now,
               updatedAt: now,
               version: const Value(1),
@@ -196,4 +290,22 @@ class RecurrenceService {
     });
     return created!;
   }
+}
+
+/// 一条周期规则的展示视图（源规则 + 统计）。
+///
+/// [source] 为源规则流水（sid == null），[rule] 为其解析后的规则；
+/// [generatedCount] 为已生成记录条数，[nextDate] 为规则启用时的下次生成时间。
+class RecurrenceRuleView {
+  RecurrenceRuleView({
+    required this.source,
+    required this.rule,
+    required this.generatedCount,
+    required this.nextDate,
+  });
+
+  final Transaction source;
+  final Recurrence rule;
+  final int generatedCount;
+  final DateTime? nextDate;
 }
