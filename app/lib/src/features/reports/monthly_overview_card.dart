@@ -152,6 +152,7 @@ class MonthlyOverviewCard extends ConsumerWidget {
           child: MetricGrid(
             centered: true,
             compact: true,
+            dense: true,
             items: [
               MetricItem(
                 label: '结余',
