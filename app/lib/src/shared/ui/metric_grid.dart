@@ -36,6 +36,7 @@ class MetricGrid extends StatelessWidget {
     this.columns = 2,
     this.centered = false,
     this.showDots = true,
+    this.compact = false,
   });
 
   final List<MetricItem> items;
@@ -46,6 +47,9 @@ class MetricGrid extends StatelessWidget {
 
   /// 为 true 时绘制各指标单元的色点（[MetricItem.dotColor] 非空时）。
   final bool showDots;
+
+  /// 为 true 时使用更小一档的数值字号与更紧凑的纵向留白。
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +68,7 @@ class MetricGrid extends StatelessWidget {
                           item: rowItems[j],
                           centered: centered,
                           showDots: showDots,
+                          compact: compact,
                         )
                       : const SizedBox.shrink(),
                 ),

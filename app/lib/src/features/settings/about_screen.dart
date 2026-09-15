@@ -5,7 +5,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../shared/app_channel.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
-import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 
@@ -65,10 +64,17 @@ class _AboutScreenState extends State<AboutScreen> {
       'beta' => '公测版',
       _ => '正式版',
     };
-    return AppScaffold(
-      title: '关于',
-      children: [
-        // 品牌区
+    return Scaffold(
+      appBar: AppBar(title: const Text('关于')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.gapPage,
+          4,
+          AppTokens.gapPage,
+          24,
+        ),
+        children: [
+          // 品牌区
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 18),
           child: Column(
@@ -218,7 +224,8 @@ class _AboutScreenState extends State<AboutScreen> {
             style: TextStyle(fontSize: 11, color: AppTokens.textTertiary),
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,9 +18,8 @@ import '../accounts/accounts_providers.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
-import 'attachment_store.dart';
-import 'transactions_providers.dart';
-import 'tx_edit_dialog.dart';
+import 'transactions_controller.dart';
+import 'tx_detail_screen.dart';
 
 const _typeChinese = {
   'expense': '支出',
@@ -443,137 +441,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ..where((t) => t.id.equals(row.id)))
         .getSingleOrNull();
     if (tx == null || !mounted) return;
-    final tagRefs = await (db.select(db.txTags)
-          ..where((t) => t.txId.equals(row.id)))
-        .get();
-    final tagNames = <String>[];
-    for (final ref in tagRefs) {
-      final tag =
-          await (db.select(db.tags)..where((t) => t.id.equals(ref.tagId)))
-              .getSingleOrNull();
-      if (tag != null) tagNames.add(tag.name);
-    }
-    final account = ref
-        .read(accountsControllerProvider)
-        .where((a) => a.id == tx.accountId)
-        .firstOrNull;
-    if (!mounted) return;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_typeChinese[tx.type] ?? tx.type),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _amountText(tx.type, tx.amount),
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: _typeColor(tx.type),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (row.categoryName != null) Text('分类：${row.categoryName}'),
-            if (account != null) Text('账户：${account.name}'),
-            if (tagNames.isNotEmpty) Text('标签：${tagNames.join('、')}'),
-            Text('时间：${_formatDateTime(tx.datetime)}'),
-            if (tx.note.isNotEmpty) Text('备注：${tx.note}'),
-            const SizedBox(height: 8),
-            FutureBuilder<List<AttachmentData>>(
-              future: AttachmentStore(ref.read(databaseProvider))
-                  .listForTxWithBytes(row.id),
-              builder: (context, snapshot) {
-                final list = snapshot.data ?? const [];
-                if (list.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('附件：'),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final att in list)
-                          InkWell(
-                            onTap: () => showDialog<void>(
-                              context: context,
-                              builder: (_) => Dialog(
-                                child: Image.memory(
-                                  att.data ?? Uint8List(0),
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.memory(
-                                att.data ?? Uint8List(0),
-                                width: 72,
-                                height: 72,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => const SizedBox(
-                                    width: 72, height: 72),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              final nav = Navigator.of(context);
-              final messenger = ScaffoldMessenger.of(context);
-              final ok = await showDialog<bool>(
-                context: ctx,
-                builder: (c) => AlertDialog(
-                  title: const Text('删除流水'),
-                  content: const Text('确定删除这笔流水？余额将自动回算。'),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.of(c).pop(false),
-                        child: const Text('取消')),
-                    FilledButton(
-                        onPressed: () => Navigator.of(c).pop(true),
-                        child: const Text('删除')),
-                  ],
-                ),
-              );
-              if (ok == true) {
-                nav.pop(); // 关详情
-                try {
-                  await ref.read(transactionsControllerProvider.notifier).delete(row.id);
-                  messenger.showSnackBar(
-                      const SnackBar(content: Text('流水已删除')));
-                } on StateError catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text(e.message)));
-                }
-              }
-            },
-            child: const Text('删除'),
-          ),
-          TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => TxEditDialog(tx: tx),
-            ),
-            child: const Text('编辑'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('关闭'),
-          ),
-        ],
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TxDetailScreen(brief: TransactionBrief.fromTransaction(tx)),
       ),
     );
+    if (mounted) _runSearch();
   }
 
   static List<Category> _flatten(CategoryNode node) => [

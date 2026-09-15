@@ -13,6 +13,7 @@ class PickerRow extends StatelessWidget {
     this.placeholder = '未选择',
     this.enabled = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    this.boxed = false,
   });
 
   final String label;
@@ -25,53 +26,73 @@ class PickerRow extends StatelessWidget {
   final bool enabled;
   final EdgeInsetsGeometry padding;
 
+  /// 输入框形态：圆角矩形底 + 细边框，与金额输入框观感一致。
+  final bool boxed;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final hasValue = value != null && value!.isNotEmpty;
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: padding,
-        child: Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 19, color: AppTokens.textTertiary),
-              const SizedBox(width: 10),
-            ],
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppTokens.textSecondary,
-              ),
+    final row = Row(
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 19, color: AppTokens.textTertiary),
+          const SizedBox(width: 10),
+        ],
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppTokens.textSecondary,
+          ),
+        ),
+        const Spacer(),
+        Flexible(
+          child: Text(
+            hasValue ? value! : placeholder,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: hasValue ? FontWeight.w600 : FontWeight.w400,
+              color: hasValue ? AppTokens.textPrimary : AppTokens.textTertiary,
             ),
-            const Spacer(),
-            Flexible(
-              child: Text(
-                hasValue ? value! : placeholder,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: hasValue ? FontWeight.w600 : FontWeight.w400,
-                  color: hasValue
-                      ? AppTokens.textPrimary
-                      : AppTokens.textTertiary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-            Icon(
-              Icons.chevron_right,
-              size: 18,
-              color: enabled
-                  ? scheme.primary.withValues(alpha: 0.7)
-                  : AppTokens.textTertiary,
-            ),
-          ],
+          ),
+        ),
+        const SizedBox(width: 4),
+        Icon(
+          Icons.chevron_right,
+          size: 18,
+          color: enabled
+              ? scheme.primary.withValues(alpha: 0.7)
+              : AppTokens.textTertiary,
+        ),
+      ],
+    );
+    if (!boxed) {
+      return InkWell(
+        onTap: enabled ? onTap : null,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: padding,
+          child: row,
+        ),
+      );
+    }
+    return Material(
+      color: AppTokens.surfaceSunk,
+      borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+            border: Border.all(color: AppTokens.hairline),
+          ),
+          child: row,
         ),
       ),
     );

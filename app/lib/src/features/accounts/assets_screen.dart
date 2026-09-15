@@ -10,13 +10,14 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/soft_list_tile.dart';
-import '../home/home_screen.dart' show AddAccountDialog;
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 import 'account_detail_screen.dart';
+import 'account_form_screen.dart';
 import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 
@@ -40,6 +41,16 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     ('other', '其他'),
   ];
 
+  /// 跳转统一账户表单页；返回 true 时刷新账户列表。
+  Future<void> _openAccountForm() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const AccountFormScreen()),
+    );
+    if (created == true) {
+      await ref.read(accountsControllerProvider.notifier).load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
@@ -61,10 +72,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                   label: '新建账户',
                   icon: Icons.add,
                   variant: SoftButtonVariant.primary,
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const AddAccountDialog(),
-                  ),
+                  onPressed: _openAccountForm,
                 ),
               ),
             )
@@ -92,48 +100,20 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('总资产',
-                                    style: TextStyle(fontSize: 11)),
-                                Text(
-                                  formatFen(assets),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.teal,
-                                  ),
-                                ),
-                              ],
-                            ),
+                      MetricGrid(
+                        columns: 2,
+                        centered: true,
+                        showDots: false,
+                        items: [
+                          MetricItem(
+                            label: '总资产',
+                            value: formatFen(assets),
+                            valueColor: Colors.teal,
                           ),
-                          Container(
-                            width: 1,
-                            height: 28,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .outlineVariant,
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('总负债',
-                                    style: TextStyle(fontSize: 11)),
-                                Text(
-                                  formatFen(debts),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.red,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          MetricItem(
+                            label: '总负债',
+                            value: formatFen(debts),
+                            valueColor: Colors.red,
                           ),
                         ],
                       ),
@@ -207,10 +187,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                   icon: Icons.add,
                   variant: SoftButtonVariant.primary,
                   expand: true,
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const AddAccountDialog(),
-                  ),
+                  onPressed: _openAccountForm,
                 ),
               ],
             ),

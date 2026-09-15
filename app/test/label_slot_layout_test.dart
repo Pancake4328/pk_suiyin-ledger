@@ -381,6 +381,62 @@ void main() {
       expect(out.last, lessThanOrEqualTo(212));
     });
   });
+
+  group('上下留白非对称分配（十七期 F1）', () {
+    const margin = 8.0;
+
+    test('采纳 usedTop + usedBottom + 2*margin；下方标签多则向下扩', () {
+      // 对称分布：上下各 60
+      final symmetric = asymmetricChartHeight(
+        h1: 400,
+        usedTop: 60,
+        usedBottom: 60,
+        minHeight: 100,
+        margin: margin,
+      );
+      // 非对称分布：上方少（30）、下方多（120）
+      final bottomHeavy = asymmetricChartHeight(
+        h1: 400,
+        usedTop: 30,
+        usedBottom: 120,
+        minHeight: 100,
+        margin: margin,
+      );
+      expect(symmetric, 60 + 60 + 2 * margin);
+      expect(bottomHeavy, 30 + 120 + 2 * margin);
+      // 下方标签多 → 图高更大
+      expect(bottomHeavy, greaterThan(symmetric));
+      // 圆心按 usedTop 定位：上方占用少 → 圆心更靠上 → 下方留白更多
+      final cySymmetric = asymmetricChartCenterY(usedTop: 60, margin: margin);
+      final cyBottomHeavy = asymmetricChartCenterY(usedTop: 30, margin: margin);
+      expect(cyBottomHeavy, margin + 30);
+      expect(cyBottomHeavy, lessThan(cySymmetric));
+      expect(bottomHeavy - cyBottomHeavy, greaterThan(symmetric - cySymmetric));
+    });
+
+    test('目标高度足够时不裁剪，按标签占用取更小值（不浪费）', () {
+      final h = asymmetricChartHeight(
+        h1: 400,
+        usedTop: 150,
+        usedBottom: 180,
+        minHeight: 220,
+      );
+      expect(h, 150 + 180 + 16);
+      expect(h, greaterThanOrEqualTo(220));
+      expect(h, lessThan(400));
+    });
+
+    test('会挤压半径时保持 h1（半径保护，结果不小于 minHeight）', () {
+      final h = asymmetricChartHeight(
+        h1: 240,
+        usedTop: 20,
+        usedBottom: 30,
+        minHeight: 200,
+      );
+      expect(h, 240);
+      expect(h, greaterThanOrEqualTo(200));
+    });
+  });
 }
 
 /// 两线段是否**真交叉**（共端点不算）。
