@@ -37,6 +37,7 @@ class MetricGrid extends StatelessWidget {
     this.centered = false,
     this.showDots = true,
     this.compact = false,
+    this.dense = false,
   });
 
   final List<MetricItem> items;
@@ -50,6 +51,10 @@ class MetricGrid extends StatelessWidget {
 
   /// 为 true 时使用更小一档的数值字号与更紧凑的纵向留白。
   final bool compact;
+
+  /// 为 true 时在 [compact] 基础上再收紧一档纵向留白
+  /// （单元内边距、标签与数值间距、行间距）。默认 false，不影响既有调用。
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +74,7 @@ class MetricGrid extends StatelessWidget {
                           centered: centered,
                           showDots: showDots,
                           compact: compact,
+                          dense: dense,
                         )
                       : const SizedBox.shrink(),
                 ),
@@ -85,8 +91,8 @@ class MetricGrid extends StatelessWidget {
       );
       if (i + columns < items.length) {
         rows.add(
-          const Divider(
-            height: 22,
+          Divider(
+            height: dense ? 16 : 22,
             thickness: 1,
             color: AppTokens.hairline,
           ),
@@ -103,12 +109,16 @@ class MetricTile extends StatelessWidget {
     super.key,
     required this.item,
     this.compact = false,
+    this.dense = false,
     this.centered = false,
     this.showDots = true,
   });
 
   final MetricItem item;
   final bool compact;
+
+  /// 为 true 时在 [compact] 基础上再收紧一档纵向留白。
+  final bool dense;
 
   /// 为 true 时内容水平居中。
   final bool centered;
@@ -119,7 +129,7 @@ class MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: compact ? 8 : 10),
+      padding: EdgeInsets.symmetric(vertical: dense ? 6 : (compact ? 8 : 10)),
       child: Column(
         crossAxisAlignment:
             centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
@@ -149,7 +159,7 @@ class MetricTile extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: dense ? 4 : 6),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: centered ? Alignment.center : Alignment.centerLeft,
