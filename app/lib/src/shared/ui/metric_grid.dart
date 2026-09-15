@@ -30,10 +30,18 @@ class MetricItem {
 
 /// 指标网格（默认 2 列）：关键数字一眼可比。
 class MetricGrid extends StatelessWidget {
-  const MetricGrid({super.key, required this.items, this.columns = 2});
+  const MetricGrid({
+    super.key,
+    required this.items,
+    this.columns = 2,
+    this.centered = false,
+  });
 
   final List<MetricItem> items;
   final int columns;
+
+  /// 为 true 时各指标单元内容水平居中（色点+标签、数值、说明）。
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +56,7 @@ class MetricGrid extends StatelessWidget {
               for (var j = 0; j < columns; j++) ...[
                 Expanded(
                   child: j < rowItems.length
-                      ? MetricTile(item: rowItems[j])
+                      ? MetricTile(item: rowItems[j], centered: centered)
                       : const SizedBox.shrink(),
                 ),
                 if (j != columns - 1)
@@ -78,20 +86,31 @@ class MetricGrid extends StatelessWidget {
 
 /// 单个指标卡片单元（标签小而灰 + 数值大而粗 + 可选说明）
 class MetricTile extends StatelessWidget {
-  const MetricTile({super.key, required this.item, this.compact = false});
+  const MetricTile({
+    super.key,
+    required this.item,
+    this.compact = false,
+    this.centered = false,
+  });
 
   final MetricItem item;
   final bool compact;
+
+  /// 为 true 时内容水平居中。
+  final bool centered;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: compact ? 8 : 10),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
+            mainAxisAlignment:
+                centered ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
               if (item.dotColor != null) ...[
                 Container(
@@ -116,10 +135,11 @@ class MetricTile extends StatelessWidget {
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: centered ? Alignment.center : Alignment.centerLeft,
             child: Text(
               item.value,
               maxLines: 1,
+              textAlign: centered ? TextAlign.center : null,
               style: TextStyle(
                 fontSize: compact ? 17 : 20,
                 fontWeight: FontWeight.w700,
@@ -133,10 +153,11 @@ class MetricTile extends StatelessWidget {
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
+              alignment: centered ? Alignment.center : Alignment.centerLeft,
               child: Text(
                 item.sub!,
                 maxLines: 1,
+                textAlign: centered ? TextAlign.center : null,
                 style: const TextStyle(
                   fontSize: 11.5,
                   color: AppTokens.textTertiary,

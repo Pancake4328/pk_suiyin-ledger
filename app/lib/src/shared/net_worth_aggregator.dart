@@ -35,6 +35,24 @@ class NetWorthAggregator {
   static int currentTotal(List<Account> accounts) =>
       accounts.fold<int>(0, (sum, a) => sum + a.balance);
 
+  /// 净值分解（展示用）：返回 (总资产, 总负债, 净值)。
+  ///
+  /// - 净值 = Σ(全部启用账户 balance)（与 [currentTotal] 同一口径，是唯一权威值）
+  /// - 总资产 = Σ(非信用类账户 balance)，总负债 = Σ(信用类账户 balance 的绝对值)
+  /// - 若存在信用类账户为正余额（溢缴）等非常态，仍以净值为准，两栏仅作分解展示
+  static ({int assets, int debts, int net}) breakdown(List<Account> accounts) {
+    var assets = 0;
+    var debts = 0;
+    for (final a in accounts) {
+      if (a.type == 'credit') {
+        debts += a.balance.abs();
+      } else {
+        assets += a.balance;
+      }
+    }
+    return (assets: assets, debts: debts, net: currentTotal(accounts));
+  }
+
   /// [at] 时点（含该时刻）的净资产（分）
   static int netWorthAt({
     required List<Account> accounts,

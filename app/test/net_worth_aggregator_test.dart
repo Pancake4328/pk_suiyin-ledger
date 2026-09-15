@@ -136,4 +136,40 @@ void main() {
     expect(series.last.netWorth, 60000); // 与当前一致
     expect(series.first.netWorth, 60000 + 30000 + (-10000) + 20000); // 6 月前
   });
+
+  /// 插入一个账户并返回其 id
+  Future<int> addAccount(String name, String type, int balance) {
+    return db.into(db.accounts).insert(AccountsCompanion.insert(
+          journalId: journalId,
+          name: name,
+          type: type,
+          initialBalance: Value(balance),
+          balance: Value(balance),
+        ));
+  }
+
+  test('breakdown：两张借记 + 一张信用卡（负余额）分解正确', () async {
+    await addAccount('借记二', 'savings', 30000);
+    await addAccount('信用卡', 'credit', -50000);
+    final accounts = await db.select(db.accounts).get();
+
+    final bd = NetWorthAggregator.breakdown(accounts);
+    expect(bd.assets, 100000 + 30000); // 两张借记余额之和
+    expect(bd.debts, 50000); // |信用卡余额|
+    expect(bd.net, NetWorthAggregator.currentTotal(accounts));
+    expect(bd.net, 80000); // 130000 - 50000
+    expect(bd.net, bd.assets - bd.debts);
+  });
+
+  test('breakdown：信用卡正余额（溢缴）时净值仍等于 Σ balance', () async {
+    await addAccount('信用卡', 'credit', 20000); // 溢缴 +200.00
+    final accounts = await db.select(db.accounts).get();
+
+    final bd = NetWorthAggregator.breakdown(accounts);
+    expect(bd.assets, 100000);
+    expect(bd.debts, 20000);
+    // 净值是唯一权威口径：Σ balance = 100000 + 20000
+    expect(bd.net, NetWorthAggregator.currentTotal(accounts));
+    expect(bd.net, 120000);
+  });
 }

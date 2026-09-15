@@ -47,6 +47,15 @@ class AppScaffold extends StatelessWidget {
       ),
       child: Row(
         children: [
+          if (Navigator.of(context).canPop())
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: IconBubbleButton(
+                icon: Icons.arrow_back_ios_new,
+                tooltip: '返回',
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ),
           Expanded(
             child: Text(
               title,
