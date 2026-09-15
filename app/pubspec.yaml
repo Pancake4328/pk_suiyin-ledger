@@ -1,7 +1,7 @@
 name: suiyin_ledger
 description: 碎银本（Suiyin Ledger）· 离线优先的个人记账应用（Android + Web）
 publish_to: 'none'
-version: 0.6.8+111
+version: 0.6.9+112
 
 environment:
   sdk: ^3.13.2
