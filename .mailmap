@@ -1,0 +1,4 @@
+# Git 作者身份归一（不重写历史，仅影响 git log/shortlog 与支持 mailmap 的界面显示）
+# 与 Gitea 账号 hermes <hermes@hermes.com> 对齐
+hermes <hermes@hermes.com> Hermes Commander <hermes@local>
+hermes <hermes@hermes.com> hermes <hermes@local>
