@@ -183,10 +183,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       appBar: AppBar(
         title: const Text('搜索流水'),
         actions: [
-          IconBubbleButton(
-            icon: Icons.filter_alt_off,
-            tooltip: '清除筛选',
-            onTap: _clearFilters,
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconBubbleButton(
+              icon: Icons.filter_alt_off,
+              tooltip: '清除筛选',
+              onTap: _clearFilters,
+            ),
           ),
         ],
       ),
