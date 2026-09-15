@@ -71,6 +71,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   /// 类型选择顺序（与 _typeMeta 一一对应）。
   static const _typeOrder = ['expense', 'income', 'transfer', 'adjust'];
 
+  /// 记账入口展示顺序（调账入口在资产页，此处不展示）
+  static const _entryOrder = ['expense', 'income', 'transfer'];
+
   @override
   void initState() {
     super.initState();
@@ -454,28 +457,16 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PillTabs(
-                items: [for (final key in _typeOrder) _typeMeta[key]!.$1],
-                selectedIndex: _typeOrder.indexOf(_type),
-                onChanged: _onTypeChanged,
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Icon(
-                    _typeMeta[_type]!.$2,
-                    size: 18,
-                    color: _typeColor(_type),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _typeMeta[_type]!.$3,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
+              for (var i = 0; i < _entryOrder.length; i++) ...[
+                _TypeEntryTile(
+                  label: _typeMeta[_entryOrder[i]]!.$1,
+                  hint: _typeMeta[_entryOrder[i]]!.$3,
+                  icon: _typeMeta[_entryOrder[i]]!.$2,
+                  color: _typeColor(_entryOrder[i]),
+                  onTap: () => _onTypeChanged(_typeOrder.indexOf(_entryOrder[i])),
+                ),
+                if (i != _entryOrder.length - 1) const SizedBox(height: 10),
+              ],
             ],
           ),
         ),
@@ -904,6 +895,73 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             onPressed: _submitting ? null : _submit,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 记账类型入口卡片（明确的「进入下一页」观感：图标色块 + 标题 + 说明 + 右箭头）
+class _TypeEntryTile extends StatelessWidget {
+  const _TypeEntryTile({
+    required this.label,
+    required this.hint,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final String hint;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+        decoration: BoxDecoration(
+          color: AppTokens.surfaceSunk,
+          borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 21, color: color),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label,
+                      style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppTokens.textPrimary)),
+                  const SizedBox(height: 3),
+                  Text(hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, color: AppTokens.textTertiary)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right,
+                size: 20, color: AppTokens.textTertiary),
+          ],
+        ),
       ),
     );
   }

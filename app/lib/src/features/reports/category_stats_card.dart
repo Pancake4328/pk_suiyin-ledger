@@ -5,7 +5,6 @@ import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/category_top_aggregator.dart';
 import '../../shared/icons/app_icons.dart';
-import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/section_card.dart';
@@ -86,29 +85,36 @@ class _CategoryStatsCardState extends ConsumerState<CategoryStatsCard> {
                 );
               }
               final total = data.fold<int>(0, (s, e) => s + e.amount);
-              return Column(
-                children: [
-                  for (final e in data) ...[
-                    _CategoryStatRow(
-                      icon: e.icon,
-                      name: e.name,
-                      amount: e.amount,
-                      ratio: total == 0 ? 0 : e.amount / total,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => CategoryTransactionsScreen(
-                            title: e.name,
-                            categoryIds: e.categoryIds,
-                            start: widget.start,
-                            end: widget.end,
-                            type: _type,
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 10.0;
+                  final cellWidth = (constraints.maxWidth - gap) / 2;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final e in data)
+                        _CompactCategoryCell(
+                          width: cellWidth,
+                          icon: e.icon,
+                          name: e.name,
+                          amount: e.amount,
+                          ratio: total == 0 ? 0 : e.amount / total,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => CategoryTransactionsScreen(
+                                title: e.name,
+                                categoryIds: e.categoryIds,
+                                start: widget.start,
+                                end: widget.end,
+                                type: _type,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ],
+                    ],
+                  );
+                },
               );
             },
           ),
@@ -118,9 +124,10 @@ class _CategoryStatsCardState extends ConsumerState<CategoryStatsCard> {
   }
 }
 
-/// 一级分类占比行：图标 + 名称 + 金额 + 细进度条 + 占比小字。
-class _CategoryStatRow extends StatelessWidget {
-  const _CategoryStatRow({
+/// 一级分类紧凑单元（两列网格用）：图标 + 名称 + 金额 + 细占比条 + 占比小字
+class _CompactCategoryCell extends StatelessWidget {
+  const _CompactCategoryCell({
+    required this.width,
     required this.icon,
     required this.name,
     required this.amount,
@@ -128,6 +135,7 @@ class _CategoryStatRow extends StatelessWidget {
     this.onTap,
   });
 
+  final double width;
   final String icon;
   final String name;
   final int amount;
@@ -137,56 +145,73 @@ class _CategoryStatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final percent = (ratio * 100);
+    final percent = ratio * 100;
     final percentText = percent >= 10
         ? '${percent.toStringAsFixed(1)}%'
         : '${percent.toStringAsFixed(2)}%';
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                StoredIcon(icon, size: 16, fallback: AppIcons.fallbackCategory),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    name,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+    return SizedBox(
+      width: width,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: AppTokens.surfaceSunk,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  StoredIcon(icon, size: 20, fallback: AppIcons.fallbackCategory),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppTokens.textPrimary,
+                      ),
                     ),
                   ),
-                ),
-                AmountText(formatFen(amount), size: AmountSize.body),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: Color(0xFF98A0AE),
-                ),
-              ],
-            ),
-            const SizedBox(height: 7),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 5,
-                backgroundColor: const Color(0xFFEFF2F6),
-                valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+                ],
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '占比 $percentText',
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF98A0AE)),
-            ),
-          ],
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  formatFen(amount),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppTokens.textPrimary,
+                    letterSpacing: -0.2,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: ratio,
+                  minHeight: 4,
+                  backgroundColor: AppTokens.surface,
+                  valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text('占比 $percentText',
+                  style: const TextStyle(
+                      fontSize: 11, color: AppTokens.textTertiary)),
+            ],
+          ),
         ),
       ),
     );
