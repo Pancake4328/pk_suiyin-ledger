@@ -148,6 +148,8 @@ class _RecurrenceManagementScreenState
     return SectionCard(
       child: MetricGrid(
         columns: 3,
+        centered: true,
+        showDots: false,
         items: [
           MetricItem(label: '规则总数', value: '${_rules.length}'),
           MetricItem(label: '已开启自动生成', value: '$autoCount'),

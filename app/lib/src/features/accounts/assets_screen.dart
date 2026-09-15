@@ -10,6 +10,7 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/soft_list_tile.dart';
@@ -99,48 +100,20 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('总资产',
-                                    style: TextStyle(fontSize: 11)),
-                                Text(
-                                  formatFen(assets),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.teal,
-                                  ),
-                                ),
-                              ],
-                            ),
+                      MetricGrid(
+                        columns: 2,
+                        centered: true,
+                        showDots: false,
+                        items: [
+                          MetricItem(
+                            label: '总资产',
+                            value: formatFen(assets),
+                            valueColor: Colors.teal,
                           ),
-                          Container(
-                            width: 1,
-                            height: 28,
-                            color: Theme.of(context)
-                                .colorScheme
-                                .outlineVariant,
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('总负债',
-                                    style: TextStyle(fontSize: 11)),
-                                Text(
-                                  formatFen(debts),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.red,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          MetricItem(
+                            label: '总负债',
+                            value: formatFen(debts),
+                            valueColor: Colors.red,
                           ),
                         ],
                       ),

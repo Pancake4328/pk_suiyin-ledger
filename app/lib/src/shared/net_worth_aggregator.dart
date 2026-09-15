@@ -90,4 +90,48 @@ class NetWorthAggregator {
     }
     return out;
   }
+
+  /// 按天取点与按月取点的跨度阈值（天）。
+  static const int monthlyThresholdDays = 62;
+
+  /// [start] ~ [end] 范围内的净资产序列（自早 → 晚）。
+  ///
+  /// [monthly] 为 true 时按月取点（每月最后时刻），否则按天取点（每日最后时刻）。
+  /// 超出 [now] 的时点统一收敛到 [now]，因此最后一点恒等于当前净资产。
+  static List<({DateTime at, int netWorth})> rangeSeries({
+    required List<Account> accounts,
+    required List<Transaction> txs,
+    required DateTime start,
+    required DateTime end,
+    DateTime? now,
+    required bool monthly,
+  }) {
+    final cap = now ?? DateTime.now();
+    final out = <({DateTime at, int netWorth})>[];
+    void add(DateTime candidate) {
+      var at = candidate.isAfter(cap) ? cap : candidate;
+      if (at.isBefore(start)) at = start;
+      out.add((
+        at: at,
+        netWorth: netWorthAt(accounts: accounts, txs: txs, at: at),
+      ));
+    }
+
+    if (monthly) {
+      var m = DateTime(start.year, start.month);
+      final lastMonth = DateTime(end.year, end.month);
+      while (!m.isAfter(lastMonth)) {
+        add(DateTime(m.year, m.month + 1, 0, 23, 59, 59));
+        m = DateTime(m.year, m.month + 1);
+      }
+    } else {
+      var d = DateTime(start.year, start.month, start.day);
+      final lastDay = DateTime(end.year, end.month, end.day);
+      while (!d.isAfter(lastDay)) {
+        add(DateTime(d.year, d.month, d.day, 23, 59, 59));
+        d = DateTime(d.year, d.month, d.day + 1);
+      }
+    }
+    return out;
+  }
 }

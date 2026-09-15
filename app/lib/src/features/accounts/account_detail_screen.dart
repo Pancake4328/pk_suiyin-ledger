@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/net_worth_aggregator.dart';
+import '../../shared/time_range_selector.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
@@ -35,6 +37,24 @@ class AccountDetailScreen extends ConsumerStatefulWidget {
 
 class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
   bool _showIncome = false;
+
+  // 默认「本月」。
+  DateRange _range = resolveRange(RangePreset.month, DateTime.now());
+
+  String get _rangeLabel => switch (_range.preset) {
+        RangePreset.week => '本周',
+        RangePreset.month => '本月',
+        RangePreset.year => '今年',
+        RangePreset.custom => '所选区间',
+      };
+
+  /// 当前方向（收入/支出）下该条流水计入的金额（分）。
+  int _amountOf(TransactionBrief t) {
+    if (_showIncome) {
+      return (t.type == 'income' || t.type == 'transfer_in') ? t.amount : 0;
+    }
+    return (t.type == 'expense' || t.type == 'transfer_out') ? t.amount : 0;
+  }
 
   /// 分类名映射（两级树 flatten）。
   String? _categoryNameOf(int? categoryId) {
@@ -82,27 +102,46 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           .add(t);
     }
 
-    // 近 12 月收支聚合（按月，切换类型）
-    final now = DateTime.now();
+    // 收支聚合：按当前范围取点（跨度 ≤ 62 天按天，年/更长跨度按月）。
+    final spanDays = _range.end.difference(_range.start).inDays;
+    final byMonth = _range.preset == RangePreset.year ||
+        spanDays > NetWorthAggregator.monthlyThresholdDays;
     final monthly = <double>[];
-    for (var i = 11; i >= 0; i--) {
-      final m = DateTime(now.year, now.month - i);
-      var sum = 0.0;
-      for (final t in accountTxs) {
-        if (t.datetime.year != m.year || t.datetime.month != m.month) continue;
-        if (_showIncome) {
-          if (t.type == 'income' || t.type == 'transfer_in') {
-            sum += t.amount / 100;
-          }
-        } else {
-          if (t.type == 'expense' || t.type == 'transfer_out') {
-            sum += t.amount / 100;
+    final labels = <String>[];
+    if (byMonth) {
+      var m = DateTime(_range.start.year, _range.start.month);
+      final lastMonth = DateTime(_range.end.year, _range.end.month);
+      while (!m.isAfter(lastMonth)) {
+        var sum = 0.0;
+        for (final t in accountTxs) {
+          if (t.datetime.year == m.year && t.datetime.month == m.month) {
+            sum += _amountOf(t) / 100;
           }
         }
+        monthly.add(sum);
+        labels.add(DateFormat('MM月').format(m));
+        m = DateTime(m.year, m.month + 1);
       }
-      monthly.add(sum);
+    } else {
+      var d = DateTime(_range.start.year, _range.start.month, _range.start.day);
+      final lastDay = DateTime(_range.end.year, _range.end.month, _range.end.day);
+      while (!d.isAfter(lastDay)) {
+        var sum = 0.0;
+        for (final t in accountTxs) {
+          if (t.datetime.year == d.year &&
+              t.datetime.month == d.month &&
+              t.datetime.day == d.day) {
+            sum += _amountOf(t) / 100;
+          }
+        }
+        monthly.add(sum);
+        labels.add(DateFormat('M/d').format(d));
+        d = DateTime(d.year, d.month, d.day + 1);
+      }
     }
     final maxV = monthly.fold<double>(0, (a, b) => b > a ? b : a);
+    final labelInterval =
+        monthly.length <= 10 ? 1 : (monthly.length / 6).ceil();
 
     return Scaffold(
       appBar: AppBar(title: Text(account.name)),
@@ -137,6 +176,15 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
               ],
             ),
           ),
+          // 范围选择（周 / 月 / 年 / 自定义）
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: RangePresetSelector(
+              range: _range,
+              onChanged: (r) => setState(() => _range = r),
+            ),
+          ),
+          const SizedBox(height: 8),
           // 收支折线（切换）
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -150,7 +198,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(_showIncome ? '近 12 月收入' : '近 12 月支出',
+                Text(_showIncome ? '$_rangeLabel收入' : '$_rangeLabel支出',
                     style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
@@ -179,7 +227,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                       sideTitles: SideTitles(
                         showTitles: true,
                         reservedSize: 28,
-                        interval: 2,
+                        interval: labelInterval.toDouble(),
                         getTitlesWidget: (value, meta) {
                           final i = value.round();
                           if (i < 0 || i >= monthly.length) {
@@ -190,7 +238,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                             child: Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
-                                '${now.month - 11 + i}月',
+                                labels[i],
                                 style: const TextStyle(fontSize: 9),
                               ),
                             ),
