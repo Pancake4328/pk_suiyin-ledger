@@ -13,10 +13,10 @@ import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/soft_list_tile.dart';
-import '../home/home_screen.dart' show AddAccountDialog;
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 import 'account_detail_screen.dart';
+import 'account_form_screen.dart';
 import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 
@@ -40,6 +40,16 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     ('other', '其他'),
   ];
 
+  /// 跳转统一账户表单页；返回 true 时刷新账户列表。
+  Future<void> _openAccountForm() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const AccountFormScreen()),
+    );
+    if (created == true) {
+      await ref.read(accountsControllerProvider.notifier).load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
@@ -61,10 +71,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                   label: '新建账户',
                   icon: Icons.add,
                   variant: SoftButtonVariant.primary,
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const AddAccountDialog(),
-                  ),
+                  onPressed: _openAccountForm,
                 ),
               ),
             )
@@ -207,10 +214,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                   icon: Icons.add,
                   variant: SoftButtonVariant.primary,
                   expand: true,
-                  onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const AddAccountDialog(),
-                  ),
+                  onPressed: _openAccountForm,
                 ),
               ],
             ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/database.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/empty_state.dart';
@@ -15,7 +16,8 @@ import '../transactions/transactions_providers.dart';
 import '../transactions/transactions_controller.dart' show TransactionBrief;
 import '../categories/categories_controller.dart' show CategoryNode;
 import '../categories/categories_providers.dart';
-import 'accounts_management_screen.dart' show AccountEditDialog;
+import 'account_form_screen.dart';
+import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 import 'account_tx_sort.dart';
 import '../../shared/day_group_header.dart';
@@ -273,9 +275,11 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                     icon: Icons.edit,
                     variant: SoftButtonVariant.secondary,
                     expand: true,
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => AccountEditDialog(account: account),
+                    onPressed: () => Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            AccountFormScreen(account: _accountOf(account)),
+                      ),
                     ),
                   ),
                 ),
@@ -375,3 +379,17 @@ String _txDayTotal(List<TransactionBrief> list) {
   final v = income - expense;
   return '${v >= 0 ? '+' : '-'}${formatFen(v.abs())}';
 }
+
+/// AccountBrief → Account（表单编辑用；卡号密文由账户控制器在保存时保持原值）。
+Account _accountOf(AccountBrief a) => Account(
+      id: a.id,
+      journalId: a.journalId,
+      name: a.name,
+      type: a.type,
+      initialBalance: a.initialBalance,
+      balance: a.balance,
+      icon: a.icon,
+      color: a.color,
+      active: a.active,
+      note: a.note,
+    );
