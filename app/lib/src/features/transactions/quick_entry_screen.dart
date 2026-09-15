@@ -398,16 +398,15 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     final titles = isTwoStep
         ? const ['选择类型', '填写信息']
         : const ['选择类型', '选择分类', '填写信息'];
-    final categories = _categoriesOf(_type);
-    final subtitles = isTwoStep
-        ? [_typeMeta[_type]!.$3, '填写金额与账户']
-        : [
-            _typeMeta[_type]!.$3,
-            '$_typeLabel · ${categories.length} 个分类',
-            '填写金额与账户',
-          ];
     // 表单步在两步流程中是第 2 个圆点（索引 1）
     final visualStep = isTwoStep ? (_step == 2 ? 1 : 0) : _step;
+    // 类型步骤（visualStep 0）不显示说明行，其余步骤按流程给出文案。
+    final subtitle = switch (visualStep) {
+      0 => null,
+      1 when isTwoStep => '填写金额与账户',
+      1 => '$_typeLabel · ${_categoriesOf(_type).length} 个分类',
+      _ => '填写金额与账户',
+    };
     final count = titles.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -430,11 +429,16 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ),
         const SizedBox(height: 12),
         Text(titles[visualStep], style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 2),
-        Text(
-          subtitles[visualStep],
-          style: const TextStyle(fontSize: 12.5, color: AppTokens.textTertiary),
-        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppTokens.textTertiary,
+            ),
+          ),
+        ],
       ],
     );
   }
