@@ -7,8 +7,11 @@ import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import 'accounts_providers.dart';
 
-/// 资产构成页（T2）：六类账户活跃余额占比饼图 + 图例。
-/// 十期 Q3：饼图改用统一自绘组件（折线引导线 + 全量标注）；容器高度随类型数自适应，不再固定。
+/// 资产构成页（T2）：六类账户活跃余额占比环形图 + 图例。
+/// 十期 Q3：饼图改用统一自绘组件（折线引导线 + 全量标注）。
+/// 十八期 F2：与「分类占比图」采用**完全一致的布局与尺寸约束**——不传入固定图高，
+/// 由 [LabeledPieChart] 按标签分布自适应计算高度，环形图在卡片容器内水平/垂直居中，
+/// 图与图例之间保留正常间距、无挤压。
 class AssetCompositionScreen extends ConsumerWidget {
   const AssetCompositionScreen({super.key});
 
@@ -49,8 +52,8 @@ class AssetCompositionScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 图高固定；整体高度随图例行数（账户类型数）自适应
-                    LabeledPieChart(data: data, height: 220),
+                    // 图高由 [LabeledPieChart] 按标签分布自适应（与分类占比图一致）
+                    LabeledPieChart(data: data),
                     const SizedBox(height: 8),
                     for (final (type, name, color) in _typeOrder)
                       if ((sums[type] ?? 0) != 0)
