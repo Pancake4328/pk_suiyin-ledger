@@ -13,8 +13,21 @@ import 'categories_controller.dart';
 import 'categories_providers.dart';
 
 /// 分类管理页：两级分类树（顶级/子级），新建（顶级/子级）、编辑（名称/图标）、删除（子级自动上移）。
-class CategoriesManagementScreen extends ConsumerWidget {
+///
+/// 顶部「支出 / 收入」PillTabs 切换，仅展示当前类型的分类。
+class CategoriesManagementScreen extends ConsumerStatefulWidget {
   const CategoriesManagementScreen({super.key});
+
+  @override
+  ConsumerState<CategoriesManagementScreen> createState() =>
+      _CategoriesManagementScreenState();
+}
+
+class _CategoriesManagementScreenState
+    extends ConsumerState<CategoriesManagementScreen> {
+  int _typeIndex = 0;
+
+  String get _type => _typeIndex == 0 ? 'expense' : 'income';
 
   Widget _buildNewCategory(
       BuildContext context, CategoriesController controller) {
@@ -33,44 +46,42 @@ class CategoriesManagementScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final nodes = ref.watch(categoriesControllerProvider);
     final controller = ref.read(categoriesControllerProvider.notifier);
-    return nodes.isEmpty
-        ? ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              _buildNewCategory(context, controller),
-              const SizedBox(height: 24),
-              const EmptyState(
-                icon: Icons.category_outlined,
-                title: '暂无分类',
-              ),
-            ],
+    final typed = nodes.where((n) => n.category.type == _type).toList();
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        _buildNewCategory(context, controller),
+        const SizedBox(height: 8),
+        PillTabs(
+          items: const ['支出', '收入'],
+          selectedIndex: _typeIndex,
+          onChanged: (i) => setState(() => _typeIndex = i),
+        ),
+        const SizedBox(height: 12),
+        if (typed.isEmpty)
+          const EmptyState(
+            icon: Icons.category_outlined,
+            title: '暂无分类',
           )
-        : ListView(
-            padding: const EdgeInsets.all(12),
+        else
+          SoftGroupCard(
             children: [
-              _buildNewCategory(context, controller),
-              for (final type in const ['expense', 'income'])
-                if (nodes.any((n) => n.category.type == type))
-                  SoftGroupCard(
-                    title: type == 'expense' ? '支出' : '收入',
-                    children: [
-                      for (final node
-                          in nodes.where((n) => n.category.type == type)) ...[
-                        _CategoryTile(node: node, controller: controller),
-                        for (final child in node.children)
-                          _CategoryTile(
-                            node: CategoryNode(child.category, []),
-                            controller: controller,
-                            indented: true,
-                          ),
-                      ],
-                    ],
+              for (final node in typed) ...[
+                _CategoryTile(node: node, controller: controller),
+                for (final child in node.children)
+                  _CategoryTile(
+                    node: CategoryNode(child.category, []),
+                    controller: controller,
+                    indented: true,
                   ),
+              ],
             ],
-          );
+          ),
+      ],
+    );
   }
 }
 

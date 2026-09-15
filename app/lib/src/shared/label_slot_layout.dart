@@ -1,6 +1,30 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+/// 上下留白按标签分布**非对称**分配所需的图高（十七期 F1）。
+///
+/// 目标高度 = 上方标签占用 [usedTop] + 下方标签占用 [usedBottom] + 上下各 [margin]。
+/// **半径保护**：若目标高度小于「保持原半径所需高度」[minHeight]，则不裁剪
+/// （返回原图高 [h1]），避免挤压饼图/环形图半径。
+double asymmetricChartHeight({
+  required double h1,
+  required double usedTop,
+  required double usedBottom,
+  required double minHeight,
+  double margin = 8,
+}) {
+  final needed = usedTop + usedBottom + 2 * margin;
+  if (needed < minHeight) return h1;
+  return needed;
+}
+
+/// 非对称分配下的圆心 y（十七期 F1）：上方标签占用 + [margin]。
+///
+/// 下方标签多（[usedTop] 小、[usedBottom] 大）时圆心下移，让下方留出更多空间；
+/// 上方标签少时圆心随之上移，不浪费顶部空白。
+double asymmetricChartCenterY({required double usedTop, double margin = 8}) =>
+    margin + usedTop;
+
 /// 标签槽位分配（纯函数，便于单测；十一期饼图热修 v8）。
 ///
 /// 输入：同侧标签的**自然 y**（已按扇区角度升序）、各自**文字高度**、可用上下边界。

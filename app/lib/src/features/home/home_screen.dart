@@ -10,6 +10,7 @@ import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
+import '../accounts/account_form_screen.dart';
 import '../accounts/accounts_management_screen.dart';
 import '../accounts/accounts_providers.dart';
 import '../auth/auth_providers.dart';
@@ -49,15 +50,6 @@ IconData _typeIcon(String type) => switch (type) {
       _ => Icons.tune,
     };
 
-const _accountTypes = {
-  '现金': 'cash',
-  '银行卡': 'savings',
-  '信用卡': 'credit',
-  '微信': 'wechat',
-  '支付宝': 'alipay',
-  '其他': 'other',
-};
-
 Color _typeColor(String type) => switch (type) {
       'expense' => Colors.red,
       'income' => Colors.green,
@@ -92,10 +84,8 @@ class HomeScreen extends ConsumerWidget {
   }
 
   void _openAccountDialog(BuildContext context) {
-    // Builder 保证使用 HomeScreen 外层 context，SnackBar 悬挂在其 Scaffold 上。
-    showDialog<void>(
-      context: context,
-      builder: (_) => const AddAccountDialog(),
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const AccountFormScreen()),
     );
   }
 
@@ -894,125 +884,6 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
               ],
             ],
           ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
-        ),
-        FilledButton(
-          onPressed: _submitting ? null : _submit,
-          child: _submitting
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('确认'),
-        ),
-      ],
-    );
-  }
-}
-
-/// 新建账户对话框：名称/类型/初始余额（元）。
-class AddAccountDialog extends ConsumerStatefulWidget {
-  const AddAccountDialog({super.key});
-
-  @override
-  ConsumerState<AddAccountDialog> createState() => _AddAccountDialogState();
-}
-
-class _AddAccountDialogState extends ConsumerState<AddAccountDialog> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameCtrl = TextEditingController();
-  final _balanceCtrl = TextEditingController();
-  String _type = 'cash';
-  bool _submitting = false;
-
-  @override
-  void dispose() {
-    _nameCtrl.dispose();
-    _balanceCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    final journalId =
-        ref.read(journalsControllerProvider.notifier).currentJournalId;
-    if (journalId == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('当前没有账本')));
-      return;
-    }
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _submitting = true);
-    try {
-      await ref.read(accountsControllerProvider.notifier).create(
-            journalId: journalId,
-            name: _nameCtrl.text.trim(),
-            type: _type,
-initialBalance:
-                _balanceCtrl.text.trim().isEmpty ? 0 : _parseYuanToFen(_balanceCtrl.text) ?? 0,
-              );
-      // 重载账户列表，主页账户列表/总资产立即显示新账户。
-      await ref.read(accountsControllerProvider.notifier).load();
-      if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(const SnackBar(content: Text('账户已创建')));
-    } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('创建失败：$e')));
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('新建账户'),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: '名称',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) =>
-                  (value ?? '').trim().isEmpty ? '请输入名称' : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _type,
-              decoration: const InputDecoration(
-                labelText: '类型',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final entry in _accountTypes.entries)
-                  DropdownMenuItem(value: entry.value, child: Text(entry.key)),
-              ],
-              onChanged: (value) => setState(() => _type = value ?? 'cash'),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _balanceCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true),
-              decoration: const InputDecoration(
-                labelText: '初始余额（元，可为空）',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
         ),
       ),
       actions: [

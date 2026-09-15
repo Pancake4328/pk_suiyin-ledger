@@ -224,6 +224,45 @@ class AppIcons {
   };
 }
 
+/// 名称关键词 → 默认图标 key（按顺序判断，先命中先返回）。
+///
+/// 越具体的规则越靠前：如「公积金 / 社保」先于「黄金 / 金」，
+/// 避免账户名「公积金」被宽泛的「金」抢先命中。
+const List<(List<String>, String)> _defaultIconRules = <(List<String>, String)>[
+  (['微信', 'wechat', 'vx'], 'brand:wechat'),
+  (['支付宝', 'alipay'], 'brand:alipay'),
+  (['淘宝'], 'brand:taobao'),
+  (['美团'], 'brand:meituan'),
+  (['抖音', '头条'], 'brand:tiktok'),
+  (['花呗', '白条', '京东白条'], 'custom:credit_pay'),
+  (['信用卡', 'credit'], 'custom:card_credit'),
+  (['现金', '钱包里的钱'], 'custom:cash'),
+  (['花销钱包', '钱包'], 'custom:wallet'),
+  (['理财'], 'custom:invest'),
+  (['基金'], 'custom:fund'),
+  (['股票'], 'custom:stock'),
+  (['公积金'], 'custom:fund_provident'),
+  (['社保'], 'custom:social_security'),
+  (['黄金', '金'], 'custom:gold'),
+  ([
+    '招商', '工商', '建设', '农业', '中国银行', '交通', '邮储', '民生', '中信', '浦发',
+    '光大', '华夏', '广发', '平安', '银行', '储蓄', '借记', '银行卡',
+  ], 'custom:card_bank'),
+];
+
+/// 按账户名称猜测默认图标 key（用户仍可手动更改）。
+///
+/// 命中关键词即返回对应图标；无命中返回银行卡图标。
+String defaultIconForName(String name) {
+  final text = name.toLowerCase();
+  for (final (keywords, key) in _defaultIconRules) {
+    for (final keyword in keywords) {
+      if (text.contains(keyword.toLowerCase())) return key;
+    }
+  }
+  return 'custom:card_bank';
+}
+
 /// 内置图标渲染组件：Material 图标或内置 SVG（按主色着色）。
 class AppIconView extends StatelessWidget {
   const AppIconView({
