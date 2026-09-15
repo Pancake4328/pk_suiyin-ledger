@@ -91,4 +91,48 @@ void main() {
       expect(arcs.firstWhere((a) => a.ratio >= 0.1).showLabel, isTrue);
     });
   });
+
+  group('环形图几何（十七期 F1）', () {
+    test('内径 = 0.55 × 外径、环宽 = 0.45 × 外径、中线半径正确', () {
+      final m = pieRingMetrics(100);
+      expect(m.innerRadius, closeTo(55, 1e-9));
+      expect(m.ringWidth, closeTo(45, 1e-9));
+      expect(m.midRadius, closeTo(77.5, 1e-9));
+      // 环带正好覆盖 [内径, 外径]
+      expect(m.midRadius - m.ringWidth / 2, closeTo(m.innerRadius, 1e-9));
+      expect(m.midRadius + m.ringWidth / 2, closeTo(100, 1e-9));
+    });
+
+    test('自定义内径比例', () {
+      final m = pieRingMetrics(80, innerRatio: 0.5);
+      expect(m.innerRadius, closeTo(40, 1e-9));
+      expect(m.ringWidth, closeTo(40, 1e-9));
+      expect(m.midRadius, closeTo(60, 1e-9));
+    });
+
+    testWidgets('LabeledPieChart：上下标签不均衡时渲染不抛异常', (tester) async {
+      final data = <({String name, double value, Color color})>[
+        (name: '餐饮', value: 4000, color: const Color(0xFFF44336)),
+        (name: '交通', value: 900, color: const Color(0xFFFF9800)),
+        (name: '住房', value: 700, color: const Color(0xFFFFC107)),
+        (name: '购物', value: 500, color: const Color(0xFF4CAF50)),
+        (name: '娱乐', value: 300, color: const Color(0xFF2196F3)),
+        (name: '医疗', value: 200, color: const Color(0xFF3F51B5)),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 380,
+                child: LabeledPieChart(data: data, height: 220),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CustomPaint), findsWidgets);
+    });
+  });
 }
