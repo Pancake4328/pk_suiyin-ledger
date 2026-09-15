@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
@@ -88,7 +90,8 @@ class _CategoryTile extends ConsumerWidget {
     final c = node.category;
     final messenger = ScaffoldMessenger.of(context);
     return SoftListTile(
-      leading: Text(c.icon, style: const TextStyle(fontSize: 20)),
+      leading: StoredIcon(c.icon,
+          size: 20, fallback: AppIcons.fallbackCategory),
       title: '${c.name}（${c.type == 'expense' ? '支出' : '收入'}）',
       subtitle: c.parentId == null ? null : '子分类',
       padding: indented
@@ -174,7 +177,7 @@ class CategoryEditDialog extends ConsumerStatefulWidget {
 class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
   late final bool _isEdit;
   late final TextEditingController _nameCtrl;
-  late final TextEditingController _iconCtrl;
+  String? _pickedIcon;
   late String _type;
   bool _submitting = false;
 
@@ -183,14 +186,13 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
     super.initState();
     _isEdit = widget.category != null;
     _nameCtrl = TextEditingController(text: widget.category?.name ?? '');
-    _iconCtrl = TextEditingController(text: widget.category?.icon ?? '🏷️');
+    _pickedIcon = widget.category?.icon;
     _type = widget.category?.type ?? 'expense';
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _iconCtrl.dispose();
     super.dispose();
   }
 
@@ -214,14 +216,14 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
         await widget.controller.update(
           widget.category!.id,
           name: _nameCtrl.text.trim(),
-          icon: _iconCtrl.text.trim().isEmpty ? null : _iconCtrl.text.trim(),
+          icon: _pickedIcon,
         );
       } else {
         await widget.controller.create(
           journalId: journalId,
           parentId: widget.parent?.id,
           name: _nameCtrl.text.trim(),
-          icon: _iconCtrl.text.trim().isEmpty ? '🏷️' : _iconCtrl.text.trim(),
+          icon: _pickedIcon ?? 'material:category',
           type: _type,
         );
       }
@@ -252,10 +254,10 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
                 decoration: const InputDecoration(labelText: '名称'),
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _iconCtrl,
-                decoration:
-                    const InputDecoration(labelText: '图标（Emoji，可选）'),
+              IconPickerField(
+                value: _pickedIcon,
+                fallback: AppIcons.fallbackCategory,
+                onChanged: (v) => setState(() => _pickedIcon = v),
               ),
               if (!_isEdit && widget.parent == null) ...[
                 const SizedBox(height: 16),

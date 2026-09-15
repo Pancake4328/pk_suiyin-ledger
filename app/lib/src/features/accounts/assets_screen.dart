@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/icons/app_icons.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
@@ -184,8 +185,8 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                       children: [
                         for (final a in accounts.where((a) => a.type == type))
                           SoftListTile(
-                            leading: Text(a.icon,
-                                style: const TextStyle(fontSize: 22)),
+                            leading: StoredIcon(a.icon,
+                                size: 22, fallback: AppIcons.fallbackAccount),
                             title: a.name + (a.active ? '' : '（停用）'),
                             trailingText: (a.balance < 0 ? '-' : '') +
                                 formatFen(a.balance.abs()),

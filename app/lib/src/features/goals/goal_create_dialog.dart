@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../shared/icons/app_icons.dart';
+import '../../shared/icons/icon_picker.dart';
 import '../accounts/accounts_providers.dart';
 import '../journals/journals_providers.dart';
 import 'goals_providers.dart';
@@ -18,7 +20,7 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
-  final _iconCtrl = TextEditingController(text: '🎯');
+  String? _pickedIcon;
   int? _accountId;
   DateTime? _deadline;
   bool _submitting = false;
@@ -27,7 +29,6 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
   void dispose() {
     _nameCtrl.dispose();
     _amountCtrl.dispose();
-    _iconCtrl.dispose();
     super.dispose();
   }
 
@@ -57,7 +58,7 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
                 ((double.tryParse(_amountCtrl.text.trim()) ?? 0) * 100).round(),
             accountId: _accountId,
             deadline: _deadline,
-            icon: _iconCtrl.text.trim().isEmpty ? '🎯' : _iconCtrl.text.trim(),
+            icon: _pickedIcon ?? 'material:category',
           );
       if (mounted) Navigator.of(context).pop();
       messenger.showSnackBar(const SnackBar(content: Text('目标已创建')));
@@ -140,10 +141,10 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _iconCtrl,
-                decoration: const InputDecoration(
-                    labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+              IconPickerField(
+                value: _pickedIcon,
+                fallback: AppIcons.fallbackCategory,
+                onChanged: (v) => setState(() => _pickedIcon = v),
               ),
             ],
           ),

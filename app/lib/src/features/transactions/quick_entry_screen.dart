@@ -14,6 +14,8 @@ import '../journals/journals_providers.dart';
 import '../accounts/accounts_controller.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/back_exit_guard.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/picker_row.dart';
@@ -201,46 +203,45 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   Future<void> _createCategory() async {
     final messenger = ScaffoldMessenger.of(context);
     final nameCtrl = TextEditingController();
-    final iconCtrl = TextEditingController(text: '📁');
+    String? pickedIcon;
     final created = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('新建$_typeLabel分类'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: '名称',
-                border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('新建$_typeLabel分类'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: '名称',
+                  border: OutlineInputBorder(),
+                ),
               ),
+              const SizedBox(height: 12),
+              IconPickerField(
+                value: pickedIcon,
+                fallback: AppIcons.fallbackCategory,
+                onChanged: (v) => setLocal(() => pickedIcon = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消'),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: iconCtrl,
-              decoration: const InputDecoration(
-                labelText: '图标（Emoji，可选）',
-                border: OutlineInputBorder(),
-              ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
+              child: const Text('创建'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
-            child: const Text('创建'),
-          ),
-        ],
       ),
     );
     nameCtrl.dispose();
-    iconCtrl.dispose();
     if (created == null || created.isEmpty || !mounted) return;
     try {
       final journalId = ref
@@ -256,7 +257,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             journalId: journalId,
             name: created,
             type: _type,
-            icon: iconCtrl.text.trim().isEmpty ? '📁' : iconCtrl.text.trim(),
+            icon: pickedIcon ?? 'material:category',
           );
       if (!mounted) return;
       setState(() {
@@ -521,7 +522,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                   _categoryTile(
                     width: itemWidth,
                     label: c.name,
-                    emoji: c.icon,
+                    storedIcon: c.icon,
                     selected: _categoryId == c.id,
                     onTap: () => setState(() {
                       _categoryId = c.id;
@@ -549,7 +550,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     required String label,
     required bool selected,
     required VoidCallback onTap,
-    String? emoji,
+    String? storedIcon,
     IconData? icon,
   }) {
     final scheme = Theme.of(context).colorScheme;
@@ -575,8 +576,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (emoji != null)
-                  Text(emoji, style: const TextStyle(fontSize: 20))
+                if (storedIcon != null)
+                  StoredIcon(storedIcon,
+                      size: 22, fallback: AppIcons.fallbackCategory)
                 else
                   Icon(icon, size: 20, color: AppTokens.textSecondary),
                 const SizedBox(height: 2),

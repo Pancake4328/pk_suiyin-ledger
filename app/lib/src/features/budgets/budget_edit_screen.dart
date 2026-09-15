@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
 import '../categories/categories_providers.dart';
@@ -153,7 +154,9 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
                 children: [
                   for (final cat in cats)
                     TagPill(
-                      label: '${cat.icon} ${cat.name}',
+                      label: cat.name,
+                      leading: StoredIcon(cat.icon,
+                          size: 14, fallback: AppIcons.fallbackCategory),
                       selected: _selectedCats.contains(cat.id),
                       onTap: () => setState(() {
                         if (_selectedCats.contains(cat.id)) {

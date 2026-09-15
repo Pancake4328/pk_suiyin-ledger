@@ -1,7 +1,7 @@
 name: suiyin_ledger
 description: 碎银本（Suiyin Ledger）· 离线优先的个人记账应用（Android + Web）
 publish_to: 'none'
-version: 0.6.2+105
+version: 0.6.3+106
 
 environment:
   sdk: ^3.13.2
@@ -23,6 +23,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^2.6.1
+  flutter_svg: ^2.0.17
   image_picker: ^1.2.3
   intl: ^0.20.3
   path_provider: ^2.1.6
@@ -48,3 +49,11 @@ hooks:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icons/brands/
+    - assets/icons/custom/
+
+# objective_c 的 transitive 依赖仅用于 macOS/iOS 侧；9.6.1 与当前 SDK 的 code_assets 2.0.0 不兼容
+# （hook/build.dart 引用不存在的 Architecture.arm64e → native assets 构建失败），故锁定 9.6.0。
+dependency_overrides:
+  objective_c: 9.6.0

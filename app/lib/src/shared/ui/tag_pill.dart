@@ -12,6 +12,7 @@ class TagPill extends StatelessWidget {
     this.onLongPress,
     this.dotColor,
     this.icon,
+    this.leading,
     this.dense = false,
   });
 
@@ -23,6 +24,9 @@ class TagPill extends StatelessWidget {
   /// 左侧色点（分类/账户语义色）
   final Color? dotColor;
   final IconData? icon;
+
+  /// 左侧自定义图标（分类/账户内置图标）
+  final Widget? leading;
   final bool dense;
 
   @override
@@ -66,6 +70,10 @@ class TagPill extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
+              ],
+              if (leading != null) ...[
+                leading!,
+                const SizedBox(width: 5),
               ],
               if (icon != null) ...[
                 Icon(icon, size: dense ? 13 : 15, color: fg),
