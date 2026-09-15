@@ -187,6 +187,36 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     }
   }
 
+  /// 与「类型」行 `PickerRow(boxed)` 一致的框样式：圆角 + 细描边 + 同款内边距。
+  InputDecoration _fieldDecoration(String label) {
+    final primary = Theme.of(context).colorScheme.primary;
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+          borderSide: BorderSide(color: color),
+        );
+    return InputDecoration(
+      labelText: label,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      border: border(AppTokens.hairline),
+      enabledBorder: border(AppTokens.hairline),
+      focusedBorder: border(primary.withValues(alpha: 0.5)),
+    );
+  }
+
+  /// 给外部无描边的控件补上与输入框一致的外框（圆角 + 细描边）。
+  ///
+  /// 用 [Container.foregroundDecoration] 让描边覆盖在子控件背景之上，
+  /// 避免被子控件自身的圆角底色盖住。
+  Widget _boxed(Widget child) {
+    return Container(
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+        border: Border.all(color: AppTokens.hairline),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
@@ -203,7 +233,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               children: [
                 TextFormField(
                   controller: _nameCtrl,
-                  decoration: const InputDecoration(labelText: '名称'),
+                  decoration: _fieldDecoration('名称'),
                   validator: (value) => (value ?? '').trim().isEmpty
                       ? '请输入账户名称'
                       : null,
@@ -216,10 +246,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   onTap: _pickType,
                 ),
                 const SizedBox(height: 18),
-                IconPickerField(
-                  value: _icon,
-                  fallback: AppIcons.fallbackAccount,
-                  onChanged: _onIconChanged,
+                _boxed(
+                  IconPickerField(
+                    value: _icon,
+                    fallback: AppIcons.fallbackAccount,
+                    onChanged: _onIconChanged,
+                  ),
                 ),
                 const SizedBox(height: 18),
                 ValueListenableBuilder<TextEditingValue>(
@@ -238,14 +270,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   controller: _balanceCtrl,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: '初始余额（元，可为空）',
-                  ),
+                  decoration: _fieldDecoration('初始余额（元，可为空）'),
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: _noteCtrl,
-                  decoration: const InputDecoration(labelText: '备注（可选）'),
+                  decoration: _fieldDecoration('备注（可选）'),
                 ),
               ],
             ),
