@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/empty_state.dart';
@@ -30,12 +32,12 @@ import 'recurrence.dart';
 import 'recurrence_service.dart';
 import 'tx_edit_dialog.dart';
 
-const _ledgerTypeIcons = {
-  'expense': '⬇️',
-  'income': '⬆️',
-  'transfer': '🔄',
-  'adjust': '🔄',
-};
+IconData _ledgerTypeIcon(String type) => switch (type) {
+      'expense' => Icons.north_east,
+      'income' => Icons.south_west,
+      'transfer' || 'transfer_in' || 'transfer_out' => Icons.swap_horiz,
+      _ => Icons.tune,
+    };
 
 Color _ledgerTypeColor(String type) => switch (type) {
       'expense' => Colors.red,
@@ -87,46 +89,46 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   Future<void> _createJournal() async {
     final messenger = ScaffoldMessenger.of(context);
     final nameCtrl = TextEditingController();
-    final iconCtrl = TextEditingController(text: '📒');
+    String? pickedIcon;
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('新建账本'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                  labelText: '账本名称', border: OutlineInputBorder()),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: iconCtrl,
-              decoration: const InputDecoration(
-                  labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
-            ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('新建账本'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(
+                    labelText: '账本名称', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              IconPickerField(
+                value: pickedIcon,
+                fallback: AppIcons.fallbackCategory,
+                onChanged: (v) => setLocal(() => pickedIcon = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('取消')),
+            FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
+                child: const Text('创建')),
           ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消')),
-          FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
-              child: const Text('创建')),
-        ],
       ),
     );
     nameCtrl.dispose();
-    iconCtrl.dispose();
     if (name == null || name.isEmpty || !mounted) return;
     try {
       final created = await ref
           .read(journalsControllerProvider.notifier)
-          .create(name,
-              icon: iconCtrl.text.trim().isEmpty ? '📒' : iconCtrl.text.trim());
+          .create(name, icon: pickedIcon ?? 'material:category');
       if (!mounted) return;
       Navigator.pop(context); // 关 Drawer
       messenger.showSnackBar(const SnackBar(content: Text('账本已创建')));
@@ -173,6 +175,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final allCategories = <int, String>{
       for (final node in _flattenAll(categoryNodes))
         node.category.id: node.category.name,
+    };
+    final allCategoryIcons = <int, String>{
+      for (final node in _flattenAll(categoryNodes))
+        node.category.id: node.category.icon,
     };
 
     final monthTx = transactions
@@ -455,13 +461,25 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                   height: 40,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: AppTokens.surfaceSunk,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: Text(
-                                    _ledgerTypeIcons[t.type] ?? '•',
-                                    style: const TextStyle(fontSize: 18),
-                                  ),
+                                  child: allCategoryIcons[t.categoryId] != null
+                                      ? StoredIcon(
+                                          allCategoryIcons[t.categoryId],
+                                          size: 20,
+                                          fallback: AppIcons.fallbackCategory,
+                                        )
+                                      : Icon(
+                                          _ledgerTypeIcon(t.type),
+                                          size: 20,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                        ),
                                 ),
                                 trailing: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/icons/app_icons.dart';
 import '../../shared/report_cache.dart';
 
 /// 单个账户的一览行数据（含停用标记）。
@@ -203,7 +204,8 @@ class AccountsOverview extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Text(account.icon, style: const TextStyle(fontSize: 22)),
+          StoredIcon(account.icon,
+              size: 22, fallback: AppIcons.fallbackAccount),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

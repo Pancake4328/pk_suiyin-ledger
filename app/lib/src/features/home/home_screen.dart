@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/icons/icon_picker.dart';
 import '../accounts/accounts_management_screen.dart';
 import '../accounts/accounts_providers.dart';
 import '../auth/auth_providers.dart';
@@ -40,11 +42,12 @@ const _typeChinese = {
   'adjust': '调整',
 };
 
-const _typeIcons = {
-  'expense': '⬇️',
-  'income': '⬆️',
-  'adjust': '🔄',
-};
+IconData _typeIcon(String type) => switch (type) {
+      'expense' => Icons.north_east,
+      'income' => Icons.south_west,
+      'transfer' || 'transfer_in' || 'transfer_out' => Icons.swap_horiz,
+      _ => Icons.tune,
+    };
 
 const _accountTypes = {
   '现金': 'cash',
@@ -410,7 +413,8 @@ class HomeScreen extends ConsumerWidget {
           else
             ...accounts.map(
               (a) => ListTile(
-                leading: Text(a.icon, style: const TextStyle(fontSize: 24)),
+                leading: StoredIcon(a.icon,
+                    size: 24, fallback: AppIcons.fallbackAccount),
                 title: Text(a.name),
                 trailing: Text(
                   formatFen(a.balance),
@@ -514,13 +518,28 @@ class HomeScreen extends ConsumerWidget {
           else
             ...recent.map(
               (t) => ListTile(
-                leading: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 40),
-                  child: Text(
-                    _typeIcons[t.type] ?? '•',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 20),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  child: allCategories[t.categoryId] != null
+                      ? StoredIcon(
+                          allCategories[t.categoryId]!.category.icon,
+                          size: 20,
+                          fallback: AppIcons.fallbackCategory,
+                        )
+                      : Icon(
+                          _typeIcon(t.type),
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                 ),
                 title: Text(categoryName(t.categoryId, t.type)),
                 subtitle: Text(
@@ -1027,7 +1046,7 @@ class GoalCreateDialog extends ConsumerStatefulWidget {
 class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _amountCtrl;
-  late final TextEditingController _iconCtrl;
+  String? _pickedIcon;
   bool _submitting = false;
 
   @override
@@ -1035,14 +1054,12 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
     super.initState();
     _nameCtrl = TextEditingController();
     _amountCtrl = TextEditingController();
-    _iconCtrl = TextEditingController(text: '🎯');
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _amountCtrl.dispose();
-    _iconCtrl.dispose();
     super.dispose();
   }
 
@@ -1070,7 +1087,7 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
             journalId: journalId,
             name: name,
             targetAmount: (amountYuan * 100).round(),
-            icon: _iconCtrl.text.trim().isEmpty ? '🎯' : _iconCtrl.text.trim(),
+            icon: _pickedIcon ?? 'material:category',
           );
       if (mounted) Navigator.of(context).pop();
       messenger.showSnackBar(const SnackBar(content: Text('目标已创建')));
@@ -1105,10 +1122,10 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
                   labelText: '目标金额（元）', border: OutlineInputBorder()),
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _iconCtrl,
-              decoration: const InputDecoration(
-                  labelText: '图标（Emoji，可选）', border: OutlineInputBorder()),
+            IconPickerField(
+              value: _pickedIcon,
+              fallback: AppIcons.fallbackCategory,
+              onChanged: (v) => setState(() => _pickedIcon = v),
             ),
           ],
         ),

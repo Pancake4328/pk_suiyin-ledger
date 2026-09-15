@@ -237,8 +237,8 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                             for (final t in byDay[day]!)
                               SoftListTile(
                                 dense: true,
-                                leading: Text(_txIcon(t.type),
-                                    style: const TextStyle(fontSize: 18)),
+                                leading: Icon(_txIcon(t.type),
+                                    size: 18, color: _txColor(t.type)),
                                 title: (t.type == 'transfer_out' ||
                                         t.type == 'transfer_in')
                                     ? '转账'
@@ -343,12 +343,11 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
 }
 
 /// 账户流水行图标 / 颜色 / 金额符号（十一期 R2：按天分组后的行渲染）。
-String _txIcon(String type) => switch (type) {
-      'income' => '⬆️',
-      'transfer_in' => '🔃',
-      'transfer_out' => '🔃',
-      'adjust' => '🔄',
-      _ => '⬇️',
+IconData _txIcon(String type) => switch (type) {
+      'income' => Icons.south_west,
+      'transfer_in' || 'transfer_out' => Icons.swap_horiz,
+      'adjust' => Icons.tune,
+      _ => Icons.north_east,
     };
 
 Color _txColor(String type) => switch (type) {

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/category_top_aggregator.dart';
+import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/app_theme.dart';
@@ -150,7 +151,7 @@ class _CategoryStatRow extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(icon, style: const TextStyle(fontSize: 16)),
+                StoredIcon(icon, size: 16, fallback: AppIcons.fallbackCategory),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
