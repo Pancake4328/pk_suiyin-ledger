@@ -304,12 +304,24 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
   Future<void> _setRecurrence() async {
     final t = _brief!;
     final messenger = ScaffoldMessenger.of(context);
+    Recurrence? existing;
+    try {
+      final db = ref.read(databaseProvider);
+      final row = await (db.select(db.transactions)
+            ..where((q) => q.id.equals(t.id)))
+          .getSingleOrNull();
+      existing = Recurrence.fromJson(row?.recurrence);
+    } catch (_) {
+      // 读取既有规则失败时按新建处理
+    }
+    if (!mounted) return;
     final freq = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: const Text('设为周期'),
         children: [
           for (final f in const [
+            ('daily', '每天'),
             ('monthly', '每月'),
             ('weekly', '每周'),
             ('yearly', '每年'),
@@ -322,35 +334,65 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
       ),
     );
     if (freq == null || !mounted) return;
-    final dayCtrl = TextEditingController();
-    final hint = freq == 'weekly'
-        ? '星期几（1-7，周一=1）'
-        : freq == 'yearly'
-            ? '月日（如 815）'
-            : '每月第几天（1-31）';
-    final day = await showDialog<int?>(
+    final isDaily = freq == 'daily';
+    final dayCtrl = TextEditingController(
+      text: !isDaily && existing != null && existing.freq == freq
+          ? '${existing.day}'
+          : '',
+    );
+    final hint = isDaily
+        ? '每天都生成一笔'
+        : freq == 'weekly'
+            ? '星期几（1-7，周一=1）'
+            : freq == 'yearly'
+                ? '月日（如 815）'
+                : '每月第几天（1-31）';
+    var auto = existing?.auto ?? true; // 新建规则默认开启
+    final result = await showDialog<({int day, bool auto})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(hint),
-        content: TextField(
-            controller: dayCtrl,
-            autofocus: true,
-            keyboardType: TextInputType.number),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('取消')),
-          FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(int.tryParse(dayCtrl.text)),
-              child: const Text('确定')),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(hint),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!isDaily)
+                TextField(
+                    controller: dayCtrl,
+                    autofocus: true,
+                    keyboardType: TextInputType.number),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('自动生成'),
+                subtitle: const Text('每次进入 App 自动补齐到期记录'),
+                value: auto,
+                onChanged: (v) => setLocal(() => auto = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(null),
+                child: const Text('取消')),
+            FilledButton(
+                onPressed: () => Navigator.of(ctx).pop((
+                      day: isDaily ? 0 : int.tryParse(dayCtrl.text) ?? -1,
+                      auto: auto,
+                    )),
+                child: const Text('确定')),
+          ],
+        ),
       ),
     );
     dayCtrl.dispose();
-    if (day == null || !mounted) return;
+    if (result == null || !mounted) return;
+    if (result.day < 0) {
+      messenger.showSnackBar(const SnackBar(content: Text('请输入有效的日期')));
+      return;
+    }
     try {
-      await RecurrenceService(ref.read(databaseProvider))
-          .setRecurrence(t.id, Recurrence(freq: freq, day: day));
+      await RecurrenceService(ref.read(databaseProvider)).setRecurrence(
+          t.id, Recurrence(freq: freq, day: result.day, auto: result.auto));
       messenger.showSnackBar(const SnackBar(content: Text('已设为周期')));
     } on StateError catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
