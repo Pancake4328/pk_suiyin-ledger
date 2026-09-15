@@ -97,34 +97,43 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             style: TextStyle(fontSize: 12, color: AppTokens.textTertiary),
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
+          Column(
             children: [
-              for (final preset in kThemePresets)
-                InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () =>
-                      ref.read(themeSeedProvider.notifier).select(preset.key),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: preset.color,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: current == preset.key
-                            ? AppTokens.textPrimary
-                            : Colors.transparent,
-                        width: 3,
+              for (var row = 0; row < 2; row++) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var i = row * 4;
+                        i < row * 4 + 4 && i < kThemePresets.length;
+                        i++)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => ref
+                            .read(themeSeedProvider.notifier)
+                            .select(kThemePresets[i].key),
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: kThemePresets[i].color,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: current == kThemePresets[i].key
+                                  ? AppTokens.textPrimary
+                                  : Colors.transparent,
+                              width: 3,
+                            ),
+                          ),
+                          child: current == kThemePresets[i].key
+                              ? const Icon(Icons.check,
+                                  size: 18, color: Colors.white)
+                              : null,
+                        ),
                       ),
-                    ),
-                    child: current == preset.key
-                        ? const Icon(Icons.check,
-                            size: 18, color: Colors.white)
-                        : null,
-                  ),
+                  ],
                 ),
+                if (row == 0) const SizedBox(height: 14),
+              ],
             ],
           ),
         ],

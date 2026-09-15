@@ -585,19 +585,66 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           else ...[
             Row(
               children: [
-                Text('${hasOverall ? '总预算' : '总预算（分类合计）'} ${formatFen(totalBudget)}',
-                    style: const TextStyle(fontSize: 13)),
-                const Spacer(),
-                Text('已用 ${formatFen(expenseUsed)}',
-                    style: const TextStyle(fontSize: 13)),
+                Expanded(
+                  child: Text(
+                    hasOverall ? '总预算' : '总预算（分类合计）',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppTokens.textTertiary,
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 8),
-                Text('剩余 ${formatFen(totalBudget - expenseUsed)}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: totalBudget - expenseUsed < 0
-                          ? Colors.red
-                          : Colors.teal,
-                    )),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      formatFen(totalBudget),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '已用 ${formatFen(expenseUsed)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppTokens.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '剩余 ${formatFen(totalBudget - expenseUsed)}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: totalBudget - expenseUsed < 0
+                            ? const Color(0xFFC0654F)
+                            : const Color(0xFF3E9C6D),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
             if (!hasOverall && monthBudgets.isNotEmpty)
