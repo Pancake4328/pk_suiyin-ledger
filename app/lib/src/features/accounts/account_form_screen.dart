@@ -22,6 +22,19 @@ const _accountTypes = {
   '其他': 'other',
 };
 
+/// 账户类型 → 默认图标 key（均取自 AppIcons 已注册的 key）。
+const _defaultIconByType = <String, String>{
+  'cash': 'custom:cash',
+  'savings': 'custom:card_savings',
+  'credit': 'custom:card_credit',
+  'wechat': 'brand:wechat',
+  'alipay': 'brand:alipay',
+  'other': 'custom:card_bank',
+};
+
+String _defaultIconForType(String type) =>
+    _defaultIconByType[type] ?? 'custom:card_bank';
+
 /// 账户表单（新建 / 编辑共用，全屏页）。
 class AccountFormScreen extends ConsumerStatefulWidget {
   const AccountFormScreen({super.key, this.account});
@@ -42,8 +55,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   late String _type;
   late String _icon;
 
-  /// 用户是否手动选过图标：一旦选过，名称变化不再自动覆盖。
-  bool _iconManuallyPicked = false;
+  /// 用户是否手动选过图标：一旦选过，名称/类型变化不再自动覆盖。
+  bool _iconTouched = false;
   bool _submitting = false;
 
   bool get _isEdit => widget.account != null;
@@ -59,9 +72,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
     _noteCtrl = TextEditingController(text: account?.note ?? '');
     _type = account?.type ?? 'cash';
-    _icon = account?.icon ?? defaultIconForName('');
-    // 编辑已有账户时视为已选定图标，避免名称变化覆盖存量图标。
-    _iconManuallyPicked = account != null;
+    _icon = account?.icon ?? _defaultIconForType(_type);
+    // 编辑已有账户时视为已选定图标，避免名称/类型变化覆盖存量图标。
+    _iconTouched = account != null;
   }
 
   @override
@@ -76,7 +89,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   void _onNameChanged() {
     setState(() {
-      if (!_iconManuallyPicked) {
+      if (!_iconTouched) {
         _icon = defaultIconForName(_nameCtrl.text);
       }
     });
@@ -105,7 +118,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   void _onIconChanged(String? value) {
     setState(() {
       _icon = value ?? defaultIconForName(_nameCtrl.text);
-      _iconManuallyPicked = true;
+      _iconTouched = true;
     });
   }
 
@@ -119,7 +132,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           SoftPickerOption(value: entry.value, label: entry.key),
       ],
     );
-    if (picked != null) setState(() => _type = picked);
+    if (picked != null) {
+      setState(() {
+        _type = picked;
+        // 用户未手动选过图标时，跟随类型切换为该类型的默认图标。
+        if (!_iconTouched) _icon = _defaultIconForType(picked);
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -190,17 +209,17 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                       : null,
                 ),
                 const SizedBox(height: 18),
-                IconPickerField(
-                  value: _icon,
-                  fallback: AppIcons.fallbackAccount,
-                  onChanged: _onIconChanged,
-                ),
-                const SizedBox(height: 18),
                 PickerRow(
                   label: '类型',
                   value: _typeLabel,
                   boxed: true,
                   onTap: _pickType,
+                ),
+                const SizedBox(height: 18),
+                IconPickerField(
+                  value: _icon,
+                  fallback: AppIcons.fallbackAccount,
+                  onChanged: _onIconChanged,
                 ),
                 const SizedBox(height: 18),
                 ValueListenableBuilder<TextEditingValue>(
