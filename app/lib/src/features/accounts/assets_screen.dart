@@ -9,6 +9,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/net_worth_aggregator.dart';
+import '../../shared/time_range_selector.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
@@ -31,6 +32,9 @@ class AssetsScreen extends ConsumerStatefulWidget {
 
 class _AssetsScreenState extends ConsumerState<AssetsScreen> {
   bool _showNetWorth = true;
+
+  // 内嵌净值趋势图的日期范围（默认「本月」，与账户详情/独立净值趋势页一致）。
+  DateRange _range = resolveRange(RangePreset.month, DateTime.now());
 
   static const _typeOrder = [
     ('cash', '现金'),
@@ -127,6 +131,14 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                   selectedIndex: _showNetWorth ? 0 : 1,
                   onChanged: (i) => setState(() => _showNetWorth = i == 0),
                 ),
+                // 日期范围选择：仅在「净值趋势」档显示（资产构成无时间维度）。
+                if (_showNetWorth) ...[
+                  const SizedBox(height: 4),
+                  RangePresetSelector(
+                    range: _range,
+                    onChanged: (r) => setState(() => _range = r),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -194,20 +206,37 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     );
   }
 
-  /// 净值趋势图（近 12 月真实净资产折线，就地嵌入）。
+  /// 净值趋势图（按 [_range] 范围的真实净资产折线，就地嵌入）。
   ///
   /// 数据源与独立「净值趋势」页共用 NetWorthAggregator（口径：某时点净资产 =
-  /// 全部账户余额之和）。因此曲线最新点恒等于净资产卡显示的净值。
+  /// 全部账户余额之和），并按跨度决定按天/按月取点。因此曲线最新点恒等于净资产卡
+  /// 显示的净值。
   Widget _netWorthChart(BuildContext context) {
     final accountBriefs = ref.watch(accountsControllerProvider);
     final txBriefs = ref.watch(transactionsControllerProvider);
-    final series = NetWorthAggregator.monthlySeries(
+    final now = DateTime.now();
+    final spanDays = _range.end.difference(_range.start).inDays;
+    final monthly = _range.preset == RangePreset.year ||
+        spanDays > NetWorthAggregator.monthlyThresholdDays;
+    final series = NetWorthAggregator.rangeSeries(
       accounts: [for (final a in accountBriefs) _accountOf(a)],
       txs: [for (final t in txBriefs) _txOf(t)],
-      now: DateTime.now(),
-      months: 12,
+      start: _range.start,
+      end: _range.end,
+      now: now,
+      monthly: monthly,
     );
-    final labels = [for (final p in series) DateFormat('MM月').format(p.at)];
+    if (series.isEmpty) {
+      return const EmptyState(
+        compact: true,
+        icon: Icons.show_chart,
+        title: '暂无数据',
+      );
+    }
+    final labels = [
+      for (final p in series)
+        monthly ? DateFormat('MM月').format(p.at) : DateFormat('M/d').format(p.at),
+    ];
     final values = [for (final p in series) p.netWorth / 100];
     var minV = values.reduce((a, b) => a < b ? a : b);
     var maxV = values.reduce((a, b) => a > b ? a : b);
