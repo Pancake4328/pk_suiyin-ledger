@@ -35,6 +35,7 @@ class MetricGrid extends StatelessWidget {
     required this.items,
     this.columns = 2,
     this.centered = false,
+    this.showDots = true,
   });
 
   final List<MetricItem> items;
@@ -42,6 +43,9 @@ class MetricGrid extends StatelessWidget {
 
   /// 为 true 时各指标单元内容水平居中（色点+标签、数值、说明）。
   final bool centered;
+
+  /// 为 true 时绘制各指标单元的色点（[MetricItem.dotColor] 非空时）。
+  final bool showDots;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +60,11 @@ class MetricGrid extends StatelessWidget {
               for (var j = 0; j < columns; j++) ...[
                 Expanded(
                   child: j < rowItems.length
-                      ? MetricTile(item: rowItems[j], centered: centered)
+                      ? MetricTile(
+                          item: rowItems[j],
+                          centered: centered,
+                          showDots: showDots,
+                        )
                       : const SizedBox.shrink(),
                 ),
                 if (j != columns - 1)
@@ -91,6 +99,7 @@ class MetricTile extends StatelessWidget {
     required this.item,
     this.compact = false,
     this.centered = false,
+    this.showDots = true,
   });
 
   final MetricItem item;
@@ -98,6 +107,9 @@ class MetricTile extends StatelessWidget {
 
   /// 为 true 时内容水平居中。
   final bool centered;
+
+  /// 为 false 时不绘制色点（即使 [MetricItem.dotColor] 非空）。
+  final bool showDots;
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +124,7 @@ class MetricTile extends StatelessWidget {
             mainAxisAlignment:
                 centered ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
-              if (item.dotColor != null) ...[
+              if (showDots && item.dotColor != null) ...[
                 Container(
                   width: 7,
                   height: 7,
