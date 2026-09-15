@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../journals/journals_providers.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
@@ -45,8 +47,8 @@ class AccountsManagementScreen extends ConsumerWidget {
                         for (final a
                             in accounts.where((a) => a.type == entry.value))
                           SoftListTile(
-                            leading: Text(a.icon,
-                                style: const TextStyle(fontSize: 24)),
+                            leading: StoredIcon(a.icon,
+                                size: 24, fallback: AppIcons.fallbackAccount),
                             title: a.name,
                             subtitle: a.active ? null : '已停用',
                             trailing: Row(
@@ -151,7 +153,7 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
   late final TextEditingController _nameCtrl;
   late final TextEditingController _balanceCtrl;
   late final TextEditingController _cardNoCtrl;
-  late final TextEditingController _iconCtrl;
+  String? _pickedIcon;
   String _type = 'cash';
   bool _active = true;
   bool _submitting = false;
@@ -163,7 +165,7 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
     _nameCtrl = TextEditingController(text: widget.account?.name ?? '');
     _balanceCtrl = TextEditingController();
     _cardNoCtrl = TextEditingController();
-    _iconCtrl = TextEditingController(text: widget.account?.icon ?? '💳');
+    _pickedIcon = widget.account?.icon;
     _type = widget.account?.type ?? 'cash';
     _active = widget.account?.active ?? true;
   }
@@ -173,7 +175,6 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
     _nameCtrl.dispose();
     _balanceCtrl.dispose();
     _cardNoCtrl.dispose();
-    _iconCtrl.dispose();
     super.dispose();
   }
 
@@ -194,7 +195,7 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
           widget.account!.id,
           name: _nameCtrl.text.trim(),
           type: _type,
-          icon: _iconCtrl.text.trim().isEmpty ? null : _iconCtrl.text.trim(),
+          icon: _pickedIcon,
           active: _active,
           cardNo: _cardNoCtrl.text.trim().isEmpty
               ? null
@@ -212,7 +213,7 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
           journalId: journalId,
           name: _nameCtrl.text.trim(),
           type: _type,
-          icon: _iconCtrl.text.trim().isEmpty ? '💳' : _iconCtrl.text.trim(),
+          icon: _pickedIcon ?? 'custom:card_bank',
           initialBalance:
               _balanceCtrl.text.trim().isEmpty ? 0 : _parseYuanToFen(_balanceCtrl.text) ?? 0,
           cardNo: _cardNoCtrl.text.trim().isEmpty
@@ -260,10 +261,10 @@ class _AccountEditDialogState extends ConsumerState<AccountEditDialog> {
                 onChanged: (v) => setState(() => _type = v ?? 'cash'),
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _iconCtrl,
-                decoration:
-                    const InputDecoration(labelText: '图标（Emoji，可选）'),
+              IconPickerField(
+                value: _pickedIcon,
+                fallback: AppIcons.fallbackAccount,
+                onChanged: (v) => setState(() => _pickedIcon = v),
               ),
               if (!_isEdit) ...[
                 const SizedBox(height: 16),

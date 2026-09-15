@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'journals_controller.dart';
 import 'journals_providers.dart';
+import '../../shared/icons/app_icons.dart';
+import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
@@ -38,8 +40,8 @@ class JournalsManagementScreen extends ConsumerWidget {
                   children: [
                     for (final j in journals)
                       SoftListTile(
-                        leading:
-                            Text(j.icon, style: const TextStyle(fontSize: 24)),
+                        leading: StoredIcon(j.icon,
+                            size: 24, fallback: AppIcons.fallbackCategory),
                         title: j.name,
                         subtitle: [
                           if (j.isDefault) '默认',
@@ -158,7 +160,7 @@ class JournalEditDialog extends ConsumerStatefulWidget {
 class _JournalEditDialogState extends ConsumerState<JournalEditDialog> {
   late final bool _isEdit;
   late final TextEditingController _nameCtrl;
-  late final TextEditingController _iconCtrl;
+  String? _pickedIcon;
   bool _submitting = false;
 
   @override
@@ -166,13 +168,12 @@ class _JournalEditDialogState extends ConsumerState<JournalEditDialog> {
     super.initState();
     _isEdit = widget.journal != null;
     _nameCtrl = TextEditingController(text: widget.journal?.name ?? '');
-    _iconCtrl = TextEditingController(text: widget.journal?.icon ?? '📒');
+    _pickedIcon = widget.journal?.icon;
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _iconCtrl.dispose();
     super.dispose();
   }
 
@@ -188,12 +189,12 @@ class _JournalEditDialogState extends ConsumerState<JournalEditDialog> {
         await widget.controller.update(
           widget.journal!.id,
           name: _nameCtrl.text.trim(),
-          icon: _iconCtrl.text.trim().isEmpty ? null : _iconCtrl.text.trim(),
+          icon: _pickedIcon,
         );
       } else {
         await widget.controller.create(
           _nameCtrl.text.trim(),
-          icon: _iconCtrl.text.trim().isEmpty ? '📒' : _iconCtrl.text.trim(),
+          icon: _pickedIcon ?? 'material:category',
         );
       }
       if (mounted) Navigator.of(context).pop();
@@ -222,10 +223,10 @@ class _JournalEditDialogState extends ConsumerState<JournalEditDialog> {
               decoration: const InputDecoration(labelText: '名称'),
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _iconCtrl,
-              decoration:
-                  const InputDecoration(labelText: '图标（Emoji，可选）'),
+            IconPickerField(
+              value: _pickedIcon,
+              fallback: AppIcons.fallbackCategory,
+              onChanged: (v) => setState(() => _pickedIcon = v),
             ),
           ],
         ),

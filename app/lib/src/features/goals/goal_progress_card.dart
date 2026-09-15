@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/database.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/icons/app_icons.dart';
 import 'goals_controller.dart';
 
 /// 存钱目标进度卡片：名称 + 进度条 + 「已存 x / 目标 y」，达成时显示 🎉 与「已达成」。
@@ -26,7 +27,8 @@ class GoalProgressCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(goal.icon, style: const TextStyle(fontSize: 20)),
+              StoredIcon(goal.icon,
+                  size: 20, fallback: AppIcons.fallbackCategory),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(

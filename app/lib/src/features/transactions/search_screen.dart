@@ -30,12 +30,12 @@ const _typeChinese = {
   'transfer': '转账',
 };
 
-const _typeIcons = {
-  'expense': '⬇️',
-  'income': '⬆️',
-  'adjust': '🔄',
-  'transfer': '↔️',
-};
+IconData _typeIcon(String type) => switch (type) {
+      'expense' => Icons.north_east,
+      'income' => Icons.south_west,
+      'transfer' => Icons.swap_horiz,
+      _ => Icons.tune,
+    };
 
 Color _typeColor(String type) => switch (type) {
       'expense' => Colors.red,
@@ -392,10 +392,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return SoftListTile(
       leading: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 40),
-        child: Text(
-          _typeIcons[row.type] ?? '•',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 20),
+        child: Icon(
+          _typeIcon(row.type),
+          size: 20,
+          color: _typeColor(row.type),
         ),
       ),
       title: row.categoryName ?? _typeChinese[row.type] ?? row.type,
