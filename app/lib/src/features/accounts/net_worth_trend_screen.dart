@@ -3,118 +3,173 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/database.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/net_worth_aggregator.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
+import '../accounts/accounts_controller.dart';
+import '../accounts/accounts_providers.dart';
+import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 
-/// 净值趋势页（T2）：近 12 个月净资产净流入累计折线（期初 0 + 逐月 income−expense 差额累计）。
+/// 净值趋势页（T2）：近 12 个月真实净资产折线。
+///
+/// 口径与 `balance_calculator` 一致：某时点净资产 = 所有账户余额之和；
+/// 历史时点由当前 Σ balance 反向扣除其后流水差额得到（见 NetWorthAggregator）。
 class NetWorthTrendScreen extends ConsumerWidget {
   const NetWorthTrendScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final txs = ref.watch(transactionsControllerProvider);
-    final now = DateTime.now();
-    final labels = <String>[];
-    final values = <double>[];
-    var acc = 0.0;
-    for (var i = 11; i >= 0; i--) {
-      final m = DateTime(now.year, now.month - i);
-      labels.add(DateFormat('MM月').format(m));
-      var diff = 0.0;
-      for (final t in txs) {
-        if (t.datetime.year != m.year || t.datetime.month != m.month) continue;
-        if (t.type == 'income' || t.type == 'transfer_in') {
-          diff += t.amount / 100;
-        } else if (t.type == 'expense' || t.type == 'transfer_out') {
-          diff -= t.amount / 100;
-        }
-      }
-      acc += diff;
-      values.add(acc);
+    final accountBriefs = ref.watch(accountsControllerProvider);
+    final txBriefs = ref.watch(transactionsControllerProvider);
+    final series = NetWorthAggregator.monthlySeries(
+      accounts: [for (final a in accountBriefs) _accountOf(a)],
+      txs: [for (final t in txBriefs) _txOf(t)],
+      now: DateTime.now(),
+      months: 12,
+    );
+    if (accountBriefs.isEmpty || series.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('净值趋势')),
+        body: const Center(
+          child: EmptyState(icon: Icons.show_chart, title: '暂无数据'),
+        ),
+      );
     }
-    final maxV = values.fold<double>(0, (a, b) => b.abs() > a ? b.abs() : a);
+
+    final labels = [for (final p in series) DateFormat('MM月').format(p.at)];
+    final values = [for (final p in series) p.netWorth / 100];
+    var minV = values.reduce((a, b) => a < b ? a : b);
+    var maxV = values.reduce((a, b) => a > b ? a : b);
+    final double pad;
+    if (maxV == minV) {
+      pad = maxV.abs() * 0.1 == 0 ? 1 : maxV.abs() * 0.1;
+    } else {
+      pad = (maxV - minV) * 0.08;
+    }
+    minV -= pad;
+    maxV += pad;
+    final showZero = minV <= 0 && maxV >= 0;
+
     return Scaffold(
       appBar: AppBar(title: const Text('净值趋势')),
-      body: values.isEmpty
-          ? const Center(
-              child: EmptyState(
-                icon: Icons.show_chart,
-                title: '暂无数据',
-              ),
-            )
-          : Padding(
-              padding: const EdgeInsets.all(16),
-              child: SectionCard(
-                title: '近 12 月净资产累计（元）',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('最新：${formatFen((values.last * 100).round())}',
-                        style: Theme.of(context).textTheme.bodyMedium),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                    height: 320,
-                    child: LineChart(
-                      LineChartData(
-                        minX: 0,
-                        maxX: (values.length - 1).toDouble(),
-                        minY: -maxV * 1.15,
-                        maxY: maxV * 1.15,
-                        gridData: const FlGridData(drawVerticalLine: false),
-                        borderData: FlBorderData(show: false),
-                        titlesData: FlTitlesData(
-                          topTitles: const AxisTitles(
-                              sideTitles: SideTitles(showTitles: false)),
-                          rightTitles: const AxisTitles(
-                              sideTitles: SideTitles(showTitles: false)),
-                          leftTitles: const AxisTitles(
-                              sideTitles: SideTitles(showTitles: false)),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 32,
-                              interval: 1,
-                              getTitlesWidget: (value, meta) {
-                                final i = value.round();
-                                if (i < 0 || i >= labels.length) {
-                                  return const SizedBox.shrink();
-                                }
-                                return SideTitleWidget(
-                                  meta: meta,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text(labels[i],
-                                        style: const TextStyle(fontSize: 9)),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                        lineBarsData: [
-                          LineChartBarData(
-                            spots: [
-                              for (var i = 0; i < values.length; i++)
-                                FlSpot(i.toDouble(), values[i]),
-                            ],
-                            color: Colors.teal,
-                            barWidth: 2,
-                            isCurved: false,
-                            belowBarData: BarAreaData(
-                                show: true,
-                                color: Colors.teal.withValues(alpha: 0.1)),
-                            dotData: const FlDotData(show: false),
-                          ),
-                        ],
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: SectionCard(
+          title: '近 12 月净资产（元）',
+          subtitle: '最新：${formatFen(series.last.netWorth)}',
+          child: SizedBox(
+            height: 320,
+            child: LineChart(
+              LineChartData(
+                minX: 0,
+                maxX: (values.length - 1).toDouble(),
+                minY: minV,
+                maxY: maxV,
+                gridData: const FlGridData(drawVerticalLine: false),
+                borderData: FlBorderData(show: false),
+                extraLinesData: ExtraLinesData(
+                  horizontalLines: [
+                    if (showZero)
+                      HorizontalLine(
+                        y: 0,
+                        color: Colors.grey.withValues(alpha: 0.7),
+                        strokeWidth: 1,
+                        dashArray: [4, 4],
                       ),
+                  ],
+                ),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                  leftTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 32,
+                      interval: 1,
+                      getTitlesWidget: (value, meta) {
+                        final i = value.round();
+                        if (i < 0 || i >= labels.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return SideTitleWidget(
+                          meta: meta,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(labels[i],
+                                style: const TextStyle(fontSize: 9)),
+                          ),
+                        );
+                      },
                     ),
+                  ),
+                ),
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipItems: (spots) => [
+                      for (final s in spots)
+                        LineTooltipItem(
+                          '金额（元）${formatFen((s.y * 100).round())}',
+                          const TextStyle(color: Colors.white, fontSize: 11),
+                        ),
+                    ],
+                  ),
+                ),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: [
+                      for (var i = 0; i < values.length; i++)
+                        FlSpot(i.toDouble(), values[i]),
+                    ],
+                    color: Colors.teal,
+                    barWidth: 2,
+                    isCurved: false,
+                    belowBarData: BarAreaData(
+                        show: true,
+                        color: Colors.teal.withValues(alpha: 0.1)),
+                    dotData: const FlDotData(show: false),
                   ),
                 ],
               ),
-              ),
             ),
+          ),
+        ),
+      ),
     );
   }
 }
+
+Account _accountOf(AccountBrief a) => Account(
+      id: a.id,
+      journalId: a.journalId,
+      name: a.name,
+      type: a.type,
+      initialBalance: a.initialBalance,
+      balance: a.balance,
+      icon: a.icon,
+      color: a.color,
+      active: a.active,
+      note: a.note,
+    );
+
+Transaction _txOf(TransactionBrief t) => Transaction(
+      id: t.id,
+      journalId: t.journalId,
+      accountId: t.accountId,
+      type: t.type,
+      amount: t.amount,
+      categoryId: t.categoryId,
+      datetime: t.datetime,
+      note: t.note,
+      transferPairId: t.transferPairId,
+      recurrence: t.recurrence,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+      version: 1,
+    );
