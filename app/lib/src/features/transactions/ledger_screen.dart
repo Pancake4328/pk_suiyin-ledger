@@ -213,7 +213,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         title: Text(journalName),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 12),
             child: IconBubbleButton(
               icon: Icons.search,
               tooltip: '搜索',

@@ -146,28 +146,17 @@ TextPainter _layoutLabelText(String text, double fontSize, Color color) =>
   return (fontSize: fontSize, painters: painters, colW: colW);
 }
 
-/// 第一遍：按现有槽位算法求出各标签的纵向占用（相对圆心，**不含**边距）。
+/// 第一遍：按槽位算法求出左右标签**相对圆心**的纵向实际占用（不含半径/边距）。
+///
+/// 左右两组各自撑开后再取并集，因此「标签集中在下半部」会得到
+/// `usedTop ≈ 0`、`usedBottom` 很大，图表上下留白据此非对称分配。
 ({double usedTop, double usedBottom}) _measureLabelSpan({
   required List<PieArc> arcs,
-  required double width,
-  required double height,
-  required ({double fontSize, List<TextPainter> painters, double colW}) fit,
-  double margin = 8,
+  required double radius,
 }) {
-  final cy = height / 2;
-  final top = margin;
-  final bottom = math.max(top, height - margin);
   final measured = _measuredLineHeight();
-  final radius = math.max(
-    12.0,
-    math.min(
-      width / 2 - fit.colW - _colGap - 8,
-      height / 2 - margin,
-    ),
-  );
-
-  var minTop = double.infinity;
-  var maxBottom = -double.infinity;
+  var usedTop = 0.0;
+  var usedBottom = 0.0;
   for (final side in const [true, false]) {
     final idxs = <int>[
       for (var i = 0; i < arcs.length; i++)
@@ -178,30 +167,22 @@ TextPainter _layoutLabelText(String text, double fontSize, Color color) =>
     if (idxs.isEmpty) continue;
     final naturalY = <double>[
       for (final i in idxs)
-        cy + math.sin(arcs[i].start + arcs[i].sweep / 2) * (radius + _colGap)
+        math.sin(arcs[i].start + arcs[i].sweep / 2) * (radius + _colGap)
     ];
-    final ys = layoutSideSlots(
+    final span = labelVerticalSpan(
       naturalY: naturalY,
       heights: [for (final _ in idxs) measured],
-      top: top,
-      bottom: bottom,
     );
-    for (var k = 0; k < idxs.length; k++) {
-      final h = fit.painters[idxs[k]].height;
-      minTop = math.min(minTop, ys[k] - h / 2);
-      maxBottom = math.max(maxBottom, ys[k] + h / 2);
-    }
+    usedTop = math.max(usedTop, span.usedTop);
+    usedBottom = math.max(usedBottom, span.usedBottom);
   }
-  if (!minTop.isFinite || !maxBottom.isFinite) {
-    return (usedTop: 0.0, usedBottom: 0.0);
-  }
-  return (usedTop: cy - minTop, usedBottom: maxBottom - cy);
+  return (usedTop: usedTop, usedBottom: usedBottom);
 }
 
 /// 普通饼图 + 环绕标签 + 两段折线引导线（自绘 v11）：
 /// - **扇区白缝**：相邻扇区之间用白色细线分隔
 /// - 起始角：**最大扇区从 12 点开始**顺时针展开
-/// - 标签：按扇区**垂直位置**排序（[layoutSideSlots]）→ 保序 + 行高自适应间距 + 整组居中 + 动态图高
+/// - 标签：按扇区**垂直位置**排序（[layoutSideSlots]）→ 保序 + 行高自适应间距 + 上下留白随标签分布非对称（动态图高）
 /// - **标签文字与引线颜色跟随扇区颜色**
 /// - 引导线：**水平段（贴标签）+ 斜线段（连到扇区外沿）**
 /// - 占比 >= [labelThreshold] 的扇区绘制文字标签（默认 0，即全部绘制）；金额为 0 的扇区不画不标
@@ -246,7 +227,7 @@ class LabeledPieChart extends StatelessWidget {
         const margin = 8.0;
         final measured = _measuredLineHeight();
         final counts = _sideCounts();
-        // 第一遍：用现有方式算出图高 h1。
+        // 第一遍：仅用于字号/半径基线与槽位测量。
         final h1 = pieChartHeightFor(
           maxSideLabels: math.max(counts.left, counts.right),
           baseHeight: height,
@@ -257,32 +238,31 @@ class LabeledPieChart extends StatelessWidget {
 
         var chartHeight = h1;
         var cy = h1 / 2;
+        var radius = math.max(12.0, h1 / 2 - margin);
+        var fontSize = _baseFontSize;
         final arcs = buildPieArcs(data, labelThreshold: labelThreshold);
         if (arcs.isNotEmpty && counts.left + counts.right > 0) {
           final fit1 =
               _fitPieLabels(arcs: arcs, width: width, span: h1 - 2 * margin);
-          // 各标签纵向占用（相对中心）。
-          final used = _measureLabelSpan(
-            arcs: arcs,
-            width: width,
-            height: h1,
-            fit: fit1,
-            margin: margin,
-          );
-          final radius1 = math.max(
+          fontSize = fit1.fontSize;
+          radius = math.max(
             12.0,
             math.min(width / 2 - fit1.colW - _colGap - 8, h1 / 2 - margin),
           );
-          final minHeight = 2 * radius1 + 2 * margin;
-          // 第二遍：裁剪高度为 usedTop + usedBottom + 2*margin（受半径保护）。
+          // 标签相对圆心的真实纵向占用（不含半径）。
+          final used = _measureLabelSpan(arcs: arcs, radius: radius);
+          // 上/下所需 = 圆环本体（半径）与标签实际占用中的较大者：
+          // 圆环始终放得下（半径保护），标签则严格按分布留白。
+          final requiredTop = math.max(radius, used.usedTop);
+          final requiredBottom = math.max(radius, used.usedBottom);
+          final minHeight = 2 * radius + 2 * margin;
           chartHeight = asymmetricChartHeight(
-            h1: h1,
-            usedTop: used.usedTop,
-            usedBottom: used.usedBottom,
+            usedTop: requiredTop,
+            usedBottom: requiredBottom,
             minHeight: minHeight,
             margin: margin,
           );
-          cy = asymmetricChartCenterY(usedTop: used.usedTop, margin: margin);
+          cy = asymmetricChartCenterY(usedTop: requiredTop, margin: margin);
         }
 
         return SizedBox(
@@ -294,6 +274,8 @@ class LabeledPieChart extends StatelessWidget {
               labelThreshold,
               cy: cy,
               margin: margin,
+              radius: radius,
+              fontSize: fontSize,
             ),
           ),
         );
@@ -332,6 +314,8 @@ class _PiePainter extends CustomPainter {
     this.labelThreshold, {
     required this.cy,
     this.margin = 8,
+    required this.radius,
+    required this.fontSize,
   });
 
   final List<({String name, double value, Color color})> data;
@@ -343,6 +327,12 @@ class _PiePainter extends CustomPainter {
   /// 上下边距。
   final double margin;
 
+  /// 外径（由第一遍按「宽度约束 ∩ 半径保护」算定，两遍一致，避免环被压小或放大）。
+  final double radius;
+
+  /// 第一遍自适应的字号（两遍一致）。
+  final double fontSize;
+
   @override
   void paint(Canvas canvas, Size size) {
     final arcs = buildPieArcs(data, labelThreshold: labelThreshold);
@@ -351,21 +341,11 @@ class _PiePainter extends CustomPainter {
 
     final top = margin;
     final bottom = math.max(top, size.height - margin);
-    final span = bottom - top;
 
-    // ② 字号自适应（仅极端情况缩小）：只统计**参与文字标注**的弧
-    final fit = _fitPieLabels(arcs: arcs, width: size.width, span: span);
-    final painters = fit.painters; // 与 arcs 一一对应
-    final colW = fit.colW;
-
-    // ③ 环形半径（外径）：宽度受限或高度受限，取较小者
-    final radius = math.max(
-      12.0,
-      math.min(
-        size.width / 2 - colW - _colGap - 8,
-        (size.height - 2 * margin) / 2,
-      ),
-    );
+    // ② 字号：直接复用第一遍结果（保证测量与绘制一致）
+    final painters = <TextPainter>[
+      for (final a in arcs) _layoutLabelText(a.text, fontSize, a.color)
+    ];
 
     // ④ 画环 + 白缝分隔线（内径 = 外径 × 0.55，中心自然留空）
     final ring = pieRingMetrics(radius);
@@ -415,7 +395,8 @@ class _PiePainter extends CustomPainter {
       ));
     }
 
-    // ⑥ 槽位布局：按扇区**垂直位置**排序 → 保序 + 行高自适应 + 整组居中。
+    // ⑥ 槽位布局：按扇区**垂直位置**排序 → 保序 + 行高自适应（**不整组居中**，
+    // 保留真实纵向分布，使上下留白与第一遍一致）。
     // 行高统一按**实测行高**传入，保证在行高偏大的设备上间距足够（不压叠）。
     final measured = _measuredLineHeight();
     for (final side in const [true, false]) {
@@ -426,6 +407,7 @@ class _PiePainter extends CustomPainter {
         heights: [for (final _ in list) measured],
         top: top,
         bottom: bottom,
+        center: false,
       );
       for (var i = 0; i < list.length; i++) {
         list[i].y = ys[i];
@@ -499,5 +481,7 @@ class _PiePainter extends CustomPainter {
       oldDelegate.data != data ||
       oldDelegate.labelThreshold != labelThreshold ||
       oldDelegate.cy != cy ||
-      oldDelegate.margin != margin;
+      oldDelegate.margin != margin ||
+      oldDelegate.radius != radius ||
+      oldDelegate.fontSize != fontSize;
 }
