@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -25,12 +23,8 @@ import '../journals/journals_management_screen.dart';
 import '../journals/journals_providers.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
-import 'attachment_store.dart';
 import 'tx_detail_screen.dart';
 import 'search_screen.dart';
-import 'recurrence.dart';
-import 'recurrence_service.dart';
-import 'tx_edit_dialog.dart';
 
 IconData _ledgerTypeIcon(String type) => switch (type) {
       'expense' => Icons.north_east,
@@ -218,12 +212,15 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       appBar: AppBar(
         title: Text(journalName),
         actions: [
-          IconBubbleButton(
-            icon: Icons.search,
-            tooltip: '搜索',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SearchScreen(),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconBubbleButton(
+              icon: Icons.search,
+              tooltip: '搜索',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const SearchScreen(),
+                ),
               ),
             ),
           ),
@@ -319,8 +316,8 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
             decoration: BoxDecoration(
               color: AppTokens.surface,
               borderRadius: BorderRadius.circular(AppTokens.radiusCard),
@@ -361,13 +358,14 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                     ),
                   ],
                 ),
-                const Divider(height: 12),
+                const Divider(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: MetricGrid(
                     columns: 3,
                     centered: true,
                     showDots: false,
+                    compact: true,
                     items: [
                       MetricItem(
                         label: '支出',
@@ -738,283 +736,4 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }
     return result;
   }
-}
-
-/// 流水详情弹窗（与搜索页一致：字段+附件+编辑/删除）。顶层函数便于 Ledger 复用。
-Future<void> showLedgerDetail(
-    BuildContext context, WidgetRef ref, TransactionBrief t) async {
-  const typeNames = {
-    'expense': '支出',
-    'income': '收入',
-    'transfer': '转账',
-    'adjust': '调账',
-  };
-  final db = ref.read(databaseProvider);
-  final tagRefs = await (db.select(db.txTags)..where((q) => q.txId.equals(t.id)))
-      .get();
-  final tagNames = <String>[];
-  for (final r in tagRefs) {
-    final tag =
-        await (db.select(db.tags)..where((q) => q.id.equals(r.tagId)))
-            .getSingleOrNull();
-    if (tag != null) tagNames.add(tag.name);
-  }
-  final account = ref
-      .read(accountsControllerProvider)
-      .where((a) => a.id == t.accountId)
-      .firstOrNull;
-  final catNodes = ref.read(categoriesControllerProvider);
-  final categoryMap = <int, String>{
-    for (final node in _LedgerScreenState._flattenAll(catNodes))
-      node.category.id: node.category.name,
-  };
-  if (!context.mounted) return;
-  showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(typeNames[t.type] ?? t.type),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _ledgerAmountText(t.type, t.amount),
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          if (categoryMap[t.categoryId] != null)
-            Text('分类：${categoryMap[t.categoryId]}'),
-          if (account != null) Text('账户：${account.name}'),
-          if (tagNames.isNotEmpty) Text('标签：${tagNames.join('、')}'),
-          Text('时间：${DateFormat('yyyy-MM-dd HH:mm').format(t.datetime)}'),
-          if (t.note.isNotEmpty) Text('备注：${t.note}'),
-          const SizedBox(height: 8),
-          FutureBuilder<List<AttachmentData>>(
-            future: AttachmentStore(ref.read(databaseProvider))
-                .listForTxWithBytes(t.id),
-            builder: (context, snapshot) {
-              final list = snapshot.data ?? const [];
-              if (list.isEmpty) return const SizedBox.shrink();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('附件：'),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final att in list)
-                        InkWell(
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            builder: (_) => Dialog(
-                              child: Image.memory(
-                                att.data ?? Uint8List(0),
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.memory(
-                              att.data ?? Uint8List(0),
-                              width: 72,
-                              height: 72,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  const SizedBox(width: 72, height: 72),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            final messenger = ScaffoldMessenger.of(context);
-            Recurrence? existing;
-            try {
-              final row = await (db.select(db.transactions)
-                    ..where((q) => q.id.equals(t.id)))
-                  .getSingleOrNull();
-              existing = Recurrence.fromJson(row?.recurrence);
-            } catch (_) {
-              // 读取既有规则失败时按新建处理
-            }
-            if (!context.mounted) return;
-            final freq = await showDialog<String>(
-              context: context,
-              builder: (ctx) => SimpleDialog(
-                title: const Text('设为周期'),
-                children: [
-                  for (final f in const [
-                    ('daily', '每天'),
-                    ('monthly', '每月'),
-                    ('weekly', '每周'),
-                    ('yearly', '每年'),
-                  ])
-                    SimpleDialogOption(
-                      onPressed: () => Navigator.of(ctx).pop(f.$1),
-                      child: Text(f.$2),
-                    ),
-                ],
-              ),
-            );
-            if (freq == null || !context.mounted) return;
-            final isDaily = freq == 'daily';
-            final dayCtrl = TextEditingController(
-              text: !isDaily && existing != null && existing.freq == freq
-                  ? '${existing.day}'
-                  : '',
-            );
-            final hint = isDaily
-                ? '每天都生成一笔'
-                : freq == 'weekly'
-                    ? '星期几（1-7，周一=1）'
-                    : freq == 'yearly'
-                        ? '月日（如 815 = 8月15日）'
-                        : '每月第几天（1-31）';
-            var auto = existing?.auto ?? true; // 新建规则默认开启
-            final result = await showDialog<({int day, bool auto})>(
-              context: context,
-              builder: (ctx) => StatefulBuilder(
-                builder: (ctx, setLocal) => AlertDialog(
-                  title: Text(hint),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!isDaily)
-                        TextField(
-                          controller: dayCtrl,
-                          autofocus: true,
-                          keyboardType: TextInputType.number,
-                        ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('自动生成'),
-                        subtitle: const Text('每次进入 App 自动补齐到期记录'),
-                        value: auto,
-                        onChanged: (v) => setLocal(() => auto = v),
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(null),
-                        child: const Text('取消')),
-                    FilledButton(
-                        onPressed: () => Navigator.of(ctx).pop((
-                              day: isDaily
-                                  ? 0
-                                  : int.tryParse(dayCtrl.text) ?? -1,
-                              auto: auto,
-                            )),
-                        child: const Text('确定')),
-                  ],
-                ),
-              ),
-            );
-            dayCtrl.dispose();
-            if (result == null || !context.mounted) return;
-            if (result.day < 0) {
-              messenger.showSnackBar(
-                  const SnackBar(content: Text('请输入有效的日期')));
-              return;
-            }
-            try {
-              await RecurrenceService(ref.read(databaseProvider)).setRecurrence(
-                  t.id,
-                  Recurrence(freq: freq, day: result.day, auto: result.auto));
-              messenger.showSnackBar(
-                  const SnackBar(content: Text('已设为周期')));
-            } on StateError catch (e) {
-              messenger.showSnackBar(SnackBar(content: Text(e.message)));
-            }
-          },
-          child: const Text('设为周期'),
-        ),
-        TextButton(
-          onPressed: () async {
-            final messenger = ScaffoldMessenger.of(context);
-            try {
-              await RecurrenceService(ref.read(databaseProvider))
-                  .generateNext(t.id);
-              await ref
-                  .read(transactionsControllerProvider.notifier)
-                  .load();
-              await ref.read(accountsControllerProvider.notifier).load();
-              messenger.showSnackBar(
-                  const SnackBar(content: Text('已生成下一笔')));
-            } on StateError catch (e) {
-              messenger.showSnackBar(SnackBar(content: Text(e.message)));
-            }
-          },
-          child: const Text('生成下一笔'),
-        ),
-        TextButton(
-          onPressed: () async {
-            final nav = Navigator.of(context);
-            final messenger = ScaffoldMessenger.of(context);
-            final ok = await showDialog<bool>(
-              context: ctx,
-              builder: (c) => AlertDialog(
-                title: const Text('删除流水'),
-                content: const Text('确定删除这笔流水？余额将自动回算。'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.of(c).pop(false),
-                      child: const Text('取消')),
-                  FilledButton(
-                      onPressed: () => Navigator.of(c).pop(true),
-                      child: const Text('删除')),
-                ],
-              ),
-            );
-            if (ok == true && context.mounted) {
-              nav.pop(); // 关详情
-              try {
-                await ref
-                    .read(transactionsControllerProvider.notifier)
-                    .delete(t.id);
-                messenger.showSnackBar(
-                    const SnackBar(content: Text('流水已删除')));
-              } on StateError catch (e) {
-                messenger.showSnackBar(SnackBar(content: Text(e.message)));
-              }
-            }
-          },
-          child: const Text('删除'),
-        ),
-        TextButton(
-          onPressed: () async {
-            final messenger = ScaffoldMessenger.of(context);
-            try {
-              final row = await (db.select(db.transactions)
-                    ..where((q) => q.id.equals(t.id)))
-                  .getSingle();
-              if (!context.mounted) return;
-              await showDialog<void>(
-                context: context,
-                builder: (_) => TxEditDialog(tx: row),
-              );
-            } catch (e) {
-              messenger.showSnackBar(SnackBar(content: Text('加载失败：$e')));
-            }
-          },
-          child: const Text('编辑'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('关闭'),
-        ),
-      ],
-    ),
-  );
 }

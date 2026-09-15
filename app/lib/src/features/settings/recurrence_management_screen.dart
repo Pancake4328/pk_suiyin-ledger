@@ -8,7 +8,6 @@ import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/amount_text.dart';
-import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
@@ -114,12 +113,19 @@ class _RecurrenceManagementScreenState
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: AppScaffold(
-        title: '周期管理',
-        children: [
-          if (_loading)
+    return Scaffold(
+      appBar: AppBar(title: const Text('周期管理')),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppTokens.gapPage,
+            4,
+            AppTokens.gapPage,
+            24,
+          ),
+          children: [
+            if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 48),
               child: Center(child: CircularProgressIndicator()),
@@ -137,6 +143,7 @@ class _RecurrenceManagementScreenState
             for (final r in _rules) _ruleCard(r),
           ],
         ],
+        ),
       ),
     );
   }
