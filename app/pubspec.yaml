@@ -52,3 +52,8 @@ flutter:
   assets:
     - assets/icons/brands/
     - assets/icons/custom/
+
+# objective_c 的 transitive 依赖仅用于 macOS/iOS 侧；9.6.1 与当前 SDK 的 code_assets 2.0.0 不兼容
+# （hook/build.dart 引用不存在的 Architecture.arm64e → native assets 构建失败），故锁定 9.6.0。
+dependency_overrides:
+  objective_c: 9.6.0
