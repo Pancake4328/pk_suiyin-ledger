@@ -34,6 +34,8 @@ class RecurrenceService {
   /// 平年 2 月 29 日（229）退化为 2 月 28 日。
   static DateTime nextDate(Recurrence rec, DateTime from) {
     switch (rec.freq) {
+      case 'daily':
+        return _nextDaily(from);
       case 'weekly':
         return _nextWeekly(rec.day, from);
       case 'monthly':
@@ -44,6 +46,10 @@ class RecurrenceService {
         throw StateError('不支持的重复频次');
     }
   }
+
+  static DateTime _nextDaily(DateTime from) =>
+      DateTime(from.year, from.month, from.day + 1, from.hour, from.minute,
+          from.second, from.millisecond, from.microsecond);
 
   static DateTime _nextWeekly(int weekday, DateTime from) {
     for (var i = 1; i <= 7; i++) {
@@ -116,7 +122,55 @@ class RecurrenceService {
       throw StateError('该流水未设重复');
     }
     final next = nextDate(rec, tx.datetime);
+    return _insertLike(tx, rec, next);
+  }
 
+  /// 冷启动检查：为所有「开启自动生成」的周期规则补齐到期记录。
+  ///
+  /// - 幂等：同一条「源流水 + 目标日期」已存在则不重复生成
+  /// - 可连续补齐多期（如 App 数天未打开）
+  /// - 每条规则最多补 [_maxCatchUp] 期，避免异常数据导致死循环
+  /// - 返回本次生成的条数
+  Future<int> generateDueOnLaunch({DateTime? now}) async {
+    final today = now ?? DateTime.now();
+    final rows = await db.select(db.transactions).get();
+    var created = 0;
+    for (final tx in rows) {
+      final rec = Recurrence.fromJson(tx.recurrence);
+      if (rec == null || !rec.enabled || !rec.auto) continue;
+      var cursor = tx;
+      for (var i = 0; i < _maxCatchUp; i++) {
+        final next = nextDate(rec, cursor.datetime);
+        // 只补「已到期」的期次（下一期时间不晚于今天 23:59:59）
+        final endOfToday =
+            DateTime(today.year, today.month, today.day, 23, 59, 59);
+        if (next.isAfter(endOfToday)) break;
+        final exists = await (db.select(db.transactions)
+              ..where((t) =>
+                  t.journalId.equals(cursor.journalId) &
+                  t.accountId.equals(cursor.accountId) &
+                  t.amount.equals(cursor.amount) &
+                  t.datetime.equals(next) &
+                  (cursor.categoryId == null
+                      ? t.categoryId.isNull()
+                      : t.categoryId.equals(cursor.categoryId!))))
+            .getSingleOrNull();
+        if (exists != null) {
+          cursor = exists;
+          continue;
+        }
+        cursor = await _insertLike(cursor, rec, next);
+        created++;
+      }
+    }
+    return created;
+  }
+
+  static const int _maxCatchUp = 120;
+
+  /// 按源流水复制一条到 [next]（内部方法；generateNext 亦调用它）。
+  Future<Transaction> _insertLike(
+      Transaction tx, Recurrence rec, DateTime next) async {
     Transaction? created;
     await db.transaction(() async {
       final now = DateTime.now();

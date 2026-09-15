@@ -14,6 +14,7 @@ import '../settings/settings_screen.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/quick_entry_screen.dart';
+import '../transactions/recurrence_service.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/back_exit_guard.dart';
 import '../settings/wipe_service.dart';
@@ -54,7 +55,22 @@ class _MainShellState extends ConsumerState<MainShell> {
     await ref.read(goalsControllerProvider.notifier).load();
     await ref.read(categoriesControllerProvider.notifier).load();
     await ref.read(tagsControllerProvider.notifier).load();
+    await _checkRecurrence();
     await _runAutoBackup();
+  }
+
+  /// 进入主界面时检查周期规则并补齐到期记录（十三期 F4）。
+  /// 幂等：重复进入不会重复生成；失败不阻塞进入 App。
+  Future<void> _checkRecurrence() async {
+    try {
+      final db = ref.read(databaseProvider);
+      final n = await RecurrenceService(db).generateDueOnLaunch();
+      if (n > 0) {
+        await ref.read(transactionsControllerProvider.notifier).load();
+      }
+    } catch (_) {
+      // 自动生成失败不阻塞进入 App
+    }
   }
 
   /// 启动自动备份（十期 Q4 补位）：开关开启时备份一次。

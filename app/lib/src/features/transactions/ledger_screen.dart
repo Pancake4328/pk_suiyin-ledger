@@ -585,19 +585,66 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           else ...[
             Row(
               children: [
-                Text('${hasOverall ? '总预算' : '总预算（分类合计）'} ${formatFen(totalBudget)}',
-                    style: const TextStyle(fontSize: 13)),
-                const Spacer(),
-                Text('已用 ${formatFen(expenseUsed)}',
-                    style: const TextStyle(fontSize: 13)),
+                Expanded(
+                  child: Text(
+                    hasOverall ? '总预算' : '总预算（分类合计）',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppTokens.textTertiary,
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 8),
-                Text('剩余 ${formatFen(totalBudget - expenseUsed)}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: totalBudget - expenseUsed < 0
-                          ? Colors.red
-                          : Colors.teal,
-                    )),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      formatFen(totalBudget),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '已用 ${formatFen(expenseUsed)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppTokens.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '剩余 ${formatFen(totalBudget - expenseUsed)}',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: totalBudget - expenseUsed < 0
+                            ? const Color(0xFFC0654F)
+                            : const Color(0xFF3E9C6D),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
             if (!hasOverall && monthBudgets.isNotEmpty)
@@ -775,12 +822,23 @@ Future<void> showLedgerDetail(
         TextButton(
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
+            Recurrence? existing;
+            try {
+              final row = await (db.select(db.transactions)
+                    ..where((q) => q.id.equals(t.id)))
+                  .getSingleOrNull();
+              existing = Recurrence.fromJson(row?.recurrence);
+            } catch (_) {
+              // 读取既有规则失败时按新建处理
+            }
+            if (!context.mounted) return;
             final freq = await showDialog<String>(
               context: context,
               builder: (ctx) => SimpleDialog(
                 title: const Text('设为周期'),
                 children: [
                   for (final f in const [
+                    ('daily', '每天'),
                     ('monthly', '每月'),
                     ('weekly', '每周'),
                     ('yearly', '每年'),
@@ -793,37 +851,70 @@ Future<void> showLedgerDetail(
               ),
             );
             if (freq == null || !context.mounted) return;
-            final dayCtrl = TextEditingController();
-            final hint = freq == 'weekly'
-                ? '星期几（1-7，周一=1）'
-                : freq == 'yearly'
-                    ? '月日（如 815 = 8月15日）'
-                    : '每月第几天（1-31）';
-            final day = await showDialog<int?>(
+            final isDaily = freq == 'daily';
+            final dayCtrl = TextEditingController(
+              text: !isDaily && existing != null && existing.freq == freq
+                  ? '${existing.day}'
+                  : '',
+            );
+            final hint = isDaily
+                ? '每天都生成一笔'
+                : freq == 'weekly'
+                    ? '星期几（1-7，周一=1）'
+                    : freq == 'yearly'
+                        ? '月日（如 815 = 8月15日）'
+                        : '每月第几天（1-31）';
+            var auto = existing?.auto ?? true; // 新建规则默认开启
+            final result = await showDialog<({int day, bool auto})>(
               context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text(hint),
-                content: TextField(
-                  controller: dayCtrl,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
+              builder: (ctx) => StatefulBuilder(
+                builder: (ctx, setLocal) => AlertDialog(
+                  title: Text(hint),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!isDaily)
+                        TextField(
+                          controller: dayCtrl,
+                          autofocus: true,
+                          keyboardType: TextInputType.number,
+                        ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('自动生成'),
+                        subtitle: const Text('每次进入 App 自动补齐到期记录'),
+                        value: auto,
+                        onChanged: (v) => setLocal(() => auto = v),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(null),
+                        child: const Text('取消')),
+                    FilledButton(
+                        onPressed: () => Navigator.of(ctx).pop((
+                              day: isDaily
+                                  ? 0
+                                  : int.tryParse(dayCtrl.text) ?? -1,
+                              auto: auto,
+                            )),
+                        child: const Text('确定')),
+                  ],
                 ),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(null),
-                      child: const Text('取消')),
-                  FilledButton(
-                      onPressed: () =>
-                          Navigator.of(ctx).pop(int.tryParse(dayCtrl.text)),
-                      child: const Text('确定')),
-                ],
               ),
             );
             dayCtrl.dispose();
-            if (day == null || !context.mounted) return;
+            if (result == null || !context.mounted) return;
+            if (result.day < 0) {
+              messenger.showSnackBar(
+                  const SnackBar(content: Text('请输入有效的日期')));
+              return;
+            }
             try {
-              await RecurrenceService(ref.read(databaseProvider))
-                  .setRecurrence(t.id, Recurrence(freq: freq, day: day));
+              await RecurrenceService(ref.read(databaseProvider)).setRecurrence(
+                  t.id,
+                  Recurrence(freq: freq, day: result.day, auto: result.auto));
               messenger.showSnackBar(
                   const SnackBar(content: Text('已设为周期')));
             } on StateError catch (e) {
