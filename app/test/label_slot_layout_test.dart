@@ -382,21 +382,57 @@ void main() {
     });
   });
 
-  group('上下留白非对称分配（十七期 F1）', () {
+  group('上下留白严格按标签分布（十八期 F1-2）', () {
     const margin = 8.0;
 
+    test('标签集中在下半部 → usedTop 明显小于 usedBottom，高度≈占用之和', () {
+      // 9 个标签全部落在下半部（自然 y 相对圆心均为正）
+      final naturalY = <double>[20, 40, 55, 70, 85, 100, 115, 130, 145];
+      final heights = List<double>.filled(9, 13.5);
+      final span = labelVerticalSpan(naturalY: naturalY, heights: heights);
+
+      // 上方几乎无占用，下方占用很大
+      expect(span.usedTop, lessThan(span.usedBottom));
+      expect(span.usedTop, closeTo(0.0, 1e-9));
+      expect(span.usedBottom, greaterThan(100));
+
+      // 总高度严格 = usedTop + usedBottom + 2*margin（minHeight 不干预）
+      final h = asymmetricChartHeight(
+        usedTop: span.usedTop,
+        usedBottom: span.usedBottom,
+        minHeight: 0,
+        margin: margin,
+      );
+      expect(h, closeTo(span.usedTop + span.usedBottom + 2 * margin, 1e-9));
+    });
+
+    test('上下均匀分布 → 上下留白接近相等', () {
+      final naturalY = <double>[-70, -35, 35, 70];
+      final heights = List<double>.filled(4, 13.5);
+      final span = labelVerticalSpan(naturalY: naturalY, heights: heights);
+      expect(span.usedTop, closeTo(span.usedBottom, 1e-9));
+    });
+
+    test('半径保护：算出高度小于保持半径所需高度时提升到最小高度', () {
+      final h = asymmetricChartHeight(
+        usedTop: 20,
+        usedBottom: 30,
+        minHeight: 200,
+        margin: margin,
+      );
+      // 20 + 30 + 16 = 66 < 200 → 提升到 200
+      expect(h, 200);
+      expect(h, greaterThanOrEqualTo(200));
+    });
+
     test('采纳 usedTop + usedBottom + 2*margin；下方标签多则向下扩', () {
-      // 对称分布：上下各 60
       final symmetric = asymmetricChartHeight(
-        h1: 400,
         usedTop: 60,
         usedBottom: 60,
         minHeight: 100,
         margin: margin,
       );
-      // 非对称分布：上方少（30）、下方多（120）
       final bottomHeavy = asymmetricChartHeight(
-        h1: 400,
         usedTop: 30,
         usedBottom: 120,
         minHeight: 100,
@@ -404,37 +440,12 @@ void main() {
       );
       expect(symmetric, 60 + 60 + 2 * margin);
       expect(bottomHeavy, 30 + 120 + 2 * margin);
-      // 下方标签多 → 图高更大
       expect(bottomHeavy, greaterThan(symmetric));
-      // 圆心按 usedTop 定位：上方占用少 → 圆心更靠上 → 下方留白更多
+      // 圆心按上方所需定位：上方占用少 → 圆心更靠上 → 下方留白更多
       final cySymmetric = asymmetricChartCenterY(usedTop: 60, margin: margin);
       final cyBottomHeavy = asymmetricChartCenterY(usedTop: 30, margin: margin);
       expect(cyBottomHeavy, margin + 30);
       expect(cyBottomHeavy, lessThan(cySymmetric));
-      expect(bottomHeavy - cyBottomHeavy, greaterThan(symmetric - cySymmetric));
-    });
-
-    test('目标高度足够时不裁剪，按标签占用取更小值（不浪费）', () {
-      final h = asymmetricChartHeight(
-        h1: 400,
-        usedTop: 150,
-        usedBottom: 180,
-        minHeight: 220,
-      );
-      expect(h, 150 + 180 + 16);
-      expect(h, greaterThanOrEqualTo(220));
-      expect(h, lessThan(400));
-    });
-
-    test('会挤压半径时保持 h1（半径保护，结果不小于 minHeight）', () {
-      final h = asymmetricChartHeight(
-        h1: 240,
-        usedTop: 20,
-        usedBottom: 30,
-        minHeight: 200,
-      );
-      expect(h, 240);
-      expect(h, greaterThanOrEqualTo(200));
     });
   });
 }

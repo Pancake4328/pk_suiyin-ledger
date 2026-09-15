@@ -1,21 +1,58 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-/// 上下留白按标签分布**非对称**分配所需的图高（十七期 F1）。
+/// 上下留白按标签分布**严格非对称**分配所需的图高（十八期 F1-2）。
 ///
-/// 目标高度 = 上方标签占用 [usedTop] + 下方标签占用 [usedBottom] + 上下各 [margin]。
-/// **半径保护**：若目标高度小于「保持原半径所需高度」[minHeight]，则不裁剪
-/// （返回原图高 [h1]），避免挤压饼图/环形图半径。
+/// 目标高度 = 上方需要 [usedTop] + 下方需要 [usedBottom] + 上下各 [margin]，
+/// **不再保留任何对称基数**造成的额外空白。
+/// **半径保护**：若目标高度小于「保持半径所需高度」[minHeight]，则提升到
+/// [minHeight]，避免因收紧留白把环/饼压小到不可读。
 double asymmetricChartHeight({
-  required double h1,
   required double usedTop,
   required double usedBottom,
   required double minHeight,
   double margin = 8,
 }) {
   final needed = usedTop + usedBottom + 2 * margin;
-  if (needed < minHeight) return h1;
-  return needed;
+  return math.max(needed, minHeight);
+}
+
+/// 由一组标签的**自然 y**（相对圆心，向下为正）与各自行高，求整组相对圆心的
+/// 纵向实际占用（[usedTop] / [usedBottom]，均非负；十八期 F1-2）。
+///
+/// 会按自然 y 排序并按行高撑开（保序、不重叠），因此：
+/// - 标签集中在下半部 → [usedTop] 很小甚至为 0，[usedBottom] 很大；
+/// - 上下均匀 → 上下占用接近相等。
+///
+/// 调用方据此让图表上下留白**严格随标签分布变化**。
+({double usedTop, double usedBottom}) labelVerticalSpan({
+  required List<double> naturalY,
+  required List<double> heights,
+}) {
+  final n = naturalY.length;
+  assert(heights.length == n, '自然位置与高度数量必须一致');
+  if (n == 0) return (usedTop: 0.0, usedBottom: 0.0);
+  final order = List<int>.generate(n, (i) => i)
+    ..sort((a, b) => naturalY[a].compareTo(naturalY[b]));
+  final sortedY = <double>[for (final i in order) naturalY[i]];
+  final sortedH = <double>[for (final i in order) heights[i]];
+  // 无界区间下按行高撑开（不压缩），保留标签组的真实纵向分布。
+  final placed = distributeLabelSlots(
+    naturalY: sortedY,
+    heights: sortedH,
+    top: double.negativeInfinity,
+    bottom: double.infinity,
+  );
+  var minTop = double.infinity;
+  var maxBottom = double.negativeInfinity;
+  for (var k = 0; k < n; k++) {
+    minTop = math.min(minTop, placed[k] - sortedH[k] / 2);
+    maxBottom = math.max(maxBottom, placed[k] + sortedH[k] / 2);
+  }
+  return (
+    usedTop: math.max(0.0, -minTop),
+    usedBottom: math.max(0.0, maxBottom),
+  );
 }
 
 /// 非对称分配下的圆心 y（十七期 F1）：上方标签占用 + [margin]。
@@ -125,12 +162,16 @@ List<double> centerSlots({
 ///
 /// 返回值与**传入顺序一一对应**（内部排序不影响调用方索引）。
 ///
+/// [center] = true（默认）时整组居中到 [top, bottom]；十八期 F1-2 起画笔改用
+/// `center: false`，让标签保留真实纵向分布，上下留白随之非对称。
+///
 /// 不变量：若 naturalY[i] < naturalY[j]，则返回 y[i] <= y[j]（**垂直同序 → 引导线不交叉**）。
 List<double> layoutSideSlots({
   required List<double> naturalY,
   required List<double> heights,
   required double top,
   required double bottom,
+  bool center = true,
 }) {
   final n = naturalY.length;
   assert(heights.length == n, '自然位置与高度数量必须一致');
@@ -145,10 +186,11 @@ List<double> layoutSideSlots({
     top: top,
     bottom: bottom,
   );
-  final centered = centerSlots(slots: placed, top: top, bottom: bottom);
+  final slots =
+      center ? centerSlots(slots: placed, top: top, bottom: bottom) : placed;
   final out = List<double>.filled(n, 0);
   for (var k = 0; k < order.length; k++) {
-    out[order[k]] = centered[k];
+    out[order[k]] = slots[k];
   }
   return out;
 }
