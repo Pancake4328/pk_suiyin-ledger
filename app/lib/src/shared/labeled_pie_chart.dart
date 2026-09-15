@@ -10,10 +10,6 @@ const double _baseFontSize = 9;
 /// 字号下限（极端情况下的最后一道保险）。
 const double _minFontSize = 7;
 
-/// 极小扇区阈值：占比低于 1% 的分类**不绘制文字标签**（只保留引线与端点圆点），
-/// 避免极小扇区文字互相压叠，同时保留视觉指向。
-const double kMinLabelRatio = 0.01;
-
 /// 实测单行标签行高（含 2px 安全余量）：用当前设备字体度量，避免不同设备行高差异导致压叠。
 double _measuredLineHeight() {
   final tp = TextPainter(
@@ -34,7 +30,7 @@ typedef PieArc = ({
   Color color,
   String text,
 
-  /// 是否绘制文字标签：占比 >= 1%（且 >= [labelThreshold]）才绘制。
+  /// 是否绘制文字标签：占比 >= [labelThreshold] 才绘制（默认 0，即全部绘制）。
   bool showLabel,
 });
 
@@ -45,7 +41,7 @@ String shortPieLabel(String name) =>
 /// 由原始分类数据构建饼图弧序列：
 /// - 过滤金额为 0 或非有限值的分类
 /// - 占比按**有效金额绝对值之和**归一
-/// - 占比 < 1%（[kMinLabelRatio]）或 < [labelThreshold] 的弧 `showLabel = false`
+/// - 占比 >= [labelThreshold] 的弧 `showLabel = true`（默认 0，即全部绘制文字标签）
 List<PieArc> buildPieArcs(
   List<({String name, double value, Color color})> data, {
   double labelThreshold = 0,
@@ -68,19 +64,9 @@ List<PieArc> buildPieArcs(
         color: items[i].color,
         text:
             '${shortPieLabel(items[i].name)} ${(ratios[i] * 100).toStringAsFixed(1)}%',
-        showLabel: ratios[i] >= labelThreshold && ratios[i] >= kMinLabelRatio,
+        showLabel: ratios[i] >= labelThreshold,
       ),
   ];
-}
-
-/// 中心实心圆颜色：取**占比最大扇区**的颜色（占比相同时取先出现者）。
-Color? centerCapColorOf(List<PieArc> arcs) {
-  if (arcs.isEmpty) return null;
-  var best = arcs.first;
-  for (final a in arcs) {
-    if (a.ratio > best.ratio) best = a;
-  }
-  return best.color;
 }
 
 /// 普通饼图 + 环绕标签 + 两段折线引导线（自绘 v11）：
@@ -89,8 +75,7 @@ Color? centerCapColorOf(List<PieArc> arcs) {
 /// - 标签：按扇区**垂直位置**排序（[layoutSideSlots]）→ 保序 + 行高自适应间距 + 整组居中 + 动态图高
 /// - **标签文字与引线颜色跟随扇区颜色**
 /// - 引导线：**水平段（贴标签）+ 斜线段（连到扇区外沿）**
-/// - **中心实心圆**：覆盖扇区在圆心汇聚处的白色接缝
-/// - 占比 < 1% 的极小扇区**只画引线与端点圆点、不画文字**；金额为 0 的扇区不画不标
+/// - 占比 >= [labelThreshold] 的扇区绘制文字标签（默认 0，即全部绘制）；金额为 0 的扇区不画不标
 class LabeledPieChart extends StatelessWidget {
   const LabeledPieChart({
     super.key,
@@ -247,12 +232,6 @@ class _PiePainter extends CustomPainter {
             cx + math.cos(ang) * (radius + 1), cy + math.sin(ang) * (radius + 1)),
         sepPaint,
       );
-    }
-
-    // ④' 中心实心圆：覆盖扇区在圆心汇聚处的白色接缝，视觉更整洁
-    final capColor = centerCapColorOf(arcs);
-    if (capColor != null) {
-      canvas.drawCircle(Offset(cx, cy), radius * 0.18, Paint()..color = capColor);
     }
 
     // ⑤ 标签锚点（仅参与文字标注的弧）

@@ -366,18 +366,18 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: MetricGrid(
                     columns: 3,
+                    centered: true,
+                    showDots: false,
                     items: [
-                      MetricItem(
-                        label: '收入',
-                        value: formatFen(income),
-                        valueColor: const Color(0xFF3E9C6D),
-                        dotColor: const Color(0xFF3E9C6D),
-                      ),
                       MetricItem(
                         label: '支出',
                         value: formatFen(expense),
                         valueColor: const Color(0xFFC0654F),
-                        dotColor: const Color(0xFFC0654F),
+                      ),
+                      MetricItem(
+                        label: '收入',
+                        value: formatFen(income),
+                        valueColor: const Color(0xFF3E9C6D),
                       ),
                       MetricItem(
                         label: '结余',
