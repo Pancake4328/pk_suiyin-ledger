@@ -3,17 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/database.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/labeled_pie_chart.dart';
+import '../../shared/net_worth_aggregator.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import '../home/home_screen.dart' show AddAccountDialog;
+import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 import 'account_detail_screen.dart';
+import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 
 /// 资产页（P4）：净资产卡（含总资产/总负债）→ 净值趋势/资产构成 就地切换图表 → 按类型分组账户卡片。
@@ -40,16 +44,11 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
     final active = accounts.where((a) => a.active).toList();
-    var assets = 0;
-    var debts = 0;
-    for (final a in active) {
-      if (a.type == 'credit') {
-        debts += a.balance.abs();
-      } else {
-        assets += a.balance;
-      }
-    }
-    final net = assets - debts;
+    final bd = NetWorthAggregator.breakdown(
+        [for (final a in active) _accountOf(a)]);
+    final assets = bd.assets;
+    final debts = bd.debts;
+    final net = bd.net;
 
     return Scaffold(
       appBar: AppBar(title: const Text('资产')),
@@ -218,40 +217,51 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     );
   }
 
-  /// 净值趋势图（近 12 月净流入累计折线，就地嵌入）。
+  /// 净值趋势图（近 12 月真实净资产折线，就地嵌入）。
+  ///
+  /// 数据源与独立「净值趋势」页共用 NetWorthAggregator（口径：某时点净资产 =
+  /// 全部账户余额之和）。因此曲线最新点恒等于净资产卡显示的净值。
   Widget _netWorthChart(BuildContext context) {
-    final txs = ref.watch(transactionsControllerProvider);
-    final now = DateTime.now();
-    final labels = <String>[];
-    final values = <double>[];
-    var acc = 0.0;
-    for (var i = 11; i >= 0; i--) {
-      final m = DateTime(now.year, now.month - i);
-      labels.add(DateFormat('MM月').format(m));
-      var diff = 0.0;
-      for (final t in txs) {
-        if (t.datetime.year != m.year || t.datetime.month != m.month) {
-          continue;
-        }
-        if (t.type == 'income' || t.type == 'transfer_in') {
-          diff += t.amount / 100;
-        } else if (t.type == 'expense' || t.type == 'transfer_out') {
-          diff -= t.amount / 100;
-        }
-      }
-      acc += diff;
-      values.add(acc);
+    final accountBriefs = ref.watch(accountsControllerProvider);
+    final txBriefs = ref.watch(transactionsControllerProvider);
+    final series = NetWorthAggregator.monthlySeries(
+      accounts: [for (final a in accountBriefs) _accountOf(a)],
+      txs: [for (final t in txBriefs) _txOf(t)],
+      now: DateTime.now(),
+      months: 12,
+    );
+    final labels = [for (final p in series) DateFormat('MM月').format(p.at)];
+    final values = [for (final p in series) p.netWorth / 100];
+    var minV = values.reduce((a, b) => a < b ? a : b);
+    var maxV = values.reduce((a, b) => a > b ? a : b);
+    final double pad;
+    if (maxV == minV) {
+      pad = maxV.abs() * 0.1 == 0 ? 1 : maxV.abs() * 0.1;
+    } else {
+      pad = (maxV - minV) * 0.08;
     }
-    final maxV =
-        values.fold<double>(0, (a, b) => b.abs() > a ? b.abs() : a);
+    minV -= pad;
+    maxV += pad;
+    final showZero = minV <= 0 && maxV >= 0;
     return LineChart(
       LineChartData(
         minX: 0,
         maxX: (values.length - 1).toDouble(),
-        minY: -maxV * 1.15,
-        maxY: maxV * 1.15,
+        minY: minV,
+        maxY: maxV,
         gridData: const FlGridData(drawVerticalLine: false),
         borderData: FlBorderData(show: false),
+        extraLinesData: ExtraLinesData(
+          horizontalLines: [
+            if (showZero)
+              HorizontalLine(
+                y: 0,
+                color: Colors.grey.withValues(alpha: 0.7),
+                strokeWidth: 1,
+                dashArray: [4, 4],
+              ),
+          ],
+        ),
         titlesData: FlTitlesData(
           topTitles:
               const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -362,3 +372,32 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     );
   }
 }
+
+Account _accountOf(AccountBrief a) => Account(
+      id: a.id,
+      journalId: a.journalId,
+      name: a.name,
+      type: a.type,
+      initialBalance: a.initialBalance,
+      balance: a.balance,
+      icon: a.icon,
+      color: a.color,
+      active: a.active,
+      note: a.note,
+    );
+
+Transaction _txOf(TransactionBrief t) => Transaction(
+      id: t.id,
+      journalId: t.journalId,
+      accountId: t.accountId,
+      type: t.type,
+      amount: t.amount,
+      categoryId: t.categoryId,
+      datetime: t.datetime,
+      note: t.note,
+      transferPairId: t.transferPairId,
+      recurrence: t.recurrence,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+      version: 1,
+    );

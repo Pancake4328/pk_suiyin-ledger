@@ -169,36 +169,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 trailing: const Icon(Icons.edit_outlined, size: 20),
                 onTap: _editAccount,
               ),
-              SoftListTile(
-                title: '退出登录',
-                icon: Icons.logout,
-                iconColor: Colors.red,
-                onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final nav = Navigator.of(context);
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('退出登录'),
-                      content: const Text('确定退出当前账号？'),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(false),
-                            child: const Text('取消')),
-                        FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(true),
-                            child: const Text('退出')),
-                      ],
-                    ),
-                  );
-                  if (ok == true) {
-                    nav.popUntil((r) => r.isFirst);
-                    ref.read(authControllerProvider.notifier).logout();
-                    messenger.showSnackBar(
-                        const SnackBar(content: Text('已退出登录')));
-                  }
-                },
-              ),
             ],
           ),
           // 数据
@@ -228,6 +198,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       appBar: AppBar(title: const Text('标签管理')),
                       body: const TagsManagementScreen(),
                     ),
+                  ),
+                ),
+              ),
+              SoftListTile(
+                title: '周期规则',
+                subtitle: '查看与管理自动生成规则及其生成记录',
+                icon: Icons.repeat,
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RecurrenceManagementScreen(),
                   ),
                 ),
               ),
@@ -284,22 +265,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
           SoftGroupCard(
-            title: '周期管理',
-            children: [
-              SoftListTile(
-                title: '周期规则',
-                subtitle: '查看与管理自动生成规则及其生成记录',
-                icon: Icons.repeat,
-                showChevron: true,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const RecurrenceManagementScreen(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SoftGroupCard(
             title: '关于',
             children: [
               SoftListTile(
@@ -310,6 +275,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
                 ),
+              ),
+            ],
+          ),
+          SoftGroupCard(
+            children: [
+              SoftListTile(
+                title: '退出登录',
+                icon: Icons.logout,
+                iconColor: Colors.red,
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final nav = Navigator.of(context);
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('退出登录'),
+                      content: const Text('确定退出当前账号？'),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('取消')),
+                        FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('退出')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) {
+                    nav.popUntil((r) => r.isFirst);
+                    ref.read(authControllerProvider.notifier).logout();
+                    messenger.showSnackBar(
+                        const SnackBar(content: Text('已退出登录')));
+                  }
+                },
               ),
             ],
           ),

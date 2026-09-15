@@ -82,6 +82,35 @@ void main() {
     });
   });
 
+  group('实测行高加固（十五期 F8）', () {
+    test('实测行高变大（22）时槽位间距 ≥ 该行高（不重叠不变量）', () {
+      final naturalY = <double>[150, 152, 154, 156, 158, 160];
+      final heights = List<double>.filled(6, 22);
+      final y = layoutSideSlots(
+        naturalY: naturalY,
+        heights: heights,
+        top: 8,
+        bottom: 800,
+      );
+      final sorted = List<double>.of(y)..sort();
+      for (var i = 1; i < sorted.length; i++) {
+        expect(sorted[i] - sorted[i - 1], greaterThanOrEqualTo(22),
+            reason: '第 $i 个标签间距小于实测行高 22 → 会压叠');
+      }
+      expect(sorted.first, greaterThanOrEqualTo(8));
+      expect(sorted.last, lessThanOrEqualTo(800));
+    });
+
+    test('实测行高变大后，可用高度随之增大（单调不减）', () {
+      final h16 = pieChartHeightFor(maxSideLabels: 10, lineHeight: 16);
+      final h22 = pieChartHeightFor(maxSideLabels: 10, lineHeight: 22);
+      final h30 = pieChartHeightFor(maxSideLabels: 10, lineHeight: 30);
+      expect(h22, greaterThanOrEqualTo(h16));
+      expect(h22, greaterThan(h16));
+      expect(h30, greaterThanOrEqualTo(h22));
+    });
+  });
+
   group('标签与扇形垂直同序（十一期热修四 v10）', () {
     test('左侧扇区（自然 y 从下到上）不得被反转 → 引线不交叉', () {
       // 模拟左侧：角度升序的自然 y 实际是"从下往上"（y 递减）

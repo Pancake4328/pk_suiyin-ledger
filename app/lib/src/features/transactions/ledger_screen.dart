@@ -42,11 +42,15 @@ IconData _ledgerTypeIcon(String type) => switch (type) {
 Color _ledgerTypeColor(String type) => switch (type) {
       'expense' => Colors.red,
       'income' => Colors.green,
+      'transfer' || 'transfer_in' || 'transfer_out' => AppTokens.textSecondary,
       _ => Colors.orange,
     };
 
 String _ledgerAmountText(String type, int amount) {
-  if (type == 'adjust' || type == 'transfer') {
+  if (type == 'transfer' || type == 'transfer_in' || type == 'transfer_out') {
+    return formatFen(amount.abs());
+  }
+  if (type == 'adjust') {
     final sign = amount >= 0 ? '+' : '-';
     return sign + formatFen(amount.abs());
   }
@@ -185,20 +189,16 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         .where((t) =>
             t.datetime.year == _month.year && t.datetime.month == _month.month)
         .toList();
-    final filteredTx = monthTx
-        .where((t) =>
-            t.type != 'transfer_out' && t.type != 'transfer_in')
-        .toList();
     final visibleTx = _filterTagId == null
-        ? filteredTx
-        : filteredTx.where((t) => _filterTxIds.contains(t.id)).toList();
+        ? monthTx
+        : monthTx.where((t) => _filterTxIds.contains(t.id)).toList();
 
     var income = 0;
     var expense = 0;
     for (final t in visibleTx) {
-      if (t.type == 'income' || t.type == 'transfer_in') {
+      if (t.type == 'income') {
         income += t.amount;
-      } else if (t.type == 'expense' || t.type == 'transfer_out') {
+      } else if (t.type == 'expense') {
         expense += t.amount;
       }
     }
@@ -481,24 +481,32 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                               .primary,
                                         ),
                                 ),
-                                trailing: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    AmountText(
-                                      _ledgerAmountText(t.type, t.amount),
-                                      size: AmountSize.body,
-                                      color: _ledgerTypeColor(t.type),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _accountNameOf(t.accountId),
-                                      style: const TextStyle(
-                                        fontSize: 10.5,
-                                        color: AppTokens.textTertiary,
+                                trailing: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 132),
+                                  child: Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.end,
+                                    children: [
+                                      AmountText(
+                                        _ledgerAmountText(t.type, t.amount),
+                                        size: AmountSize.body,
+                                        color: _ledgerTypeColor(t.type),
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${_accountNameOf(t.accountId)} ${formatFen(_accountBalanceOf(t.accountId))}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          color: AppTokens.textTertiary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
@@ -524,6 +532,15 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
             .firstOrNull
             ?.name ??
         '';
+  }
+
+  /// 账户当前余额（分）；找不到账户返回 0。
+  int _accountBalanceOf(int accountId) {
+    final accounts = ref.watch(accountsControllerProvider);
+    for (final a in accounts) {
+      if (a.id == accountId) return a.balance;
+    }
+    return 0;
   }
 
   /// 某条预算在当月已用：整体预算（categoryId 空）=当月全部支出；分类预算=该分类当月支出。
@@ -702,9 +719,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     var income = 0;
     var expense = 0;
     for (final t in list) {
-      if (t.type == 'income' || t.type == 'transfer_in') {
+      if (t.type == 'income') {
         income += t.amount;
-      } else if (t.type == 'expense' || t.type == 'transfer_out') {
+      } else if (t.type == 'expense') {
         expense += t.amount;
       }
     }
