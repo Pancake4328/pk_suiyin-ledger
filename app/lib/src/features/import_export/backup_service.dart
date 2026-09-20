@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../data/balance_calculator.dart';
 import '../../data/database.dart';
 import '../transactions/attachment_io.dart'
     if (dart.library.html) '../transactions/attachment_io_stub.dart';
@@ -91,6 +92,13 @@ class BackupService {
     await _restoreTags(data['tags'] as List?);
     final txCount = await _restoreTransactions(data['transactions'] as List?);
     await _restoreTxTags(data['txTags'] as List?);
+
+    // 二十期：恢复后重建逐笔余额（balance_after）
+    final accounts = await db.select(db.accounts).get();
+    for (final a in accounts) {
+      await recalcAccountBalances(db, a.id);
+    }
+
     final attCount =
         await _restoreAttachments(archive, data['attachments'] as List?);
 
