@@ -23,6 +23,7 @@ import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
 import 'attachment_store.dart';
+import 'category_tree_picker_screen.dart';
 import 'transactions_providers.dart';
 
 const _boxedOutlineBorder = OutlineInputBorder(
@@ -293,6 +294,33 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     }
   }
 
+  /// 该类型的顶级分类节点（供逐级选择页使用）。
+  List<CategoryNode> _treeOf(String type) {
+    final nodes = ref.read(categoriesControllerProvider);
+    return [
+      for (final node in nodes)
+        if (node.category.type == type) node,
+    ];
+  }
+
+  /// 打开分类逐级选择页：只显示一级，逐级下钻，末级点选后回填并进入填单步骤。
+  Future<void> _pickCategoryTree() async {
+    final picked = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => CategoryTreePickerScreen(
+          roots: _treeOf(_type),
+          title: '选择$_typeLabel分类',
+        ),
+      ),
+    );
+    _dismissKeyboard();
+    if (picked == null || !mounted) return;
+    setState(() {
+      _categoryId = picked;
+      _step = 2;
+    });
+  }
+
   /// 表单内直接新建标签（复用标签管理对话框，创建后自动选中）。
   Future<void> _createTag() async {
     final controller = ref.read(tagsControllerProvider.notifier);
@@ -425,7 +453,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     final subtitle = switch (visualStep) {
       0 => null,
       1 when isTwoStep => '填写金额与账户',
-      1 => '$_typeLabel · ${_categoriesOf(_type).length} 个分类',
+      1 => '$_typeLabel · 选择分类',
       _ => '填写金额与账户',
     };
     final count = titles.length;
@@ -544,96 +572,30 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ),
       );
     }
+    final selectedName = categories
+        .where((c) => c.id == _categoryId)
+        .map((c) => c.name)
+        .firstOrNull;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const spacing = 8.0;
-          final itemWidth = (constraints.maxWidth - spacing * 3) / 4;
-          return Align(
-            alignment: Alignment.topLeft,
-            child: Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                for (final c in categories)
-                  _categoryTile(
-                    width: itemWidth,
-                    label: c.name,
-                    storedIcon: c.icon,
-                    selected: _categoryId == c.id,
-                    onTap: () => setState(() {
-                      _categoryId = c.id;
-                      _step = 2;
-                    }),
-                  ),
-                _categoryTile(
-                  width: itemWidth,
-                  label: '新建分类',
-                  icon: Icons.add_circle_outline,
-                  selected: false,
-                  onTap: _createCategory,
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  /// 分类网格单元：圆角 12 方块，选中主色淡底 + 主色描边。
-  Widget _categoryTile({
-    required double width,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-    String? storedIcon,
-    IconData? icon,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: width,
-      height: 56,
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.12)
-            : AppTokens.surfaceSunk,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: selected ? scheme.primary : AppTokens.hairline,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (storedIcon != null)
-                  StoredIcon(storedIcon,
-                      size: 22, fallback: AppIcons.fallbackCategory)
-                else
-                  Icon(icon, size: 20, color: AppTokens.textSecondary),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? scheme.primary : AppTokens.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PickerRow(
+            label: '$_typeLabel分类',
+            value: selectedName,
+            placeholder: '请选择（逐级进入）',
+            boxed: true,
+            onTap: _pickCategoryTree,
           ),
-        ),
+          const SizedBox(height: 12),
+          SoftButton(
+            label: '新建分类',
+            icon: Icons.add_circle_outline,
+            variant: SoftButtonVariant.secondary,
+            onPressed: _createCategory,
+          ),
+        ],
       ),
     );
   }
