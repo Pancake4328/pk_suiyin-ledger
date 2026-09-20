@@ -150,7 +150,12 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           // 余额大卡
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.all(12),
+            margin: const EdgeInsets.fromLTRB(
+              AppTokens.gapPage,
+              12,
+              AppTokens.gapPage,
+              12,
+            ),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primaryContainer,
@@ -178,7 +183,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           ),
           // 范围选择（周 / 月 / 年 / 自定义）
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.gapPage),
             child: RangePresetSelector(
               range: _range,
               onChanged: (r) => setState(() => _range = r),
@@ -187,7 +192,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           const SizedBox(height: 8),
           // 收支折线（切换）
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.gapPage),
             child: Row(
               children: [
                 Expanded(
@@ -207,7 +212,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           SizedBox(
             height: 160,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: AppTokens.gapPage),
               child: LineChart(
                 LineChartData(
                   minX: 0,
@@ -274,7 +279,12 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                     ),
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppTokens.gapPage,
+                      4,
+                      AppTokens.gapPage,
+                      16,
+                    ),
                     children: [
                       for (final day in byDay.keys) ...[
                         DayGroupHeader(
@@ -314,7 +324,12 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
           ),
           // 底部横排：编辑 / 停用 / 删除
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.gapPage,
+              12,
+              AppTokens.gapPage,
+              12,
+            ),
             child: Row(
               children: [
                 Expanded(
