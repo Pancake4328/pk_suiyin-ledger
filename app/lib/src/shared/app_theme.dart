@@ -13,6 +13,11 @@ class AppTokens {
   static const Color textTertiary = Color(0xFF98A0AE);
   static const Color hairline = Color(0xFFE9EDF2);
 
+  /// 底部导航「玻璃胶囊」参数（F5：透明 + 毛玻璃，让胶囊悬浮在页面上）。
+  static const double navGlassAlpha = 0.55;
+  static const double navGlassBlurSigma = 16;
+  static const double navGlassBorderAlpha = 0.22;
+
   // —— 圆角 ——
   static const double radiusCard = 20;
   static const double radiusControl = 14;

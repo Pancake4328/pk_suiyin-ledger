@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,24 +141,52 @@ class _MainShellState extends ConsumerState<MainShell> {
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: Container(
-              height: 64,
-              clipBehavior: Clip.antiAlias,
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AppTokens.surface,
                 borderRadius: BorderRadius.circular(28),
                 boxShadow: AppTokens.cardShadow,
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _navItem(0, Icons.receipt_long_outlined, '账单'),
-                  _navItem(1, Icons.insights_outlined, '洞察'),
-                  _navItem(2, Icons.add_circle_outline, '记账', highlight: true),
-                  _navItem(3, Icons.account_balance_wallet_outlined, '资产'),
-                  _navItem(4, Icons.settings_outlined, '设置'),
-                ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(28),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: AppTokens.navGlassBlurSigma,
+                    sigmaY: AppTokens.navGlassBlurSigma,
+                  ),
+                  child: Container(
+                    height: 64,
+                    decoration: BoxDecoration(
+                      // 透明 + 毛玻璃：不再有实心底色，胶囊悬浮在页面上
+                      color: AppTokens.surface
+                          .withValues(alpha: AppTokens.navGlassAlpha),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: Colors.white
+                            .withValues(alpha: AppTokens.navGlassBorderAlpha),
+                      ),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.10),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _navItem(0, Icons.receipt_long_outlined, '账单'),
+                        _navItem(1, Icons.insights_outlined, '洞察'),
+                        _navItem(2, Icons.add_circle_outline, '记账',
+                            highlight: true),
+                        _navItem(3, Icons.account_balance_wallet_outlined, '资产'),
+                        _navItem(4, Icons.settings_outlined, '设置'),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -169,7 +199,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       {bool highlight = false}) {
     final selected = _index == index;
     final primary = Theme.of(context).colorScheme.primary;
-    final color = selected ? primary : AppTokens.textTertiary;
+    final color = selected ? primary : AppTokens.textSecondary;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: () => _switchTo(index),
@@ -180,7 +210,7 @@ class _MainShellState extends ConsumerState<MainShell> {
           curve: Curves.easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
-            color: selected ? primary.withValues(alpha: 0.12) : Colors.transparent,
+            color: selected ? primary.withValues(alpha: 0.18) : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
           ),
           child: Column(
