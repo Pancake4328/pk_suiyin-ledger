@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/icons/app_icons.dart';
+import '../../shared/ui/category_name_dialog.dart';
 import '../categories/categories_controller.dart';
+import '../categories/categories_providers.dart';
+import '../journals/journals_providers.dart';
 
 /// 按层级路径取出当前层的节点：
 /// [roots] 是顶级节点列表，[pathIds] 是从顶级到当前层**祖先**的 id 序列。
@@ -29,7 +33,7 @@ List<CategoryNode> categoryLevelAt(
 /// 点击「无子级」（末级）分类即选中并返回该分类 id。
 ///
 /// 层级不设上限（一级 → 二级 → 三级 → … 后续同理）。
-class CategoryTreePickerScreen extends StatefulWidget {
+class CategoryTreePickerScreen extends ConsumerStatefulWidget {
   const CategoryTreePickerScreen({
     super.key,
     required this.roots,
@@ -43,11 +47,12 @@ class CategoryTreePickerScreen extends StatefulWidget {
   final String title;
 
   @override
-  State<CategoryTreePickerScreen> createState() =>
+  ConsumerState<CategoryTreePickerScreen> createState() =>
       _CategoryTreePickerScreenState();
 }
 
-class _CategoryTreePickerScreenState extends State<CategoryTreePickerScreen> {
+class _CategoryTreePickerScreenState
+    extends ConsumerState<CategoryTreePickerScreen> {
   /// 已进入的层级路径（从顶级到当前层的祖先 id 列表）。
   final List<int> _pathIds = <int>[];
   final List<String> _pathNames = <String>[];
@@ -75,6 +80,34 @@ class _CategoryTreePickerScreenState extends State<CategoryTreePickerScreen> {
       _pathIds.removeRange(depth, _pathIds.length);
       _pathNames.removeRange(depth, _pathNames.length);
     });
+  }
+
+  /// 在当前层级新建分类（父级 = 当前路径末端；顶级时新建顶级分类），
+  /// 创建成功后直接选中并返回该分类 id。
+  Future<void> _createHere() async {
+    final parentId = _pathIds.isEmpty ? null : _pathIds.last;
+    final name = await showCategoryNameDialog(
+      context: context,
+      isSubCategory: parentId != null,
+    );
+    if (name == null || !mounted) return;
+
+    final level = _level;
+    final type = level.isNotEmpty
+        ? level.first.category.type
+        : widget.roots.first.category.type;
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) return;
+    final controller = ref.read(categoriesControllerProvider.notifier);
+    final created = await controller.create(
+      journalId: journalId,
+      parentId: parentId,
+      name: name,
+      type: type,
+    );
+    if (!mounted) return;
+    Navigator.of(context).pop(created.id); // 创建后直接选中
   }
 
   @override
@@ -194,6 +227,27 @@ class _CategoryTreePickerScreenState extends State<CategoryTreePickerScreen> {
                   },
                 ),
               ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: Material(
+                color: scheme.surface,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _createHere,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    child: Row(
+                      children: [
+                        Icon(Icons.add_circle_outline),
+                        SizedBox(width: 10),
+                        Text('新建分类'),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
