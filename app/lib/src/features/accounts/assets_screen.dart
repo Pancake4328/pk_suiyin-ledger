@@ -81,7 +81,12 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(
+                12,
+                12,
+                12,
+                12 + AppTokens.navFloatingInset,
+              ),
               children: [
                 // 净资产卡（含总资产/总负债两栏；无调账按钮）
                 Container(

@@ -136,6 +136,8 @@ class _MainShellState extends ConsumerState<MainShell> {
         _confirmExit();
       },
       child: Scaffold(
+        // 二十一期 F1：让页面内容延伸到悬浮胶囊下方（去掉胶囊底下的方形底色）
+        extendBody: true,
         body: SafeArea(
           child: IndexedStack(index: _index, children: pages),
         ),

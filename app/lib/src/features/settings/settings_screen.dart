@@ -152,7 +152,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(
+          12,
+          12,
+          12,
+          12 + AppTokens.navFloatingInset,
+        ),
         children: [
           // 账户
           SoftGroupCard(
