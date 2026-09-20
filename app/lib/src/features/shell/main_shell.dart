@@ -150,15 +150,28 @@ class _MainShellState extends ConsumerState<MainShell> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(28),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  filter: ImageFilter.blur(
+                    sigmaX: AppTokens.navGlassBlurSigma,
+                    sigmaY: AppTokens.navGlassBlurSigma,
+                  ),
                   child: Container(
                     height: 64,
                     decoration: BoxDecoration(
                       // 透明 + 毛玻璃：不再有实心底色，胶囊悬浮在页面上
-                      color: AppTokens.surface.withValues(alpha: 0.55),
+                      color: AppTokens.surface
+                          .withValues(alpha: AppTokens.navGlassAlpha),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.22),
+                        color: Colors.white
+                            .withValues(alpha: AppTokens.navGlassBorderAlpha),
+                      ),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.10),
+                          Colors.white.withValues(alpha: 0.0),
+                        ],
                       ),
                     ),
                     child: Row(
