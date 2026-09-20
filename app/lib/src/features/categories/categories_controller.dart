@@ -162,6 +162,19 @@ class CategoriesController extends Notifier<List<CategoryNode>> {
     await load();
   }
 
+  /// 在同一父级内按新顺序重排子分类（拖拽排序后调用）：
+  /// 把 [parentId] 下全部子分类的 sort 依 [orderedIds] 的顺序写成 0..n-1。
+  Future<void> reorderSiblings(int? parentId, List<int> orderedIds) async {
+    await _db.transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await (_db.update(_db.categories)
+              ..where((t) => t.id.equals(orderedIds[i])))
+            .write(CategoriesCompanion(sort: Value(i)));
+      }
+    });
+    await load();
+  }
+
   Future<Category> _requireParent(int parentId) async {
     final parent = await (_db.select(_db.categories)
           ..where((t) => t.id.equals(parentId)))
@@ -210,7 +223,7 @@ class TagsController extends Notifier<List<Tag>> {
 
   Future<void> load() async {
     final rows = await (_db.select(_db.tags)
-          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+          ..orderBy([(t) => OrderingTerm.asc(t.sort)]))
         .get();
     state = rows;
   }
@@ -226,9 +239,14 @@ class TagsController extends Notifier<List<Tag>> {
     if (exists != null) {
       throw StateError('标签已存在');
     }
+    final maxSortRow = await (_db.selectOnly(_db.tags)
+          ..addColumns([_db.tags.sort.max()]))
+        .getSingle();
+    final nextSort = (maxSortRow.read(_db.tags.sort.max()) ?? 0) + 1;
     final id = await _db.into(_db.tags).insert(TagsCompanion.insert(
           name: nameTrim,
           color: Value(color),
+          sort: Value(nextSort),
         ));
     await load();
     return (await (_db.select(_db.tags)..where((t) => t.id.equals(id)))
@@ -272,6 +290,17 @@ class TagsController extends Notifier<List<Tag>> {
     await _db.transaction(() async {
       await (_db.delete(_db.txTags)..where((t) => t.tagId.equals(id))).go();
       await (_db.delete(_db.tags)..where((t) => t.id.equals(id))).go();
+    });
+    await load();
+  }
+
+  /// 按给定顺序重排全部标签（拖拽排序后调用）：写入 sort = 新下标。
+  Future<void> reorder(List<int> orderedIds) async {
+    await _db.transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await (_db.update(_db.tags)..where((t) => t.id.equals(orderedIds[i])))
+            .write(TagsCompanion(sort: Value(i)));
+      }
     });
     await load();
   }
