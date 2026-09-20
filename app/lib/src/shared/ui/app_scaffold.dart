@@ -19,6 +19,7 @@ class AppScaffold extends StatelessWidget {
       24,
     ),
     this.scrollable = true,
+    this.floatingNav = false,
   });
 
   /// 页面大标题（24/700）
@@ -35,6 +36,9 @@ class AppScaffold extends StatelessWidget {
 
   final EdgeInsetsGeometry padding;
   final bool scrollable;
+
+  /// 该页底部是否有悬浮胶囊（tab 主页传 true）：为内容预留 navFloatingInset 留白。
+  final bool floatingNav;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +90,12 @@ class AppScaffold extends StatelessWidget {
             Expanded(
               child: scrollable
                   ? ListView(
-                      padding: padding,
+                      padding: floatingNav
+                          ? (padding as EdgeInsets).copyWith(
+                              bottom: (padding as EdgeInsets).bottom +
+                                  AppTokens.navFloatingInset,
+                            )
+                          : padding,
                       children: content,
                     )
                   : Padding(
