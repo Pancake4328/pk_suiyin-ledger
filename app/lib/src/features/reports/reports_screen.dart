@@ -202,7 +202,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppTokens.gapPage,
-          4,
+          12,
           AppTokens.gapPage,
           24 + AppTokens.navFloatingInset,
         ),
