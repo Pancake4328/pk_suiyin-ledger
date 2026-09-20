@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import 'database.dart';
+import 'running_balance.dart';
 
 /// 账户余额 = initialBalance + Σ(该账户全部流水差额)。
 /// 流水差额规则：
@@ -45,4 +46,107 @@ Future<int> recalcAccountBalance(AppDatabase db, int accountId) async {
         .write(AccountsCompanion(balance: Value(balance)));
   });
   return balance;
+}
+
+/// 重算某账户的「逐笔余额」并写入 transactions.balance_after（二十期）。
+///
+/// [fromTransactionId] 为 null → 全量重算；给定 → 从该笔起往后增量重算
+/// （以「该笔**前一笔**的 balance_after」为起点；前一笔无值则自动退化为全量）。
+/// 差额规则复用 running_balance.dart 的 balanceDeltaOf，保证与账户余额口径一致。
+Future<void> recomputeRunningBalances(
+  AppDatabase db,
+  int accountId, {
+  int? fromTransactionId,
+}) async {
+  final account = await (db.select(db.accounts)
+        ..where((t) => t.id.equals(accountId)))
+      .getSingleOrNull();
+  if (account == null) {
+    throw StateError('账户不存在: $accountId');
+  }
+
+  final txs = await (db.select(db.transactions)
+        ..where((t) => t.accountId.equals(accountId)))
+      .get();
+  txs.sort((a, b) {
+    final byTime = a.datetime.compareTo(b.datetime);
+    return byTime != 0 ? byTime : a.id.compareTo(b.id);
+  });
+
+  var start = 0;
+  var running = account.initialBalance;
+  if (fromTransactionId != null) {
+    final idx = txs.indexWhere((t) => t.id == fromTransactionId);
+    if (idx < 0) return; // 该笔已不存在（例如刚被删除）：由调用方传后继笔或无参调用
+    final prev = idx > 0 ? txs[idx - 1] : null;
+    final prevAfter = prev?.balanceAfter;
+    if (idx == 0) {
+      start = 0;
+      running = account.initialBalance;
+    } else if (prevAfter == null) {
+      start = 0; // 前一笔缺值 → 退化为全量
+      running = account.initialBalance;
+    } else {
+      start = idx;
+      running = prevAfter;
+    }
+  }
+
+  for (var i = start; i < txs.length; i++) {
+    final t = txs[i];
+    running += balanceDeltaOf(t.type, t.amount);
+    if (t.balanceAfter != running) {
+      await (db.update(db.transactions)..where((x) => x.id.equals(t.id)))
+          .write(TransactionsCompanion(balanceAfter: Value(running)));
+    }
+  }
+}
+
+/// 迁移回填：对所有存在 balance_after 为 NULL 流水的账户做一次全量重算。
+Future<void> backfillRunningBalances(AppDatabase db) async {
+  final rows = await (db.selectOnly(db.transactions)
+        ..addColumns([db.transactions.accountId])
+        ..where(db.transactions.balanceAfter.isNull())
+        ..groupBy([db.transactions.accountId]))
+      .get();
+  for (final row in rows) {
+    final id = row.read(db.transactions.accountId);
+    if (id != null) {
+      await recomputeRunningBalances(db, id);
+    }
+  }
+}
+
+/// 校验不变式：I1（逐笔递推）/ I2（末笔 == 账户余额）。
+/// 返回不一致描述列表，空列表 = 全部一致。（I3 由 balanceDeltaOf 与账户余额重算共同保证）
+Future<List<String>> verifyRunningBalances(AppDatabase db) async {
+  final problems = <String>[];
+  final accounts = await db.select(db.accounts).get();
+  for (final a in accounts) {
+    final txs = await (db.select(db.transactions)
+          ..where((t) => t.accountId.equals(a.id)))
+        .get();
+    txs.sort((x, y) {
+      final byTime = x.datetime.compareTo(y.datetime);
+      return byTime != 0 ? byTime : x.id.compareTo(y.id);
+    });
+
+    var running = a.initialBalance;
+    for (final t in txs) {
+      running += balanceDeltaOf(t.type, t.amount);
+      if (t.balanceAfter != running) {
+        problems.add(
+            '账户#${a.id}(${a.name}) 流水#${t.id}: 期望 $running 实际 ${t.balanceAfter}');
+      }
+    }
+    if (txs.isEmpty) {
+      if (a.balance != a.initialBalance) {
+        problems.add('账户#${a.id}(${a.name}) 无流水但余额 ${a.balance} ≠ 初始 ${a.initialBalance}');
+      }
+    } else if (txs.last.balanceAfter != a.balance) {
+      problems.add(
+          '账户#${a.id}(${a.name}) 末笔余额 ${txs.last.balanceAfter} ≠ 账户余额 ${a.balance}');
+    }
+  }
+  return problems;
 }
