@@ -53,82 +53,137 @@ class _CategoriesManagementScreenState
     final nodes = ref.watch(categoriesControllerProvider);
     final controller = ref.read(categoriesControllerProvider.notifier);
     final typed = nodes.where((n) => n.category.type == _type).toList();
-    return ListView(
+    final rows = _visibleRows(typed);
+    return ReorderableListView.builder(
+      buildDefaultDragHandles: false,
       padding: const EdgeInsets.fromLTRB(
         AppTokens.gapPage,
         12,
         AppTokens.gapPage,
         12,
       ),
-      children: [
-        _buildNewCategory(context, controller),
-        const SizedBox(height: 8),
-        PillTabs(
-          items: const ['支出', '收入'],
-          selectedIndex: _typeIndex,
-          onChanged: (i) => setState(() {
-            _typeIndex = i;
-            _expandedIds.clear();
-          }),
-        ),
-        const SizedBox(height: 12),
-        if (typed.isEmpty)
-          const EmptyState(
-            icon: Icons.category_outlined,
-            title: '暂无分类',
-          )
-        else
-          SoftGroupCard(
-            children: [
-              for (final node in typed)
-                ..._buildCategoryRows([node], 0, controller),
-            ],
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PillTabs(
+            items: const ['支出', '收入'],
+            selectedIndex: _typeIndex,
+            onChanged: (i) => setState(() {
+              _typeIndex = i;
+              _expandedIds.clear();
+            }),
           ),
-      ],
-    );
-  }
-
-  /// 递归生成分类行；[expandedIds] 中未出现的节点保持折叠。
-  List<Widget> _buildCategoryRows(
-    List<CategoryNode> nodes,
-    int depth,
-    CategoriesController controller,
-  ) {
-    final rows = <Widget>[];
-    for (final node in nodes) {
-      final id = node.category.id;
-      final hasChildren = node.children.isNotEmpty;
-      final expanded = _expandedIds.contains(id);
-      rows.add(
-        _CategoryTile(
-          node: node,
+          const SizedBox(height: 12),
+          if (typed.isEmpty)
+            const EmptyState(
+              icon: Icons.category_outlined,
+              title: '暂无分类',
+            ),
+        ],
+      ),
+      footer: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: _buildNewCategory(context, controller),
+      ),
+      itemCount: rows.length,
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        final id = row.node.category.id;
+        final hasChildren = row.node.children.isNotEmpty;
+        return _CategoryTile(
+          key: ValueKey<int>(id),
+          node: row.node,
           controller: controller,
-          depth: depth,
+          depth: row.depth,
+          dragIndex: index,
           expandable: hasChildren,
-          expanded: expanded,
+          expanded: _expandedIds.contains(id),
           onToggle: hasChildren
               ? () => setState(() {
-                    if (expanded) {
+                    if (_expandedIds.contains(id)) {
                       _expandedIds.remove(id);
                     } else {
                       _expandedIds.add(id);
                     }
                   })
               : null,
-        ),
-      );
-      if (hasChildren && expanded) {
-        rows.addAll(_buildCategoryRows(node.children, depth + 1, controller));
+        );
+      },
+      onReorderItem: (oldIndex, newIndex) {
+        final moved = rows[oldIndex];
+        final targetParentId =
+            newIndex < rows.length ? rows[newIndex].parentId : null;
+        final sameParent =
+            rows.where((r) => r.parentId == moved.parentId).toList();
+        if (newIndex >= rows.length) {
+          if (rows.isEmpty || rows.last.parentId != moved.parentId) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('只能在同级分类之间调整顺序')),
+            );
+            return;
+          }
+        } else if (targetParentId != moved.parentId) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('只能在同级分类之间调整顺序')),
+          );
+          return;
+        }
+        final oldInSiblings = sameParent.indexWhere(
+            (r) => r.node.category.id == moved.node.category.id);
+        var newInSiblings = oldInSiblings;
+        if (newIndex < rows.length) {
+          newInSiblings = sameParent.indexWhere(
+              (r) => r.node.category.id == rows[newIndex].node.category.id);
+          if (newInSiblings < 0) newInSiblings = sameParent.length - 1;
+        } else {
+          newInSiblings = sameParent.length - 1;
+        }
+        final ids = sameParent.map((r) => r.node.category.id).toList();
+        final id = ids.removeAt(oldInSiblings);
+        ids.insert(newInSiblings.clamp(0, ids.length), id);
+        controller.reorderSiblings(moved.parentId, ids);
+      },
+    );
+  }
+
+  /// 扁平化当前可见行：每个顶级节点一行，其已展开的子节点紧随其后、
+  /// depth 逐级 +1；[parentId] 为该行所属父级（顶级为 null）。
+  List<_CategoryRow> _visibleRows(List<CategoryNode> nodes) {
+    final rows = <_CategoryRow>[];
+    void walk(List<CategoryNode> level, int depth, int? parentId) {
+      for (final node in level) {
+        rows.add(_CategoryRow(node: node, depth: depth, parentId: parentId));
+        if (node.children.isNotEmpty &&
+            _expandedIds.contains(node.category.id)) {
+          walk(node.children, depth + 1, node.category.id);
+        }
       }
     }
+
+    walk(nodes, 0, null);
     return rows;
   }
 }
 
+/// 扁平化后的一行：节点、缩进层级与所属父级（用于同级拖拽校验）。
+class _CategoryRow {
+  const _CategoryRow({
+    required this.node,
+    required this.depth,
+    required this.parentId,
+  });
+
+  final CategoryNode node;
+  final int depth;
+  final int? parentId;
+}
+
 class _CategoryTile extends ConsumerWidget {
   const _CategoryTile({
+    super.key,
     required this.node,
     required this.controller,
+    required this.dragIndex,
     this.depth = 0,
     this.expandable = false,
     this.expanded = false,
@@ -137,6 +192,7 @@ class _CategoryTile extends ConsumerWidget {
 
   final CategoryNode node;
   final CategoriesController controller;
+  final int dragIndex;
   final int depth;
   final bool expandable;
   final bool expanded;
@@ -241,6 +297,13 @@ class _CategoryTile extends ConsumerWidget {
                 }
               }
             },
+          ),
+          ReorderableDragStartListener(
+            index: dragIndex,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: Icon(Icons.drag_handle),
+            ),
           ),
         ],
       ),

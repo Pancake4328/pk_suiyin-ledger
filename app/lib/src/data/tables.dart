@@ -55,6 +55,9 @@ class Tags extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().unique()();
   TextColumn get color => text().nullable()();
+
+  /// 排序值（升序展示；拖拽排序时按新顺序重排，二十一期 F3）。
+  IntColumn get sort => integer().withDefault(const Constant(0))();
 }
 
 @TableIndex(name: 'idx_tx_journal_dt', columns: {#journalId, #datetime})
