@@ -1,7 +1,7 @@
 # 碎银本（Suiyin Ledger）
 
 > **离线优先的个人记账应用** · Flutter 单代码库（Android + Web）
-> 当前版本：**v1.0.0（正式版）**｜公测版 v1.0.0-beta｜内测版 v1.0.0-alpha · 仓库：http://192.168.5.175:8418/hermes/suiyin-ledger
+> 当前版本：**v1.0.1-alpha（内测）**｜正式版 v1.0.0 · 仓库：http://192.168.5.175:8418/hermes/suiyin-ledger
 
 ---
 
