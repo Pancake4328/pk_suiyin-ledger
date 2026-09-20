@@ -19,7 +19,6 @@ import '../import_export/export_saver.dart';
 import '../import_export/export_service.dart';
 import '../import_export/import_panel.dart';
 import '../import_export/wechat_import_panel.dart';
-import '../journals/journals_controller.dart';
 import '../journals/journals_providers.dart';
 import '../transactions/transactions_providers.dart';
 import 'budget_vs_actual_chart.dart';
@@ -28,7 +27,6 @@ import 'category_stats_card.dart';
 import 'monthly_overview_card.dart';
 import 'trend_chart.dart';
 import '../../shared/app_theme.dart';
-import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 
@@ -123,7 +121,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       reportCache.clear();
     });
     final journalController = ref.read(journalsControllerProvider.notifier);
-    final journals = ref.watch(journalsControllerProvider);
+    ref.watch(journalsControllerProvider);
     final journalId = journalController.currentJournalId;
 
     // 打开时若默认月（当月）无流水，自动跳到最近有流水的月份（仅一次）
@@ -175,10 +173,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     };
 
     const granularities = ['week', 'month', 'year', 'custom'];
-    return AppScaffold(
-      floatingNav: true,
-      title: '洞察-${_currentJournalName(journals, journalController)}',
-      actions: [
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('洞察'),
+        actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.file_upload),
             tooltip: '导入',
@@ -200,7 +198,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ],
           ),
         ],
-      children: [
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.gapPage,
+          12,
+          AppTokens.gapPage,
+          24 + AppTokens.navFloatingInset,
+        ),
+        children: [
           PillTabs(
             items: const ['周', '月', '年', '自定义'],
             selectedIndex: granularities.indexOf(_granularity),
@@ -388,17 +394,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             ),
           ),
         ],
+      ),
     );
-  }
-
-  String _currentJournalName(
-      List<JournalBrief> journals, JournalsController journalController) {
-    final id = journalController.currentJournalId;
-    if (journals.isEmpty) return '未选账本';
-    return (journals.firstWhere(
-      (j) => j.id == id,
-      orElse: () => journals.first,
-    )).name;
   }
 
   /// 本月预算进度卡（空态含去设置页引导）。
