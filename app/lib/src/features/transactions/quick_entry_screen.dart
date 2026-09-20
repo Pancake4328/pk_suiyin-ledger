@@ -600,63 +600,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     );
   }
 
-  /// 分类网格单元：圆角 12 方块，选中主色淡底 + 主色描边。
-  // ignore: unused_element
-  Widget _categoryTile({
-    required double width,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-    String? storedIcon,
-    IconData? icon,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: width,
-      height: 56,
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.12)
-            : AppTokens.surfaceSunk,
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: selected ? scheme.primary : AppTokens.hairline,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (storedIcon != null)
-                  StoredIcon(storedIcon,
-                      size: 22, fallback: AppIcons.fallbackCategory)
-                else
-                  Icon(icon, size: 20, color: AppTokens.textSecondary),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? scheme.primary : AppTokens.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 账户选择：PickerRow + 底部弹层；沿用原下拉的校验文案。
   Widget _buildAccountPicker({
     required String label,

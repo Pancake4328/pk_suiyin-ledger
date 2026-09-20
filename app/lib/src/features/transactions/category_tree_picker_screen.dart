@@ -3,6 +3,28 @@ import 'package:flutter/material.dart';
 import '../../shared/icons/app_icons.dart';
 import '../categories/categories_controller.dart';
 
+/// 按层级路径取出当前层的节点：
+/// [roots] 是顶级节点列表，[pathIds] 是从顶级到当前层**祖先**的 id 序列。
+/// 路径中任一段不存在（或指向叶节点）时返回空列表。
+List<CategoryNode> categoryLevelAt(
+  List<CategoryNode> roots,
+  List<int> pathIds,
+) {
+  var level = roots;
+  for (final id in pathIds) {
+    CategoryNode? found;
+    for (final node in level) {
+      if (node.category.id == id) {
+        found = node;
+        break;
+      }
+    }
+    if (found == null) return const <CategoryNode>[];
+    level = found.children;
+  }
+  return level;
+}
+
 /// 分类逐级选择页：只显示当前层级，点击「有子级」的分类进入下一层，
 /// 点击「无子级」（末级）分类即选中并返回该分类 id。
 ///
@@ -31,21 +53,7 @@ class _CategoryTreePickerScreenState extends State<CategoryTreePickerScreen> {
   final List<String> _pathNames = <String>[];
 
   /// 当前层的节点列表。
-  List<CategoryNode> get _level {
-    var level = widget.roots;
-    for (final id in _pathIds) {
-      CategoryNode? found;
-      for (final node in level) {
-        if (node.category.id == id) {
-          found = node;
-          break;
-        }
-      }
-      if (found == null) return const <CategoryNode>[];
-      level = found.children;
-    }
-    return level;
-  }
+  List<CategoryNode> get _level => categoryLevelAt(widget.roots, _pathIds);
 
   void _enter(CategoryNode node) {
     setState(() {
