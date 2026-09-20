@@ -27,6 +27,9 @@ class _CategoriesManagementScreenState
     extends ConsumerState<CategoriesManagementScreen> {
   int _typeIndex = 0;
 
+  /// 已展开的分类节点 id（默认不展开：用户需要时手动点开）。
+  final Set<int> _expandedIds = <int>{};
+
   String get _type => _typeIndex == 0 ? 'expense' : 'income';
 
   Widget _buildNewCategory(
@@ -69,19 +72,48 @@ class _CategoriesManagementScreenState
         else
           SoftGroupCard(
             children: [
-              for (final node in typed) ...[
-                _CategoryTile(node: node, controller: controller),
-                for (final child in node.children)
-                  _CategoryTile(
-                    node: CategoryNode(child.category, []),
-                    controller: controller,
-                    indented: true,
-                  ),
-              ],
+              for (final node in typed)
+                ..._buildCategoryRows([node], 0, controller),
             ],
           ),
       ],
     );
+  }
+
+  /// 递归生成分类行；[expandedIds] 中未出现的节点保持折叠。
+  List<Widget> _buildCategoryRows(
+    List<CategoryNode> nodes,
+    int depth,
+    CategoriesController controller,
+  ) {
+    final rows = <Widget>[];
+    for (final node in nodes) {
+      final id = node.category.id;
+      final hasChildren = node.children.isNotEmpty;
+      final expanded = _expandedIds.contains(id);
+      rows.add(
+        _CategoryTile(
+          node: node,
+          controller: controller,
+          depth: depth,
+          expandable: hasChildren,
+          expanded: expanded,
+          onToggle: hasChildren
+              ? () => setState(() {
+                    if (expanded) {
+                      _expandedIds.remove(id);
+                    } else {
+                      _expandedIds.add(id);
+                    }
+                  })
+              : null,
+        ),
+      );
+      if (hasChildren && expanded) {
+        rows.addAll(_buildCategoryRows(node.children, depth + 1, controller));
+      }
+    }
+    return rows;
   }
 }
 
@@ -89,25 +121,56 @@ class _CategoryTile extends ConsumerWidget {
   const _CategoryTile({
     required this.node,
     required this.controller,
-    this.indented = false,
+    this.depth = 0,
+    this.expandable = false,
+    this.expanded = false,
+    this.onToggle,
   });
 
   final CategoryNode node;
   final CategoriesController controller;
-  final bool indented;
+  final int depth;
+  final bool expandable;
+  final bool expanded;
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = node.category;
     final messenger = ScaffoldMessenger.of(context);
     return SoftListTile(
-      leading: StoredIcon(c.icon,
-          size: 20, fallback: AppIcons.fallbackCategory),
+      leading: SizedBox(
+        width: 52,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 26,
+              child: expandable
+                  ? IconButton(
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      tooltip: expanded ? '折叠子分类' : '展开子分类',
+                      icon: Icon(
+                        expanded ? Icons.expand_more : Icons.chevron_right,
+                        size: 20,
+                      ),
+                      onPressed: onToggle,
+                    )
+                  : null,
+            ),
+            StoredIcon(c.icon, size: 20, fallback: AppIcons.fallbackCategory),
+          ],
+        ),
+      ),
       title: '${c.name}（${c.type == 'expense' ? '支出' : '收入'}）',
-      subtitle: c.parentId == null ? null : '子分类',
-      padding: indented
-          ? const EdgeInsets.only(left: 40, right: 16, top: 11, bottom: 11)
-          : const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      subtitle: depth == 0 ? null : '第 ${depth + 1} 级',
+      padding: EdgeInsets.only(
+        left: 16 + 22.0 * (depth > 3 ? 3 : depth),
+        right: 16,
+        top: 11,
+        bottom: 11,
+      ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
