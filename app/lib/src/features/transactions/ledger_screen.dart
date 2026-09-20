@@ -14,6 +14,7 @@ import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import '../../shared/ui/tag_pill.dart';
+import '../../shared/ui/tx_list_tile.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_providers.dart';
@@ -465,9 +466,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           children: [
                             for (final t in byDay[day]!)
-                              SoftListTile(
-                                title: allCategories[t.categoryId] ?? '—',
-                                subtitle:
+                              TxListTile(
+                                fallbackTitle:
+                                    allCategories[t.categoryId] ?? '—',
+                                timeText:
                                     DateFormat('HH:mm').format(t.datetime),
                                 leading: Container(
                                   width: 40,
