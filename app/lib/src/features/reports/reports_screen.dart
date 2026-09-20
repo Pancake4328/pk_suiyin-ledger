@@ -176,6 +176,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
     const granularities = ['week', 'month', 'year', 'custom'];
     return AppScaffold(
+      floatingNav: true,
       title: '洞察-${_currentJournalName(journals, journalController)}',
       actions: [
           PopupMenuButton<String>(

@@ -420,7 +420,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                     message: '点击「记账」开始记录第一笔',
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      12,
+                      2,
+                      12,
+                      16 + AppTokens.navFloatingInset,
+                    ),
                     children: [
                       for (final day in byDay.keys) ...[
                         Padding(

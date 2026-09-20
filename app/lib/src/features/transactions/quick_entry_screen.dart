@@ -534,7 +534,12 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
 
   Widget _buildTypeStep(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + AppTokens.navFloatingInset,
+      ),
       children: [
         for (var i = 0; i < _entryOrder.length; i++) ...[
           _TypeEntryTile(
@@ -577,7 +582,12 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         .map((c) => c.name)
         .firstOrNull;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + AppTokens.navFloatingInset,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -674,7 +684,12 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + AppTokens.navFloatingInset,
+        ),
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
