@@ -138,7 +138,10 @@ class _MainShellState extends ConsumerState<MainShell> {
       child: Scaffold(
         // 二十一期 F1：让页面内容延伸到悬浮胶囊下方（去掉胶囊底下的方形底色）
         extendBody: true,
+        backgroundColor: AppTokens.bg,
         body: SafeArea(
+          // 二十一期热修：底部不内缩，页面内容延伸到悬浮胶囊下方（毛玻璃才有真实背景）
+          bottom: false,
           child: IndexedStack(index: _index, children: pages),
         ),
         bottomNavigationBar: SafeArea(
@@ -147,7 +150,6 @@ class _MainShellState extends ConsumerState<MainShell> {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(28),
-                boxShadow: AppTokens.cardShadow,
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(28),
@@ -166,14 +168,6 @@ class _MainShellState extends ConsumerState<MainShell> {
                       border: Border.all(
                         color: Colors.white
                             .withValues(alpha: AppTokens.navGlassBorderAlpha),
-                      ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white.withValues(alpha: 0.10),
-                          Colors.white.withValues(alpha: 0.0),
-                        ],
                       ),
                     ),
                     child: Row(
