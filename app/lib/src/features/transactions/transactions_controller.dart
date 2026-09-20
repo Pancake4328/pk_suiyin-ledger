@@ -19,6 +19,7 @@ class TransactionBrief {
     required this.note,
     required this.recurrence,
     this.transferPairId,
+    this.balanceAfter,
   });
 
   factory TransactionBrief.fromTransaction(Transaction tx) => TransactionBrief(
@@ -32,6 +33,7 @@ class TransactionBrief {
         note: tx.note,
         transferPairId: tx.transferPairId,
         recurrence: tx.recurrence,
+        balanceAfter: tx.balanceAfter,
       );
 
   final int id;
@@ -44,6 +46,7 @@ class TransactionBrief {
   final String note;
   final String? recurrence;
   final int? transferPairId;
+  final int? balanceAfter;
 }
 
 /// 流水 CRUD。本任务仅实现 expense/income/adjust，转账（transfer）留待 M1.9。
