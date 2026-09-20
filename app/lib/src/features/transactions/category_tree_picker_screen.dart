@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/icons/app_icons.dart';
+import '../../shared/ui/category_name_dialog.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
@@ -85,33 +86,11 @@ class _CategoryTreePickerScreenState
   /// 创建成功后直接选中并返回该分类 id。
   Future<void> _createHere() async {
     final parentId = _pathIds.isEmpty ? null : _pathIds.last;
-    final nameCtrl = TextEditingController();
-    final name = await showDialog<String>(
+    final name = await showCategoryNameDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(parentId == null ? '新建一级分类' : '新建子分类'),
-        content: TextField(
-          controller: nameCtrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: '名称',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
-            child: const Text('创建'),
-          ),
-        ],
-      ),
+      isSubCategory: parentId != null,
     );
-    nameCtrl.dispose();
-    if (name == null || name.isEmpty || !mounted) return;
+    if (name == null || !mounted) return;
 
     final level = _level;
     final type = level.isNotEmpty
