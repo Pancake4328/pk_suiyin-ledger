@@ -153,9 +153,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
+          AppTokens.gapPage,
           12,
-          12,
-          12,
+          AppTokens.gapPage,
           12 + AppTokens.navFloatingInset,
         ),
         children: [

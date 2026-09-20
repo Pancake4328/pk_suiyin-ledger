@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
@@ -33,7 +34,12 @@ class TagsManagementScreen extends ConsumerWidget {
     final controller = ref.read(tagsControllerProvider.notifier);
     if (tags.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.gapPage,
+          12,
+          AppTokens.gapPage,
+          12,
+        ),
         children: [
           _buildNewTag(context, controller),
           const SizedBox(height: 24),
@@ -50,7 +56,12 @@ class TagsManagementScreen extends ConsumerWidget {
       groups.putIfAbsent(key, () => []).add(tag);
     }
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(
+        AppTokens.gapPage,
+        12,
+        AppTokens.gapPage,
+        12,
+      ),
       children: [
         _buildNewTag(context, controller),
         for (final entry in groups.entries)

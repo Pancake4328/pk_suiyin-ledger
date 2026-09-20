@@ -30,14 +30,6 @@ class _CategoriesManagementScreenState
   /// 已展开的分类节点 id（默认不展开：用户需要时手动点开）。
   final Set<int> _expandedIds = <int>{};
 
-  /// 收集一棵分类树中的全部节点 id（用于「全部展开」）。
-  void _collectIds(List<CategoryNode> nodes, Set<int> out) {
-    for (final node in nodes) {
-      out.add(node.category.id);
-      _collectIds(node.children, out);
-    }
-  }
-
   String get _type => _typeIndex == 0 ? 'expense' : 'income';
 
   Widget _buildNewCategory(
@@ -62,7 +54,12 @@ class _CategoriesManagementScreenState
     final controller = ref.read(categoriesControllerProvider.notifier);
     final typed = nodes.where((n) => n.category.type == _type).toList();
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(
+        AppTokens.gapPage,
+        12,
+        AppTokens.gapPage,
+        12,
+      ),
       children: [
         _buildNewCategory(context, controller),
         const SizedBox(height: 8),
@@ -73,25 +70,6 @@ class _CategoriesManagementScreenState
             _typeIndex = i;
             _expandedIds.clear();
           }),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: () => setState(() {
-              if (_expandedIds.isEmpty) {
-                final all = <int>{};
-                _collectIds(typed, all);
-                _expandedIds.addAll(all);
-              } else {
-                _expandedIds.clear();
-              }
-            }),
-            icon: Icon(
-              _expandedIds.isEmpty ? Icons.unfold_more : Icons.unfold_less,
-              size: 18,
-            ),
-            label: Text(_expandedIds.isEmpty ? '全部展开' : '全部折叠'),
-          ),
         ),
         const SizedBox(height: 12),
         if (typed.isEmpty)
