@@ -232,16 +232,24 @@ class _CategoryTile extends ConsumerWidget {
                 context: context,
                 builder: (ctx) => AlertDialog(
                   title: const Text('删除分类'),
-                  content: Text(c.parentId == null
-                      ? '删除「${c.name}」后其子分类将提升为顶级分类，确定？'
-                      : '确定删除「${c.name}」？'),
+                  content: Text(
+                    node.children.isEmpty
+                        ? '确定删除「${c.name}」？'
+                        : '该分类下有 ${node.children.length} 个子分类，请先处理子分类后再删除。',
+                  ),
                   actions: [
                     TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('取消')),
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('取消'),
+                    ),
                     FilledButton(
-                        onPressed: () => Navigator.of(ctx).pop(true),
-                        child: const Text('删除')),
+                      onPressed: node.children.isEmpty
+                          ? () async {
+                              Navigator.of(ctx).pop(true);
+                            }
+                          : null,
+                      child: const Text('删除'),
+                    ),
                   ],
                 ),
               );

@@ -164,7 +164,21 @@ void main() {
       expect(row.parentId, isNull);
     });
 
-    test('删除父分类 → 子分类上移为顶级（parentId null）', () async {
+    test('删除无子分类的分类成功', () async {
+      await register();
+      await categories.ensureSeeded();
+
+      final traffic = await findCategory('交通');
+
+      await categories.delete(traffic.id);
+
+      final after = await db.select(db.categories).get();
+      expect(after.where((c) => c.id == traffic.id).isEmpty, isTrue);
+      await categories.load();
+      expect(categories.state, hasLength(8));
+    });
+
+    test('删除有子分类的分类 → 抛错且不删除', () async {
       await register();
       await categories.ensureSeeded();
 
@@ -177,16 +191,32 @@ void main() {
       );
       expect(breakfast.parentId, food.id);
 
-      await categories.delete(food.id);
+      final childCountBefore = (await db.select(db.categories).get()).length;
+      await expectLater(
+        categories.delete(food.id),
+        throwsA(isA<StateError>()),
+      );
+      final after = await db.select(db.categories).get();
+      expect(after.length, childCountBefore, reason: '分类数量不应变化');
+      expect(after.where((c) => c.id == food.id).isNotEmpty, isTrue,
+          reason: '父分类应仍然存在');
+    });
 
-      final row = await (db.select(db.categories)
-            ..where((t) => t.id.equals(breakfast.id)))
-          .getSingle();
-      expect(row.parentId, isNull);
-      await categories.load();
-      final roots = categories.state;
-      expect(roots, hasLength(9));
-      expect(roots.expand((n) => n.children), isEmpty);
+    test('删除子分类成功（无子级）', () async {
+      await register();
+      await categories.ensureSeeded();
+
+      final food = await findCategory('餐饮');
+      final breakfast = await categories.create(
+        journalId: journalId,
+        parentId: food.id,
+        name: '早餐',
+        type: 'expense',
+      );
+
+      await categories.delete(breakfast.id);
+      final after = await db.select(db.categories).get();
+      expect(after.where((c) => c.id == breakfast.id).isEmpty, isTrue);
     });
   });
 
