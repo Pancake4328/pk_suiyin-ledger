@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../app_theme.dart';
+import 'amount_text.dart';
 import 'soft_list_tile.dart';
 
 /// 流水行（账单页 / 分类流水页 / 账户详情页共用）。
@@ -69,6 +71,53 @@ class TxListTile extends StatelessWidget {
       trailingText: amountText,
       trailingTextColor: trailingTextColor,
       onTap: onTap,
+    );
+  }
+}
+
+/// 流水行右侧两行尾部：上行金额，下行「账户名 + 该笔发生后余额」。
+/// 结构与账单页完全一致（抽出时保持原 ConstrainedBox/AmountText/字号/颜色/间距不变）。
+class TxTrailingAmount extends StatelessWidget {
+  const TxTrailingAmount({
+    super.key,
+    required this.amountText,
+    required this.subText,
+    required this.amountColor,
+  });
+
+  /// 已含正负号口径
+  final String amountText;
+
+  /// 例：'微信 ¥-591.62'
+  final String subText;
+
+  final Color amountColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 132),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          AmountText(
+            amountText,
+            size: AmountSize.body,
+            color: amountColor,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.5,
+              color: AppTokens.textTertiary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
