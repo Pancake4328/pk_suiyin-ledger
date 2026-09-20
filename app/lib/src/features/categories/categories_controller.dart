@@ -162,6 +162,19 @@ class CategoriesController extends Notifier<List<CategoryNode>> {
     await load();
   }
 
+  /// 在同一父级内按新顺序重排子分类（拖拽排序后调用）：
+  /// 把 [parentId] 下全部子分类的 sort 依 [orderedIds] 的顺序写成 0..n-1。
+  Future<void> reorderSiblings(int? parentId, List<int> orderedIds) async {
+    await _db.transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await (_db.update(_db.categories)
+              ..where((t) => t.id.equals(orderedIds[i])))
+            .write(CategoriesCompanion(sort: Value(i)));
+      }
+    });
+    await load();
+  }
+
   Future<Category> _requireParent(int parentId) async {
     final parent = await (_db.select(_db.categories)
           ..where((t) => t.id.equals(parentId)))
