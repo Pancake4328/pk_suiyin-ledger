@@ -96,8 +96,8 @@ class TransferService {
             updatedAt: now,
             version: const Value(1),
           ));
-      await recalcAccountBalance(db, fromAccountId);
-      await recalcAccountBalance(db, toAccountId);
+      await recalcAccountBalances(db, fromAccountId);
+      await recalcAccountBalances(db, toAccountId);
     });
     return pairId;
   }
@@ -115,7 +115,7 @@ class TransferService {
         accountIds.add(row.accountId);
       }
       for (final accountId in accountIds) {
-        await recalcAccountBalance(db, accountId);
+        await recalcAccountBalances(db, accountId);
       }
     });
   }

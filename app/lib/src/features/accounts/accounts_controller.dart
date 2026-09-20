@@ -192,7 +192,7 @@ await load();
 
   /// 统一更新余额：初值 + 流水差额（M1.6 第 1 步实现的公共函数，流水模块增删改后亦调用）。
   Future<int> recalcBalance(int accountId) =>
-      recalcAccountBalance(_db, accountId);
+      recalcAccountBalances(_db, accountId);
 
   /// 脱敏展示卡号：cardNoEnc 空 → ''；否则解密后 maskCard。
   String displayCardNo(Account account) {

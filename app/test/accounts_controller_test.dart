@@ -140,7 +140,7 @@ void main() {
       final account = await createAccount(initialBalance: 30000);
       await insertTx(account.id, type: 'expense', amount: 3500);
 
-      final balance = await recalcAccountBalance(db, account.id);
+      final balance = await recalcAccountBalances(db, account.id);
       expect(balance, 26500);
 
       final row = await (db.select(db.accounts)
@@ -160,7 +160,7 @@ void main() {
       await insertTx(account.id, type: 'adjust', amount: -500);
 
       // init + income - expense - transfer_out + transfer_in + adjust
-      final balance = await recalcAccountBalance(db, account.id);
+      final balance = await recalcAccountBalances(db, account.id);
       expect(balance, 50000 + 12000 - 3000 - 8000 + 1000 - 500);
     });
 

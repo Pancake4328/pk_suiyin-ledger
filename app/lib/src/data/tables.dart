@@ -75,6 +75,11 @@ class Transactions extends Table {
   DateTimeColumn get updatedAt => dateTime()();
   IntColumn get version => integer().withDefault(const Constant(1))();
 
+  /// 该笔流水发生**之后**的账户余额（分）。二十期余额落库冗余列：
+  /// 由余额维护入口（balance_calculator 的 recomputeRunningBalances）写入。
+  /// 可空仅为兼容迁移期，业务上应有值（由 verifyRunningBalances 校验）。
+  IntColumn get balanceAfter => integer().nullable()();
+
   @override
   List<Set<Column>> get uniqueKeys => [];
 }
