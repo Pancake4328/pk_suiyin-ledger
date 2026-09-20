@@ -10,6 +10,7 @@ import '../auth/auth_providers.dart';
 import '../categories/categories_management_screen.dart';
 import '../tags/tags_management_screen.dart';
 import 'recurrence_management_screen.dart';
+import 'balance_check_screen.dart';
 import 'wipe_service.dart';
 import 'backup_page.dart';
 import 'about_screen.dart';
@@ -209,6 +210,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const RecurrenceManagementScreen(),
+                  ),
+                ),
+              ),
+              SoftListTile(
+                title: '余额体检',
+                subtitle: '校验逐笔余额与账户余额是否一致，可一键修复',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const BalanceCheckScreen(),
                   ),
                 ),
               ),

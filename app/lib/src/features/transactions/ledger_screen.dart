@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
-import '../../data/running_balance.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
@@ -68,12 +67,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   int? _filterTagId;
   Set<int> _filterTxIds = const {};
-
-  /// 逐笔余额：键=流水 id，值=该笔发生后的账户余额（分）。
-  Map<int, int> _runningBalances = const {};
-
-  /// 用于判断是否需要重算逐笔余额（流水集合或账户余额变化时重算）。
-  int _runningSignature = 0;
 
   Future<void> _pickMonth() async {
     final now = DateTime.now();
@@ -168,19 +161,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final journals = ref.watch(journalsControllerProvider);
     final journalCtrl = ref.read(journalsControllerProvider.notifier);
     final transactions = ref.watch(transactionsControllerProvider);
-    final accounts = ref.watch(accountsControllerProvider);
-
-    // 流水集合或账户余额发生变化时，重算逐笔余额（编辑/删除/新增后自动刷新）。
-    final runningSig = Object.hash(
-      transactions.length,
-      transactions.fold<int>(0, (s, t) => s + t.id),
-      accounts.length,
-      accounts.fold<int>(0, (s, a) => s + a.balance),
-    );
-    if (runningSig != _runningSignature) {
-      _runningSignature = runningSig;
-      Future.microtask(_refreshRunningBalances);
-    }
     final categoryNodes = ref.watch(categoriesControllerProvider);
 
     final journalName = journals.isEmpty
@@ -515,7 +495,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${_accountNameOf(t.accountId)} ${formatFen(_runningBalanceOf(t.id, t.accountId))}',
+                                        '${_accountNameOf(t.accountId)} ${_balanceAfterText(t.balanceAfter)}',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
@@ -552,45 +532,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         '';
   }
 
-  /// 账户当前余额（分）；找不到账户返回 0。
-  int _accountBalanceOf(int accountId) {
-    final accounts = ref.watch(accountsControllerProvider);
-    for (final a in accounts) {
-      if (a.id == accountId) return a.balance;
-    }
-    return 0;
-  }
-
-  /// 重算逐笔余额（账户维度：以「最新一笔 == 账户当前余额」为锚点回推）。
-  Future<void> _refreshRunningBalances() async {
-    final db = ref.read(databaseProvider);
-    final rows = await db.select(db.transactions).get();
-    final accounts = ref.read(accountsControllerProvider);
-
-    final byAccount = <int, List<BalanceRow>>{};
-    for (final t in rows) {
-      (byAccount[t.accountId] ??= <BalanceRow>[]).add(
-        BalanceRow(
-          id: t.id,
-          datetime: t.datetime,
-          type: t.type,
-          amount: t.amount,
-        ),
-      );
-    }
-
-    final result = runningBalancesForAccounts(
-      rowsByAccount: byAccount,
-      currentBalanceByAccount: {for (final a in accounts) a.id: a.balance},
-    );
-
-    if (!mounted) return;
-    setState(() => _runningBalances = result);
-  }
-
-  /// 某笔流水发生后的余额（分）；缺失时回退为账户当前余额。
-  int _runningBalanceOf(int txId, int accountId) =>
-      _runningBalances[txId] ?? _accountBalanceOf(accountId);
+  /// 该笔发生后的余额文案：直接读数据库冗余列 balance_after（二十期余额落库）。
+  /// 缺值时显示占位文案，**不猜数字**。
+  String _balanceAfterText(int? balanceAfter) =>
+      balanceAfter == null ? '余额待重算' : formatFen(balanceAfter);
 
   /// 某条预算在当月已用：整体预算（categoryId 空）=当月全部支出；分类预算=该分类当月支出。
   int _budgetUsed(BudgetBrief b) {
