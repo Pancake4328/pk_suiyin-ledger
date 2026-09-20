@@ -579,14 +579,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       );
     }
 
-    final result = <int, int>{};
-    for (final a in accounts) {
-      final list = byAccount[a.id];
-      if (list == null || list.isEmpty) continue;
-      result.addAll(
-        runningBalancesAfter(list, currentBalance: a.balance),
-      );
-    }
+    final result = runningBalancesForAccounts(
+      rowsByAccount: byAccount,
+      currentBalanceByAccount: {for (final a in accounts) a.id: a.balance},
+    );
 
     if (!mounted) return;
     setState(() => _runningBalances = result);

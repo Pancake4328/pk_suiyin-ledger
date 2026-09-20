@@ -67,4 +67,82 @@ void main() {
       expect(m2[2], m[2]);
     });
   });
+
+  group('runningBalancesForAccounts（多账户聚合）', () {
+    test('各账户相互隔离，且各账户最新一笔 == 该账户当前余额', () {
+      final rowsByAccount = <int, List<BalanceRow>>{
+        1: [
+          BalanceRow(id: 11, datetime: DateTime(2026, 1, 2), type: 'expense', amount: 100),
+          BalanceRow(id: 12, datetime: DateTime(2026, 1, 3), type: 'expense', amount: 200),
+        ],
+        2: [
+          BalanceRow(id: 21, datetime: DateTime(2026, 1, 2), type: 'income', amount: 500),
+        ],
+      };
+      final m = runningBalancesForAccounts(
+        rowsByAccount: rowsByAccount,
+        currentBalanceByAccount: const {1: 700, 2: 1500},
+      );
+      expect(m[12], 700); // 账户1 最新一笔
+      expect(m[11], 900); // 账户1 较早一笔
+      expect(m[21], 1500); // 账户2 最新一笔
+    });
+
+    test('缺失当前余额的账户被跳过', () {
+      final m = runningBalancesForAccounts(
+        rowsByAccount: {
+          1: [BalanceRow(id: 11, datetime: DateTime(2026, 1, 2), type: 'expense', amount: 100)],
+        },
+        currentBalanceByAccount: const {},
+      );
+      expect(m, isEmpty);
+    });
+
+    test('编辑最新一笔：该笔之前各笔余额保持不变（核心诉求）', () {
+      List<BalanceRow> rows({required int thirdAmount}) => [
+            BalanceRow(id: 1, datetime: DateTime(2026, 1, 1), type: 'expense', amount: 100),
+            BalanceRow(id: 2, datetime: DateTime(2026, 1, 2), type: 'expense', amount: 200),
+            BalanceRow(id: 3, datetime: DateTime(2026, 1, 3), type: 'expense', amount: thirdAmount),
+          ];
+
+      // 初始：账户初始余额 1000，三笔支出 100/200/300 → 当前余额 400
+      final before = runningBalancesForAccounts(
+        rowsByAccount: {1: rows(thirdAmount: 300)},
+        currentBalanceByAccount: const {1: 400},
+      );
+      expect(before[3], 400);
+      expect(before[2], 700);
+      expect(before[1], 900);
+
+      // 编辑第三笔 300 → 500，账户当前余额随之变为 200
+      final after = runningBalancesForAccounts(
+        rowsByAccount: {1: rows(thirdAmount: 500)},
+        currentBalanceByAccount: const {1: 200},
+      );
+      expect(after[3], 200, reason: '被编辑的那笔显示新余额');
+      expect(after[2], 700, reason: '其之前各笔保持不变');
+      expect(after[1], 900, reason: '其之前各笔保持不变');
+    });
+
+    test('编辑最早一笔：其后各笔余额随之变化', () {
+      List<BalanceRow> rows({required int firstAmount}) => [
+            BalanceRow(id: 1, datetime: DateTime(2026, 1, 1), type: 'expense', amount: firstAmount),
+            BalanceRow(id: 2, datetime: DateTime(2026, 1, 2), type: 'expense', amount: 200),
+          ];
+
+      final before = runningBalancesForAccounts(
+        rowsByAccount: {1: rows(firstAmount: 100)},
+        currentBalanceByAccount: const {1: 700},
+      );
+      expect(before[2], 700);
+      expect(before[1], 900);
+
+      final after = runningBalancesForAccounts(
+        rowsByAccount: {1: rows(firstAmount: 400)},
+        currentBalanceByAccount: const {1: 400},
+      );
+      expect(after[2], 400, reason: '更晚一笔的余额随其他笔变化而变化');
+      expect(after[1], 600);
+    });
+  });
 }

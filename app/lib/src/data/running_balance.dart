@@ -63,3 +63,24 @@ Map<int, int> runningBalancesAfter(
   }
   return result;
 }
+
+/// 多账户版本：把「按账户分组的流水」+「各账户当前余额」汇总为
+/// 一张「流水 id → 该笔发生后余额（分）」的总表。
+///
+/// [rowsByAccount] 的键是账户 id，值是该账户的**全部**流水（顺序不限）；
+/// [currentBalanceByAccount] 是账户 id → 当前余额（分）。
+/// 缺失当前余额的账户会被跳过（其流水在结果中无对应项）。
+Map<int, int> runningBalancesForAccounts({
+  required Map<int, List<BalanceRow>> rowsByAccount,
+  required Map<int, int> currentBalanceByAccount,
+}) {
+  final result = <int, int>{};
+  for (final entry in rowsByAccount.entries) {
+    final balance = currentBalanceByAccount[entry.key];
+    if (balance == null || entry.value.isEmpty) continue;
+    result.addAll(
+      runningBalancesAfter(entry.value, currentBalance: balance),
+    );
+  }
+  return result;
+}
