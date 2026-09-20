@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'testing_connection_io.dart'
     if (dart.library.html) 'testing_connection_stub.dart';
+import 'balance_calculator.dart';
 import 'tables.dart';
 
 part 'database.g.dart';
@@ -16,7 +17,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(testingConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -55,6 +56,19 @@ FROM attachments_old''');
             await migrator.database.customStatement(
                 "ALTER TABLE budgets ADD COLUMN end_date TEXT;");
             await migrator.createTable(budgetCategories);
+          }
+          if (from < 6) {
+            // 二十期：流水表新增「该笔发生后的余额」冗余列；
+            // 数据回填在 beforeOpen 中执行（见 backfillRunningBalances）。
+            await migrator.database.customStatement(
+                'ALTER TABLE transactions ADD COLUMN balance_after INTEGER;');
+          }
+        },
+        beforeOpen: (details) async {
+          // 二十期：余额落库。仅在本次是「升级打开」时回填一次
+          // （幂等：recomputeRunningBalances 只写与期望值不同的行）。
+          if (details.hadUpgrade) {
+            await backfillRunningBalances(this);
           }
         },
       );

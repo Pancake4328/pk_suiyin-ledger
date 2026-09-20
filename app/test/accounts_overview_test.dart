@@ -92,7 +92,7 @@ void main() {
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
         ));
-    await recalcAccountBalance(db, accountId);
+    await recalcAccountBalances(db, accountId);
   }
 
   Future<void> setActive(int accountId, bool active) async {

@@ -2695,6 +2695,17 @@ class $TransactionsTable extends Transactions
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _balanceAfterMeta = const VerificationMeta(
+    'balanceAfter',
+  );
+  @override
+  late final GeneratedColumn<int> balanceAfter = GeneratedColumn<int>(
+    'balance_after',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2710,6 +2721,7 @@ class $TransactionsTable extends Transactions
     createdAt,
     updatedAt,
     version,
+    balanceAfter,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2815,6 +2827,15 @@ class $TransactionsTable extends Transactions
         version.isAcceptableOrUnknown(data['version']!, _versionMeta),
       );
     }
+    if (data.containsKey('balance_after')) {
+      context.handle(
+        _balanceAfterMeta,
+        balanceAfter.isAcceptableOrUnknown(
+          data['balance_after']!,
+          _balanceAfterMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2876,6 +2897,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.int,
         data['${effectivePrefix}version'],
       )!,
+      balanceAfter: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}balance_after'],
+      ),
     );
   }
 
@@ -2899,6 +2924,11 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final DateTime createdAt;
   final DateTime updatedAt;
   final int version;
+
+  /// 该笔流水发生**之后**的账户余额（分）。二十期余额落库冗余列：
+  /// 由余额维护入口（balance_calculator 的 recomputeRunningBalances）写入。
+  /// 可空仅为兼容迁移期，业务上应有值（由 verifyRunningBalances 校验）。
+  final int? balanceAfter;
   const Transaction({
     required this.id,
     required this.journalId,
@@ -2913,6 +2943,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     required this.createdAt,
     required this.updatedAt,
     required this.version,
+    this.balanceAfter,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2936,6 +2967,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['version'] = Variable<int>(version);
+    if (!nullToAbsent || balanceAfter != null) {
+      map['balance_after'] = Variable<int>(balanceAfter);
+    }
     return map;
   }
 
@@ -2960,6 +2994,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       version: Value(version),
+      balanceAfter: balanceAfter == null && nullToAbsent
+          ? const Value.absent()
+          : Value(balanceAfter),
     );
   }
 
@@ -2982,6 +3019,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       version: serializer.fromJson<int>(json['version']),
+      balanceAfter: serializer.fromJson<int?>(json['balanceAfter']),
     );
   }
   @override
@@ -3001,6 +3039,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'version': serializer.toJson<int>(version),
+      'balanceAfter': serializer.toJson<int?>(balanceAfter),
     };
   }
 
@@ -3018,6 +3057,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     DateTime? createdAt,
     DateTime? updatedAt,
     int? version,
+    Value<int?> balanceAfter = const Value.absent(),
   }) => Transaction(
     id: id ?? this.id,
     journalId: journalId ?? this.journalId,
@@ -3034,6 +3074,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     version: version ?? this.version,
+    balanceAfter: balanceAfter.present ? balanceAfter.value : this.balanceAfter,
   );
   Transaction copyWithCompanion(TransactionsCompanion data) {
     return Transaction(
@@ -3056,6 +3097,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       version: data.version.present ? data.version.value : this.version,
+      balanceAfter: data.balanceAfter.present
+          ? data.balanceAfter.value
+          : this.balanceAfter,
     );
   }
 
@@ -3074,7 +3118,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('recurrence: $recurrence, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('version: $version')
+          ..write('version: $version, ')
+          ..write('balanceAfter: $balanceAfter')
           ..write(')'))
         .toString();
   }
@@ -3094,6 +3139,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     createdAt,
     updatedAt,
     version,
+    balanceAfter,
   );
   @override
   bool operator ==(Object other) =>
@@ -3111,7 +3157,8 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.recurrence == this.recurrence &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.version == this.version);
+          other.version == this.version &&
+          other.balanceAfter == this.balanceAfter);
 }
 
 class TransactionsCompanion extends UpdateCompanion<Transaction> {
@@ -3128,6 +3175,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> version;
+  final Value<int?> balanceAfter;
   const TransactionsCompanion({
     this.id = const Value.absent(),
     this.journalId = const Value.absent(),
@@ -3142,6 +3190,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.version = const Value.absent(),
+    this.balanceAfter = const Value.absent(),
   });
   TransactionsCompanion.insert({
     this.id = const Value.absent(),
@@ -3157,6 +3206,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     required DateTime createdAt,
     required DateTime updatedAt,
     this.version = const Value.absent(),
+    this.balanceAfter = const Value.absent(),
   }) : journalId = Value(journalId),
        accountId = Value(accountId),
        type = Value(type),
@@ -3178,6 +3228,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? version,
+    Expression<int>? balanceAfter,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3193,6 +3244,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (version != null) 'version': version,
+      if (balanceAfter != null) 'balance_after': balanceAfter,
     });
   }
 
@@ -3210,6 +3262,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? version,
+    Value<int?>? balanceAfter,
   }) {
     return TransactionsCompanion(
       id: id ?? this.id,
@@ -3225,6 +3278,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       version: version ?? this.version,
+      balanceAfter: balanceAfter ?? this.balanceAfter,
     );
   }
 
@@ -3270,6 +3324,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (version.present) {
       map['version'] = Variable<int>(version.value);
     }
+    if (balanceAfter.present) {
+      map['balance_after'] = Variable<int>(balanceAfter.value);
+    }
     return map;
   }
 
@@ -3288,7 +3345,8 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('recurrence: $recurrence, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('version: $version')
+          ..write('version: $version, ')
+          ..write('balanceAfter: $balanceAfter')
           ..write(')'))
         .toString();
   }
@@ -5687,8 +5745,10 @@ class $$UsersTableTableManager
               ),
           withReferenceMapper: (p0) => p0
               .map(
-                (e) =>
-                    (e.readTable(table), $$UsersTableReferences(db, table, e)),
+                (e) => (
+                  e.readTable<$UsersTable, User>(table),
+                  $$UsersTableReferences(db, table, e),
+                ),
               )
               .toList(),
           prefetchHooksCallback:
@@ -6504,7 +6564,7 @@ class $$JournalsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$JournalsTable, Journal>(table),
                   $$JournalsTableReferences(db, table, e),
                 ),
               )
@@ -7024,7 +7084,7 @@ class $$JournalMembersTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$JournalMembersTable, JournalMember>(table),
                   $$JournalMembersTableReferences(db, table, e),
                 ),
               )
@@ -7599,7 +7659,7 @@ class $$AccountsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$AccountsTable, Account>(table),
                   $$AccountsTableReferences(db, table, e),
                 ),
               )
@@ -8141,7 +8201,7 @@ class $$CategoriesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$CategoriesTable, Category>(table),
                   $$CategoriesTableReferences(db, table, e),
                 ),
               )
@@ -8448,8 +8508,10 @@ class $$TagsTableTableManager
           }) => TagsCompanion.insert(id: id, name: name, color: color),
           withReferenceMapper: (p0) => p0
               .map(
-                (e) =>
-                    (e.readTable(table), $$TagsTableReferences(db, table, e)),
+                (e) => (
+                  e.readTable<$TagsTable, Tag>(table),
+                  $$TagsTableReferences(db, table, e),
+                ),
               )
               .toList(),
           prefetchHooksCallback: ({txTagsRefs = false}) {
@@ -8508,6 +8570,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<int> version,
+      Value<int?> balanceAfter,
     });
 typedef $$TransactionsTableUpdateCompanionBuilder =
     TransactionsCompanion Function({
@@ -8524,6 +8587,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<int> version,
+      Value<int?> balanceAfter,
     });
 
 final class $$TransactionsTableReferences
@@ -8675,6 +8739,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<int> get version => $composableBuilder(
     column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get balanceAfter => $composableBuilder(
+    column: $table.balanceAfter,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8857,6 +8926,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get balanceAfter => $composableBuilder(
+    column: $table.balanceAfter,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$JournalsTableOrderingComposer get journalId {
     final $$JournalsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8969,6 +9043,11 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<int> get version =>
       $composableBuilder(column: $table.version, builder: (column) => column);
+
+  GeneratedColumn<int> get balanceAfter => $composableBuilder(
+    column: $table.balanceAfter,
+    builder: (column) => column,
+  );
 
   $$JournalsTableAnnotationComposer get journalId {
     final $$JournalsTableAnnotationComposer composer = $composerBuilder(
@@ -9137,6 +9216,7 @@ class $$TransactionsTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> version = const Value.absent(),
+                Value<int?> balanceAfter = const Value.absent(),
               }) => TransactionsCompanion(
                 id: id,
                 journalId: journalId,
@@ -9151,6 +9231,7 @@ class $$TransactionsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 version: version,
+                balanceAfter: balanceAfter,
               ),
           createCompanionCallback:
               ({
@@ -9167,6 +9248,7 @@ class $$TransactionsTableTableManager
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> version = const Value.absent(),
+                Value<int?> balanceAfter = const Value.absent(),
               }) => TransactionsCompanion.insert(
                 id: id,
                 journalId: journalId,
@@ -9181,11 +9263,12 @@ class $$TransactionsTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 version: version,
+                balanceAfter: balanceAfter,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$TransactionsTable, Transaction>(table),
                   $$TransactionsTableReferences(db, table, e),
                 ),
               )
@@ -9597,8 +9680,10 @@ class $$TxTagsTableTableManager
           }) => TxTagsCompanion.insert(id: id, txId: txId, tagId: tagId),
           withReferenceMapper: (p0) => p0
               .map(
-                (e) =>
-                    (e.readTable(table), $$TxTagsTableReferences(db, table, e)),
+                (e) => (
+                  e.readTable<$TxTagsTable, TxTag>(table),
+                  $$TxTagsTableReferences(db, table, e),
+                ),
               )
               .toList(),
           prefetchHooksCallback: ({txId = false, tagId = false}) {
@@ -9975,7 +10060,7 @@ class $$AttachmentsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$AttachmentsTable, Attachment>(table),
                   $$AttachmentsTableReferences(db, table, e),
                 ),
               )
@@ -10413,7 +10498,7 @@ class $$BudgetsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$BudgetsTable, Budget>(table),
                   $$BudgetsTableReferences(db, table, e),
                 ),
               )
@@ -10789,7 +10874,7 @@ class $$BudgetCategoriesTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable(table),
+                  e.readTable<$BudgetCategoriesTable, BudgetCategory>(table),
                   $$BudgetCategoriesTableReferences(db, table, e),
                 ),
               )
@@ -11237,8 +11322,10 @@ class $$GoalsTableTableManager
               ),
           withReferenceMapper: (p0) => p0
               .map(
-                (e) =>
-                    (e.readTable(table), $$GoalsTableReferences(db, table, e)),
+                (e) => (
+                  e.readTable<$GoalsTable, Goal>(table),
+                  $$GoalsTableReferences(db, table, e),
+                ),
               )
               .toList(),
           prefetchHooksCallback: ({journalId = false, accountId = false}) {

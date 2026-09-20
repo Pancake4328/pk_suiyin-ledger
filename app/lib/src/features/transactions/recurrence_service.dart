@@ -248,7 +248,7 @@ class RecurrenceService {
       throw StateError('该流水不是周期生成的记录');
     }
     await (db.delete(db.transactions)..where((t) => t.id.equals(txId))).go();
-    await recalcAccountBalance(db, tx.accountId);
+    await recalcAccountBalances(db, tx.accountId);
   }
 
   /// 按源流水复制一条到 [next]（内部方法；generateNext 亦调用它）。
@@ -283,7 +283,7 @@ class RecurrenceService {
               version: const Value(1),
             ),
           );
-      await recalcAccountBalance(db, tx.accountId);
+      await recalcAccountBalances(db, tx.accountId);
       created = await (db.select(db.transactions)
             ..where((t) => t.id.equals(id)))
           .getSingle();

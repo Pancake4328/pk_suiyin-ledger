@@ -304,7 +304,7 @@ class CsvImporter {
     }
 
     for (final accountId in affectedAccountIds) {
-      await recalcAccountBalance(db, accountId);
+      await recalcAccountBalances(db, accountId);
     }
     return result;
   }
