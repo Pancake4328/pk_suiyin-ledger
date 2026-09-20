@@ -18,6 +18,10 @@ class AppTokens {
   static const double navGlassBlurSigma = 16;
   static const double navGlassBorderAlpha = 0.22;
 
+  /// 悬浮底栏留白：页面内容底部需预留的高度（胶囊 64 + 上下间距），
+  /// 使内容可滚到悬浮胶囊下方而不被遮挡（二十一期 F1）。
+  static const double navFloatingInset = 88;
+
   // —— 圆角 ——
   static const double radiusCard = 20;
   static const double radiusControl = 14;
