@@ -255,6 +255,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ),
       ),
     );
+    _amountFocus.unfocus();
     nameCtrl.dispose();
     if (created == null || created.isEmpty || !mounted) return;
     try {
@@ -292,6 +293,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       context: context,
       builder: (_) => TagEditDialog(controller: controller),
     );
+    _amountFocus.unfocus();
     if (!mounted) return;
     final created = ref
         .read(tagsControllerProvider)
@@ -666,6 +668,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                       ),
                   ],
                 );
+                _amountFocus.unfocus();
                 if (picked == null) return;
                 field.didChange(picked);
                 onChanged(picked);
@@ -755,6 +758,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                       firstDate: DateTime(2020),
                       lastDate: DateTime(2100),
                     );
+                    _amountFocus.unfocus();
                     if (picked != null && mounted) {
                       setState(() {
                         _selectedDate = DateTime(
@@ -796,6 +800,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                         child: child!,
                       ),
                     );
+                    _amountFocus.unfocus();
                     if (picked != null && mounted) {
                       setState(() {
                         _selectedDate = DateTime(
