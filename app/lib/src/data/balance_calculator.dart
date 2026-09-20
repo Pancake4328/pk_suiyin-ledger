@@ -14,7 +14,7 @@ import 'running_balance.dart';
 /// 转账约定：一笔转账产生两条 type='transfer' 的流水，转出账户那条记
 /// `type='transfer_out'`，转入账户那条记 `type='transfer_in'`（M1.9 按此实现；
 /// 若 M1.9 改为其他约定，需同步本函数）。
-Future<int> recalcAccountBalance(AppDatabase db, int accountId) async {
+Future<int> _recomputeAccountBalance(AppDatabase db, int accountId) async {
   final rows = await (db.select(db.transactions)
         ..where((t) => t.accountId.equals(accountId)))
       .get();
@@ -46,6 +46,27 @@ Future<int> recalcAccountBalance(AppDatabase db, int accountId) async {
         .write(AccountsCompanion(balance: Value(balance)));
   });
   return balance;
+}
+
+/// **唯一的余额维护入口（二十期）**：在同一事务内
+/// ① 重算账户余额（Accounts.balance）② 重算该账户的逐笔余额（Transactions.balance_after）。
+///
+/// [fromTransactionId] 仅作为逐笔重算的增量起点（可选优化）；
+/// 无论是否给出，写入都只在「与期望值不同」时发生，因此开销与受影响行数成正比。
+Future<int> recalcAccountBalances(
+  AppDatabase db,
+  int accountId, {
+  int? fromTransactionId,
+}) async {
+  return db.transaction(() async {
+    final balance = await _recomputeAccountBalance(db, accountId);
+    await recomputeRunningBalances(
+      db,
+      accountId,
+      fromTransactionId: fromTransactionId,
+    );
+    return balance;
+  });
 }
 
 /// 重算某账户的「逐笔余额」并写入 transactions.balance_after（二十期）。

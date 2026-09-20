@@ -56,7 +56,7 @@ void main() {
           createdAt: dt,
           updatedAt: dt,
         ));
-    await recalcAccountBalance(db, accountId);
+    await recalcAccountBalances(db, accountId);
   }
 
   test('deltaOf 与 balance_calculator 口径一致', () {

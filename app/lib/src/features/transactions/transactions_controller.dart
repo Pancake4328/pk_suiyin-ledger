@@ -117,7 +117,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
       if (tagIds != null && tagIds.isNotEmpty) {
         await _insertTxTags(id, tagIds);
       }
-      await recalcAccountBalance(_db, accountId);
+      await recalcAccountBalances(_db, accountId);
       created = await (_db.select(_db.transactions)
             ..where((t) => t.id.equals(id)))
           .getSingle();
@@ -168,9 +168,9 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
         await _insertTxTags(id, tagIds);
       }
       final newAccountId = accountId ?? tx.accountId;
-      await recalcAccountBalance(_db, newAccountId);
+      await recalcAccountBalances(_db, newAccountId);
       if (newAccountId != tx.accountId) {
-        await recalcAccountBalance(_db, tx.accountId);
+        await recalcAccountBalances(_db, tx.accountId);
       }
     });
     await load();
@@ -197,11 +197,11 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
               ..where((t) => t.transferPairId.equals(pairId)))
             .go();
         for (final aid in accountIds) {
-          await recalcAccountBalance(_db, aid);
+          await recalcAccountBalances(_db, aid);
         }
       } else {
         await (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
-        await recalcAccountBalance(_db, tx.accountId);
+        await recalcAccountBalances(_db, tx.accountId);
       }
     });
     await load();
@@ -262,8 +262,8 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
           );
       await (_db.update(_db.transactions)..where((t) => t.id.equals(outId)))
           .write(TransactionsCompanion(transferPairId: Value(outId)));
-      await recalcAccountBalance(_db, fromAccountId);
-      await recalcAccountBalance(_db, toAccountId);
+      await recalcAccountBalances(_db, fromAccountId);
+      await recalcAccountBalances(_db, toAccountId);
     });
     await load();
     await ref.read(accountsControllerProvider.notifier).load();
