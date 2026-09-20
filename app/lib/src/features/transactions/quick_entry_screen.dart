@@ -50,6 +50,15 @@ class QuickEntryScreen extends ConsumerStatefulWidget {
 class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountCtrl = TextEditingController();
+  final _amountFocus = FocusNode();
+
+  /// 关闭当前键盘焦点：既清掉记账页自身的金额框焦点，也清掉备注等
+  /// 其它输入框的残留焦点（选择器/弹层返回后统一调用）。
+  void _dismissKeyboard() {
+    _amountFocus.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
   final _noteCtrl = TextEditingController();
   late String _type;
   int? _accountId;
@@ -82,6 +91,10 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   @override
   void initState() {
     super.initState();
+    // 仅进入页面时聚焦一次；选择器返回后不再自动聚焦（见 F2-2）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _amountFocus.requestFocus();
+    });
     _type = widget.initialType ?? 'expense';
     if (widget.initialType == 'adjust') {
       _step = 2; // 调账跳过分类直达表单
@@ -91,6 +104,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   @override
   void dispose() {
     _amountCtrl.dispose();
+    _amountFocus.dispose();
     _noteCtrl.dispose();
     super.dispose();
   }
@@ -249,6 +263,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ),
       ),
     );
+    _dismissKeyboard();
     nameCtrl.dispose();
     if (created == null || created.isEmpty || !mounted) return;
     try {
@@ -286,6 +301,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       context: context,
       builder: (_) => TagEditDialog(controller: controller),
     );
+    _dismissKeyboard();
     if (!mounted) return;
     final created = ref
         .read(tagsControllerProvider)
@@ -660,6 +676,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                       ),
                   ],
                 );
+                _dismissKeyboard();
                 if (picked == null) return;
                 field.didChange(picked);
                 onChanged(picked);
@@ -726,7 +743,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           const SizedBox(height: 6),
           TextFormField(
             controller: _amountCtrl,
-            autofocus: true,
+            focusNode: _amountFocus,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: '金额（元）'),
             validator: (value) {
@@ -749,6 +766,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                       firstDate: DateTime(2020),
                       lastDate: DateTime(2100),
                     );
+                    _dismissKeyboard();
                     if (picked != null && mounted) {
                       setState(() {
                         _selectedDate = DateTime(
@@ -790,6 +808,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                         child: child!,
                       ),
                     );
+                    _dismissKeyboard();
                     if (picked != null && mounted) {
                       setState(() {
                         _selectedDate = DateTime(
