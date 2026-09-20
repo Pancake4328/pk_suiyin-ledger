@@ -13,14 +13,13 @@ class AppTokens {
   static const Color textTertiary = Color(0xFF98A0AE);
   static const Color hairline = Color(0xFFE9EDF2);
 
-  /// 底部导航「玻璃胶囊」参数（F5：透明 + 毛玻璃，让胶囊悬浮在页面上）。
-  static const double navGlassAlpha = 0.55;
-  static const double navGlassBlurSigma = 16;
-  static const double navGlassBorderAlpha = 0.22;
+  /// 悬浮底栏玻璃：透明度越低越透（二十一期热修 D3=C）
+  static const double navGlassAlpha = 0.22; // 原 0.55 → 更透
+  static const double navGlassBlurSigma = 20; // 原 16 → 模糊再强一点，保证文字可读
+  static const double navGlassBorderAlpha = 0.14; // 原 0.22 → 描边更淡
 
-  /// 悬浮底栏留白：页面内容底部需预留的高度（胶囊 64 + 上下间距），
-  /// 使内容可滚到悬浮胶囊下方而不被遮挡（二十一期 F1）。
-  static const double navFloatingInset = 88;
+  /// 悬浮底栏留白：页面内容底部需预留的高度（胶囊 64 + 上下间距 + 手势条）
+  static const double navFloatingInset = 112; // 原 88 → 让最后一行同时避开胶囊与手势条
 
   // —— 圆角 ——
   static const double radiusCard = 20;
