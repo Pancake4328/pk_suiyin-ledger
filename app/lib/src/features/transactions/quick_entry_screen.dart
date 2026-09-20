@@ -51,6 +51,14 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountCtrl = TextEditingController();
   final _amountFocus = FocusNode();
+
+  /// 关闭当前键盘焦点：既清掉记账页自身的金额框焦点，也清掉备注等
+  /// 其它输入框的残留焦点（选择器/弹层返回后统一调用）。
+  void _dismissKeyboard() {
+    _amountFocus.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
   final _noteCtrl = TextEditingController();
   late String _type;
   int? _accountId;
@@ -255,7 +263,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         ),
       ),
     );
-    _amountFocus.unfocus();
+    _dismissKeyboard();
     nameCtrl.dispose();
     if (created == null || created.isEmpty || !mounted) return;
     try {
@@ -293,7 +301,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       context: context,
       builder: (_) => TagEditDialog(controller: controller),
     );
-    _amountFocus.unfocus();
+    _dismissKeyboard();
     if (!mounted) return;
     final created = ref
         .read(tagsControllerProvider)
@@ -668,7 +676,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                       ),
                   ],
                 );
-                _amountFocus.unfocus();
+                _dismissKeyboard();
                 if (picked == null) return;
                 field.didChange(picked);
                 onChanged(picked);
@@ -758,7 +766,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                       firstDate: DateTime(2020),
                       lastDate: DateTime(2100),
                     );
-                    _amountFocus.unfocus();
+                    _dismissKeyboard();
                     if (picked != null && mounted) {
                       setState(() {
                         _selectedDate = DateTime(
@@ -800,7 +808,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                         child: child!,
                       ),
                     );
-                    _amountFocus.unfocus();
+                    _dismissKeyboard();
                     if (picked != null && mounted) {
                       setState(() {
                         _selectedDate = DateTime(
