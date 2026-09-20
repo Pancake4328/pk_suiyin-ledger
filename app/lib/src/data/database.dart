@@ -17,7 +17,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting() : super(testingConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -62,6 +62,13 @@ FROM attachments_old''');
             // 数据回填在 beforeOpen 中执行（见 backfillRunningBalances）。
             await migrator.database.customStatement(
                 'ALTER TABLE transactions ADD COLUMN balance_after INTEGER;');
+          }
+          if (from < 7) {
+            // 二十一期 F3：标签新增排序列；先按既有 id 顺序回填，保证升级后顺序不变
+            await migrator.database.customStatement(
+                'ALTER TABLE tags ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;');
+            await migrator.database
+                .customStatement('UPDATE tags SET sort = id;');
           }
         },
         beforeOpen: (details) async {

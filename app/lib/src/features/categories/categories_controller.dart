@@ -210,7 +210,7 @@ class TagsController extends Notifier<List<Tag>> {
 
   Future<void> load() async {
     final rows = await (_db.select(_db.tags)
-          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+          ..orderBy([(t) => OrderingTerm.asc(t.sort)]))
         .get();
     state = rows;
   }
@@ -226,9 +226,14 @@ class TagsController extends Notifier<List<Tag>> {
     if (exists != null) {
       throw StateError('标签已存在');
     }
+    final maxSortRow = await (_db.selectOnly(_db.tags)
+          ..addColumns([_db.tags.sort.max()]))
+        .getSingle();
+    final nextSort = (maxSortRow.read(_db.tags.sort.max()) ?? 0) + 1;
     final id = await _db.into(_db.tags).insert(TagsCompanion.insert(
           name: nameTrim,
           color: Value(color),
+          sort: Value(nextSort),
         ));
     await load();
     return (await (_db.select(_db.tags)..where((t) => t.id.equals(id)))
@@ -272,6 +277,17 @@ class TagsController extends Notifier<List<Tag>> {
     await _db.transaction(() async {
       await (_db.delete(_db.txTags)..where((t) => t.tagId.equals(id))).go();
       await (_db.delete(_db.tags)..where((t) => t.id.equals(id))).go();
+    });
+    await load();
+  }
+
+  /// 按给定顺序重排全部标签（拖拽排序后调用）：写入 sort = 新下标。
+  Future<void> reorder(List<int> orderedIds) async {
+    await _db.transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await (_db.update(_db.tags)..where((t) => t.id.equals(orderedIds[i])))
+            .write(TagsCompanion(sort: Value(i)));
+      }
     });
     await load();
   }
