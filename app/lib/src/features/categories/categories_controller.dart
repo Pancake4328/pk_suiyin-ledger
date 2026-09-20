@@ -139,7 +139,10 @@ class CategoriesController extends Notifier<List<CategoryNode>> {
         .getSingle());
   }
 
-  /// 删除父分类：先把其直接子级上移为顶级（parentId 置 null），再删除自身。
+  /// 删除分类。
+  ///
+  /// 决策 D2=C：**分类下仍有子分类时禁止删除**（须先删除或移走子分类），
+  /// 抛 [StateError] 由调用方提示用户。
   Future<void> delete(int id) async {
     final category = await (_db.select(_db.categories)
           ..where((t) => t.id.equals(id)))
@@ -147,11 +150,15 @@ class CategoriesController extends Notifier<List<CategoryNode>> {
     if (category == null) {
       throw StateError('分类不存在');
     }
-    await _db.transaction(() async {
-      await (_db.update(_db.categories)..where((t) => t.parentId.equals(id)))
-          .write(const CategoriesCompanion(parentId: Value(null)));
-      await (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
-    });
+    final childCount = await (_db.selectOnly(_db.categories)
+          ..addColumns([_db.categories.id.count()])
+          ..where(_db.categories.parentId.equals(id)))
+        .map((row) => row.read(_db.categories.id.count()) ?? 0)
+        .getSingle();
+    if (childCount > 0) {
+      throw StateError('该分类下还有 $childCount 个子分类，请先处理子分类');
+    }
+    await (_db.delete(_db.categories)..where((t) => t.id.equals(id))).go();
     await load();
   }
 
