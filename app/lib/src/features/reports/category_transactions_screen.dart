@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/day_group_header.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
-import '../../shared/ui/soft_list_tile.dart';
+import '../../shared/ui/tx_list_tile.dart';
+import '../accounts/accounts_providers.dart';
+import '../categories/categories_providers.dart';
 import '../transactions/tx_detail_screen.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
@@ -32,6 +35,13 @@ class CategoryTransactionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(transactionsControllerProvider);
+    final categoryNames = <int, String>{
+      for (final node in ref.watch(categoriesControllerProvider))
+        node.category.id: node.category.name,
+    };
+    final accountNames = <int, String>{
+      for (final a in ref.watch(accountsControllerProvider)) a.id: a.name,
+    };
     final txs = all
         .where((t) =>
             t.type == type &&
@@ -95,12 +105,21 @@ class CategoryTransactionsScreen extends ConsumerWidget {
                           margin: const EdgeInsets.only(bottom: 12),
                           children: [
                             for (final t in byDay[day]!)
-                              SoftListTile(
-                                dense: true,
-                                title: t.note.isNotEmpty ? t.note : '流水',
-                                subtitle:
+                              TxListTile(
+                                timeText:
                                     DateFormat('HH:mm').format(t.datetime),
-                                trailingText: formatFen(t.amount),
+                                note: t.note,
+                                fallbackTitle: categoryNames[t.categoryId] ?? '',
+                                trailing: TxTrailingAmount(
+                                  amountText: formatFen(t.amount),
+                                  subText: [
+                                    accountNames[t.accountId] ?? '',
+                                    t.balanceAfter == null
+                                        ? '余额待重算'
+                                        : formatFen(t.balanceAfter!),
+                                  ].where((s) => s.isNotEmpty).join(' '),
+                                  amountColor: AppTokens.textPrimary,
+                                ),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => TxDetailScreen(brief: t),
