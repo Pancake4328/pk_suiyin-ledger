@@ -316,7 +316,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            margin: const EdgeInsets.fromLTRB(
+              AppTokens.gapPage,
+              8,
+              AppTokens.gapPage,
+              4,
+            ),
             padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
             decoration: BoxDecoration(
               color: AppTokens.surface,
@@ -392,7 +397,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           ),
           if (ref.watch(tagsControllerProvider).isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.gapPage,
+                6,
+                AppTokens.gapPage,
+                6,
+              ),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -421,9 +431,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                   )
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(
-                      12,
+                      AppTokens.gapPage,
                       2,
-                      12,
+                      AppTokens.gapPage,
                       16 + AppTokens.navFloatingInset,
                     ),
                     children: [
@@ -576,7 +586,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
             .fold<int>(0, (sum, b) => sum + b.amount)
         : monthBudgets.fold<int>(0, (sum, b) => sum + b.amount);
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      margin: const EdgeInsets.fromLTRB(
+        AppTokens.gapPage,
+        4,
+        AppTokens.gapPage,
+        4,
+      ),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.secondaryContainer,

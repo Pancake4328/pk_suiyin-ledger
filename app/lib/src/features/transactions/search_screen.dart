@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/transaction_search.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/empty_state.dart';
@@ -194,7 +195,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ],
       ),
       body: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.gapPage,
+          12,
+          AppTokens.gapPage,
+          12,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

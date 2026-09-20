@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
@@ -72,7 +73,12 @@ class BudgetsManagementScreen extends ConsumerWidget {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.gapPage,
+                12,
+                AppTokens.gapPage,
+                12,
+              ),
               children: [
                 for (final period in BudgetPeriod.values)
                   if (budgets.any((b) => b.period == period))

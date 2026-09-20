@@ -62,7 +62,12 @@ class _CategoriesManagementScreenState
     final controller = ref.read(categoriesControllerProvider.notifier);
     final typed = nodes.where((n) => n.category.type == _type).toList();
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(
+        AppTokens.gapPage,
+        12,
+        AppTokens.gapPage,
+        12,
+      ),
       children: [
         _buildNewCategory(context, controller),
         const SizedBox(height: 8),

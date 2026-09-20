@@ -82,9 +82,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
             )
           : ListView(
               padding: const EdgeInsets.fromLTRB(
+                AppTokens.gapPage,
                 12,
-                12,
-                12,
+                AppTokens.gapPage,
                 12 + AppTokens.navFloatingInset,
               ),
               children: [

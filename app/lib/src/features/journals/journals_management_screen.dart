@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'journals_controller.dart';
 import 'journals_providers.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/empty_state.dart';
@@ -33,7 +34,12 @@ class JournalsManagementScreen extends ConsumerWidget {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.gapPage,
+                12,
+                AppTokens.gapPage,
+                12,
+              ),
               children: [
                 SoftGroupCard(
                   title: '账本',
