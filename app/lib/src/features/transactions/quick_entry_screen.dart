@@ -50,6 +50,7 @@ class QuickEntryScreen extends ConsumerStatefulWidget {
 class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   final _formKey = GlobalKey<FormState>();
   final _amountCtrl = TextEditingController();
+  final _amountFocus = FocusNode();
   final _noteCtrl = TextEditingController();
   late String _type;
   int? _accountId;
@@ -82,6 +83,10 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   @override
   void initState() {
     super.initState();
+    // 仅进入页面时聚焦一次；选择器返回后不再自动聚焦（见 F2-2）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _amountFocus.requestFocus();
+    });
     _type = widget.initialType ?? 'expense';
     if (widget.initialType == 'adjust') {
       _step = 2; // 调账跳过分类直达表单
@@ -91,6 +96,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   @override
   void dispose() {
     _amountCtrl.dispose();
+    _amountFocus.dispose();
     _noteCtrl.dispose();
     super.dispose();
   }
@@ -726,7 +732,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           const SizedBox(height: 6),
           TextFormField(
             controller: _amountCtrl,
-            autofocus: true,
+            focusNode: _amountFocus,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(labelText: '金额（元）'),
             validator: (value) {
