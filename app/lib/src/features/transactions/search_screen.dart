@@ -8,6 +8,7 @@ import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/category_display.dart';
 import '../../shared/transaction_search.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/empty_state.dart';
@@ -175,6 +176,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
     final categoryNodes = ref.watch(categoriesControllerProvider);
+    final categoryPathNames = buildCategoryPathNames(categoryNodes);
     final tags = ref.watch(tagsControllerProvider);
     final categories = [
       for (final node in categoryNodes) ..._flatten(node),
@@ -383,7 +385,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 for (var i = 0;
                                     i < _loadedCount && i < _results.length;
                                     i++)
-                                  _resultTile(_results[i]),
+                                  _resultTile(_results[i], categoryPathNames),
                               ],
                             ),
                           ],
@@ -395,7 +397,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _resultTile(SearchResultRow row) {
+  Widget _resultTile(SearchResultRow row, Map<int, String> categoryPathNames) {
     return SoftListTile(
       leading: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 40),
@@ -405,7 +407,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           color: _typeColor(row.type),
         ),
       ),
-      title: row.categoryName ?? _typeChinese[row.type] ?? row.type,
+      title: categoryPathNames[row.categoryId] ??
+          row.categoryName ??
+          _typeChinese[row.type] ??
+          row.type,
       subtitle: _formatDateTime(row.datetime),
       trailing: Column(
         mainAxisSize: MainAxisSize.min,

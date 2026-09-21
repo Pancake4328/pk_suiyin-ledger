@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/category_display.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
@@ -78,6 +79,7 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
       for (final node in _flattenCat(catNodes))
         node.category.id: node.category.name,
     };
+    final categoryPathNames = buildCategoryPathNames(catNodes);
     final isTransfer = t.type == 'transfer_out' || t.type == 'transfer_in';
     final isAdjust = t.type == 'adjust';
     final color = isTransfer
@@ -105,7 +107,7 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${_typeName(t.type)} · ${categoryMap[t.categoryId] ?? (isTransfer ? '转账' : '未分类')}',
+                  '${_typeName(t.type)} · ${categoryPathNames[t.categoryId] ?? categoryMap[t.categoryId] ?? (isTransfer ? '转账' : '未分类')}',
                   style: const TextStyle(fontSize: 12),
                 ),
                 const SizedBox(height: 4),

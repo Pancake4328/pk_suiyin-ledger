@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/category_display.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/time_range_selector.dart';
 import '../../shared/ui/empty_state.dart';
@@ -60,6 +61,9 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
   String? _categoryNameOf(int? categoryId) {
     if (categoryId == null) return null;
     final nodes = ref.watch(categoriesControllerProvider);
+    final pathNames = buildCategoryPathNames(nodes);
+    final pathName = pathNames[categoryId];
+    if (pathName != null) return pathName;
     for (final node in nodes) {
       final hit =
           _flattenCat(node).where((c) => c.category.id == categoryId).firstOrNull;

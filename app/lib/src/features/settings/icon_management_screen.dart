@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/empty_state.dart';
@@ -153,6 +154,7 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
 
   Widget _buildCategoryTab() {
     final nodes = ref.watch(categoriesControllerProvider);
+    final categoryPathNames = buildCategoryPathNames(nodes);
     final rows = _flatten(nodes);
     if (rows.isEmpty) {
       return const Padding(
@@ -164,7 +166,8 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
       children: [
         for (final row in rows)
           SoftListTile(
-            title: row.node.category.name,
+            title: categoryPathNames[row.node.category.id] ??
+                row.node.category.name,
             leading: StoredIcon(
               row.node.category.icon,
               size: 22,
