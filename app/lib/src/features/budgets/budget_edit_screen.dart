@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
@@ -127,6 +128,8 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
   @override
   Widget build(BuildContext context) {
     final cats = _expenseCats;
+    final pathNames =
+        buildCategoryPathNames(ref.watch(categoriesControllerProvider));
     return Scaffold(
       appBar: AppBar(title: Text(widget.budget == null ? '新增预算' : '编辑预算')),
       body: Form(
@@ -157,7 +160,7 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
                 children: [
                   for (final cat in cats)
                     TagPill(
-                      label: cat.name,
+                      label: pathNames[cat.id] ?? cat.name,
                       leading: StoredIcon(cat.icon,
                           size: 14, fallback: AppIcons.fallbackCategory),
                       selected: _selectedCats.contains(cat.id),
