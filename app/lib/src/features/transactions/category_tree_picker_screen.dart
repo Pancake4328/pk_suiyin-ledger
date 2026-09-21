@@ -29,6 +29,19 @@ List<CategoryNode> categoryLevelAt(
   return level;
 }
 
+/// 沿 [pathIds] 走到底，返回该路径末端的节点；[pathIds] 为空时返回 null。
+CategoryNode? categoryNodeAt(List<CategoryNode> roots, List<int> pathIds) {
+  CategoryNode? current;
+  var level = roots;
+  for (final id in pathIds) {
+    final index = level.indexWhere((n) => n.category.id == id);
+    if (index < 0) return null;
+    current = level[index];
+    level = current.children;
+  }
+  return current;
+}
+
 /// 分类逐级选择页：只显示当前层级，点击「有子级」的分类进入下一层，
 /// 点击「无子级」（末级）分类即选中并返回该分类 id。
 ///
@@ -113,6 +126,7 @@ class _CategoryTreePickerScreenState
   @override
   Widget build(BuildContext context) {
     final level = _level;
+    final currentParent = categoryNodeAt(widget.roots, _pathIds);
     final scheme = Theme.of(context).colorScheme;
 
     return PopScope(
@@ -141,6 +155,49 @@ class _CategoryTreePickerScreenState
         body: Column(
           children: [
             if (_pathNames.isNotEmpty) _buildBreadcrumb(scheme),
+            if (currentParent != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                child: Material(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () =>
+                        Navigator.of(context).pop(currentParent.category.id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          StoredIcon(
+                            currentParent.category.icon,
+                            size: 22,
+                            fallback: AppIcons.fallbackCategory,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              currentParent.category.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            '选中本级',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             if (level.isEmpty)
               const Expanded(
                 child: Center(child: Text('该层级暂无分类')),
