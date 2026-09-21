@@ -162,7 +162,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                     height: 64,
                     decoration: BoxDecoration(
                       // 透明 + 毛玻璃：不再有实心底色，胶囊悬浮在页面上
-                      color: AppTokens.surface
+                      color: AppTokens.navGlassTint
                           .withValues(alpha: AppTokens.navGlassAlpha),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
