@@ -132,7 +132,10 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.gapPage,
+            vertical: 16,
+          ),
           children: [
             // 覆盖范围
             Text('覆盖范围', style: Theme.of(context).textTheme.titleSmall),

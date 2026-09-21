@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/category_name_dialog.dart';
 import '../categories/categories_controller.dart';
@@ -157,7 +158,12 @@ class _CategoryTreePickerScreenState
             if (_pathNames.isNotEmpty) _buildBreadcrumb(scheme),
             if (currentParent != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                padding: const EdgeInsets.fromLTRB(
+                  AppTokens.gapPage,
+                  4,
+                  AppTokens.gapPage,
+                  4,
+                ),
                 child: Material(
                   color: scheme.surface,
                   borderRadius: BorderRadius.circular(14),
@@ -205,7 +211,12 @@ class _CategoryTreePickerScreenState
             else
               Expanded(
                 child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTokens.gapPage,
+                    8,
+                    AppTokens.gapPage,
+                    24,
+                  ),
                   itemCount: level.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) {
@@ -285,7 +296,12 @@ class _CategoryTreePickerScreenState
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.gapPage,
+                4,
+                AppTokens.gapPage,
+                8,
+              ),
               child: Material(
                 color: scheme.surface,
                 borderRadius: BorderRadius.circular(14),
@@ -332,7 +348,7 @@ class _CategoryTreePickerScreenState
       height: 40,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: AppTokens.gapPage),
         children: children,
       ),
     );

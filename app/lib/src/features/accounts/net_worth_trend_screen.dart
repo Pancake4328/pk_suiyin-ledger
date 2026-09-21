@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/database.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/time_range_selector.dart';
 import '../../shared/ui/empty_state.dart';
@@ -64,7 +65,10 @@ class _NetWorthTrendScreenState extends ConsumerState<NetWorthTrendScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('净值趋势')),
         body: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.gapPage,
+            vertical: 16,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -104,7 +108,10 @@ class _NetWorthTrendScreenState extends ConsumerState<NetWorthTrendScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('净值趋势')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.gapPage,
+          vertical: 16,
+        ),
         children: [
           selector,
           const SizedBox(height: 8),
