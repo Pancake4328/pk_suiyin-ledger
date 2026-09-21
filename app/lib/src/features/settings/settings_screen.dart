@@ -11,6 +11,7 @@ import '../categories/categories_management_screen.dart';
 import '../tags/tags_management_screen.dart';
 import 'recurrence_management_screen.dart';
 import 'balance_check_screen.dart';
+import 'icon_management_screen.dart';
 import 'wipe_service.dart';
 import 'backup_page.dart';
 import 'about_screen.dart';
@@ -204,6 +205,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       appBar: AppBar(title: const Text('标签管理')),
                       body: const TagsManagementScreen(),
                     ),
+                  ),
+                ),
+              ),
+              SoftListTile(
+                title: '图标管理',
+                subtitle: '统一管理分类与账户的图标',
+                icon: Icons.palette_outlined,
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const IconManagementScreen(),
                   ),
                 ),
               ),
