@@ -81,12 +81,10 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     };
     final categoryPathNames = buildCategoryPathNames(catNodes);
     final isTransfer = t.type == 'transfer_out' || t.type == 'transfer_in';
-    final isAdjust = t.type == 'adjust';
-    final color = isTransfer
-        ? Colors.blue
-        : (isAdjust
-              ? Colors.orange
-              : (t.type == 'income' ? Colors.green : Colors.red));
+    final color = AppTokens.colorForTxType(
+      t.type,
+      amountSign: t.amount.sign,
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(_typeName(t.type))),

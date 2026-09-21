@@ -301,8 +301,14 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                             for (final t in byDay[day]!)
                               TxListTile(
                                 timeText: DateFormat('HH:mm').format(t.datetime),
-                                leading: Icon(_txIcon(t.type),
-                                    size: 18, color: _txColor(t.type)),
+                                leading: Icon(
+                                  _txIcon(t.type),
+                                  size: 18,
+                                  color: AppTokens.colorForTxType(
+                                    t.type,
+                                    amountSign: t.amount.sign,
+                                  ),
+                                ),
                                 note: '',
                                 fallbackTitle: (t.type == 'transfer_out' ||
                                         t.type == 'transfer_in')
@@ -315,7 +321,10 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                                   subText: t.balanceAfter == null
                                       ? '余额待重算'
                                       : '余额 ${formatFen(t.balanceAfter!)}',
-                                  amountColor: _txColor(t.type),
+                                  amountColor: AppTokens.colorForTxType(
+                                    t.type,
+                                    amountSign: t.amount.sign,
+                                  ),
                                 ),
                                 onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
@@ -421,12 +430,6 @@ IconData _txIcon(String type) => switch (type) {
       'transfer_in' || 'transfer_out' => Icons.swap_horiz,
       'adjust' => Icons.tune,
       _ => Icons.north_east,
-    };
-
-Color _txColor(String type) => switch (type) {
-      'income' || 'transfer_in' => Colors.green,
-      'expense' || 'transfer_out' => Colors.red,
-      _ => Colors.orange,
     };
 
 String _txSign(String type) =>

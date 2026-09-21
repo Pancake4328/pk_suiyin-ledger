@@ -610,7 +610,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           _TypeEntryTile(
             label: _typeMeta[_entryOrder[i]]!.$1,
             icon: _typeMeta[_entryOrder[i]]!.$2,
-            color: _typeColor(_entryOrder[i]),
+            color: AppTokens.colorForTxType(_entryOrder[i]),
             onTap: () => _onTypeChanged(_typeOrder.indexOf(_entryOrder[i])),
           ),
           if (i != _entryOrder.length - 1) const SizedBox(height: 10),
@@ -618,13 +618,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       ],
     );
   }
-
-  Color _typeColor(String type) => switch (type) {
-    'expense' => Colors.red,
-    'income' => Colors.green,
-    'transfer' => Colors.blue,
-    _ => Colors.orange,
-  };
 
   Widget _buildCategoryStep(BuildContext context) {
     final roots = _treeOf(_type); // 一级分类节点（已按排序返回）
@@ -761,13 +754,13 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: _typeColor(_type).withValues(alpha: 0.08),
+              color: AppTokens.colorForTxType(_type).withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               isTransfer ? '转账' : '$_typeLabel · ${categoryName ?? '未选分类'}',
               style: TextStyle(
-                color: _typeColor(_type),
+                color: AppTokens.colorForTxType(_type),
                 fontWeight: FontWeight.w600,
               ),
             ),

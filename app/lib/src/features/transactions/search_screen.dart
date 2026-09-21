@@ -37,14 +37,6 @@ IconData _typeIcon(String type) => switch (type) {
       _ => Icons.tune,
     };
 
-Color _typeColor(String type) => switch (type) {
-      'expense' => Colors.red,
-      'income' => Colors.green,
-      'adjust' => Colors.orange,
-      'transfer' => Colors.blue,
-      _ => Colors.grey,
-    };
-
 /// 输入元（允许小数两位）→ 分；解析失败返回 null。
 int? _parseYuanToFen(String text) {
   final value = double.tryParse(text.trim());
@@ -404,7 +396,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         child: Icon(
           _typeIcon(row.type),
           size: 20,
-          color: _typeColor(row.type),
+          color: AppTokens.colorForTxType(
+            row.type,
+            amountSign: row.amount.sign,
+          ),
         ),
       ),
       title: categoryPathNames[row.categoryId] ??
@@ -421,7 +416,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             _amountText(row.type, row.amount),
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: _typeColor(row.type),
+              color: AppTokens.colorForTxType(
+                row.type,
+                amountSign: row.amount.sign,
+              ),
             ),
           ),
           if (row.tags.isNotEmpty) ...[
