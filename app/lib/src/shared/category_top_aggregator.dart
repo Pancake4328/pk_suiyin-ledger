@@ -3,7 +3,8 @@ import 'package:suiyin_ledger/src/data/database.dart';
 import 'category_aggregator.dart';
 
 /// 一级分类统计项（十一期 R4）：一级分类（parentId == null）在区间内的金额合计，
-/// 金额 = 该一级分类自身 + 其全部子分类。金额为 0 的一级分类不返回。
+/// 金额 = 该一级分类自身 + 其全部后代（子 / 孙 / …，一律向上归入顶级祖先）。
+/// 金额为 0 的一级分类不返回。
 class CategoryTopSummary {
   const CategoryTopSummary({
     required this.topCategoryId,
@@ -18,7 +19,7 @@ class CategoryTopSummary {
   final String icon;
   final int amount;
 
-  /// 该一级分类自身 + 全部子分类 id（供流水钻取过滤）。
+  /// 该一级分类自身 + 全部后代（子 / 孙 / …）id（供流水钻取过滤）。
   final Set<int> categoryIds;
 }
 
@@ -46,17 +47,19 @@ class CategoryTopAggregator {
 
     // 一级分类（parentId == null）元信息
     final metaByTop = <int, ({String name, String icon})>{};
+    final parentOf = <int, int?>{};
     for (final c in cats) {
+      parentOf[c.id] = c.parentId;
       if (c.parentId == null) {
         metaByTop[c.id] = (name: c.name, icon: c.icon);
       }
     }
 
-    // 一级分类 → 自身 + 子分类 id 集合
+    // 一级分类 → 自身 + 全部后代 id 集合：任意层级一律向上找到顶级祖先。
     final idsByTop = <int, Set<int>>{};
     for (final c in cats) {
-      final topId = c.parentId ?? c.id;
-      if (!metaByTop.containsKey(topId)) continue; // 父分类已删除的孤儿分类跳过
+      final topId = _topAncestorId(c.id, parentOf);
+      if (topId == null || !metaByTop.containsKey(topId)) continue; // 孤儿/环跳过
       idsByTop.putIfAbsent(topId, () => <int>{}).add(c.id);
     }
 
@@ -78,5 +81,18 @@ class CategoryTopAggregator {
     }
     result.sort((a, b) => b.amount.compareTo(a.amount));
     return result;
+  }
+
+  /// 沿父链向上找到顶级祖先 id（parentId == null 者）；孤儿（父缺失）或成环返回 null。
+  static int? _topAncestorId(int startId, Map<int, int?> parentOf) {
+    final seen = <int>{};
+    var current = startId;
+    while (true) {
+      if (!seen.add(current)) return null; // 成环
+      final parent = parentOf[current];
+      if (parent == null) return current; // 已到顶级
+      if (!parentOf.containsKey(parent)) return null; // 父分类已删除（孤儿）
+      current = parent;
+    }
   }
 }
