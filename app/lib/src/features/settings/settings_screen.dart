@@ -233,6 +233,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SoftListTile(
                 title: '余额体检',
                 subtitle: '校验逐笔余额与账户余额是否一致，可一键修复',
+                icon: Icons.fact_check_outlined,
+                showChevron: true,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => const BalanceCheckScreen(),
