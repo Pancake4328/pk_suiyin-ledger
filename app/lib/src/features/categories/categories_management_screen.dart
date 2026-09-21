@@ -41,7 +41,10 @@ class _CategoriesManagementScreenState
           title: '新建分类',
           onTap: () => showDialog<void>(
             context: context,
-            builder: (_) => CategoryEditDialog(controller: controller),
+            builder: (_) => CategoryEditDialog(
+              controller: controller,
+              initialType: _type,
+            ),
           ),
         ),
       ],
@@ -247,6 +250,7 @@ class _CategoryTile extends ConsumerWidget {
               builder: (_) => CategoryEditDialog(
                 controller: controller,
                 parent: c,
+                initialType: c.type,
               ),
             ),
           ),
@@ -318,11 +322,15 @@ class CategoryEditDialog extends ConsumerStatefulWidget {
     required this.controller,
     this.category,
     this.parent,
+    this.initialType,
   });
 
   final CategoriesController controller;
   final Category? category;
   final Category? parent;
+
+  /// 新建时的预置类型（编辑时忽略，以被编辑分类的 type 为准）。
+  final String? initialType;
 
   @override
   ConsumerState<CategoryEditDialog> createState() => _CategoryEditDialogState();
@@ -341,7 +349,7 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
     _isEdit = widget.category != null;
     _nameCtrl = TextEditingController(text: widget.category?.name ?? '');
     _pickedIcon = widget.category?.icon;
-    _type = widget.category?.type ?? 'expense';
+    _type = widget.category?.type ?? widget.initialType ?? 'expense';
   }
 
   @override
