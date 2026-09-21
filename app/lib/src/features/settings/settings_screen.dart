@@ -184,6 +184,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               SoftListTile(
                 title: '分类管理',
+                subtitle: '统一管理全部收支分类',
                 icon: Icons.category_outlined,
                 showChevron: true,
                 onTap: () => Navigator.of(context).push(
@@ -197,6 +198,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               SoftListTile(
                 title: '标签管理',
+                subtitle: '统一管理全部流水标签',
                 icon: Icons.label_outline,
                 showChevron: true,
                 onTap: () => Navigator.of(context).push(
@@ -233,6 +235,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SoftListTile(
                 title: '余额体检',
                 subtitle: '校验逐笔余额与账户余额是否一致，可一键修复',
+                icon: Icons.fact_check_outlined,
+                showChevron: true,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => const BalanceCheckScreen(),
