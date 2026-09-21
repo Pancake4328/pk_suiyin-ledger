@@ -15,7 +15,7 @@ void main() {
     expect(padding.right, AppTokens.gapPage);
   });
 
-  test('AppTokens.gapPage 为全站页面边距基准值（二十二期 F4 减半）', () {
-    expect(AppTokens.gapPage, AppTokens.gapPage);
+  test('页面左右边距基准为 8（二十二期 F4：为原先 16 的一半）', () {
+    expect(AppTokens.gapPage, 8.0, reason: '基准值被改动时必须显式评审');
   });
 }
