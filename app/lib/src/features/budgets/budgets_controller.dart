@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
+import '../../shared/category_display.dart';
+import '../categories/categories_controller.dart' show CategoryNode;
 import '../journals/journals_providers.dart';
 
 enum BudgetPeriod {
@@ -104,11 +106,27 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     final categories = await (_db.select(_db.categories)
           ..where((t) => t.journalId.equals(journalId)))
         .get();
-    final names = <int, String>{for (final c in categories) c.id: c.name};
+    // 展示名统一为完整路径名（如「饮食-奶茶-蜜雪冰城」），与账单页/详情页口径一致。
+    final names = buildCategoryPathNames(_categoryTree(categories));
     state = rows
         .map((b) =>
             BudgetBrief.fromBudget(b, relMap[b.id] ?? const [], names))
         .toList();
+  }
+
+  /// 由平铺分类行还原分类树，交给 [buildCategoryPathNames] 产出完整路径名。
+  List<CategoryNode> _categoryTree(List<Category> categories) {
+    final byParent = <int?, List<Category>>{};
+    for (final c in categories) {
+      byParent.putIfAbsent(c.parentId, () => []).add(c);
+    }
+
+    List<CategoryNode> build(int? parentId) => [
+          for (final c in byParent[parentId] ?? const <Category>[])
+            CategoryNode(c, build(c.id)),
+        ];
+
+    return build(null);
   }
 
   /// 创建预算。categoryIds 空=账本整体；多分类共享一条预算（如 吃+住）。
