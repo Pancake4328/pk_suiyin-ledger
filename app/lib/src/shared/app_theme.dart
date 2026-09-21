@@ -13,6 +13,38 @@ class AppTokens {
   static const Color textTertiary = Color(0xFF98A0AE);
   static const Color hairline = Color(0xFFE9EDF2);
 
+  // ── 金额三色（二十三期 F2，用户口径：收入红 / 支出绿 / 结余黄）──
+  /// 收入金额色（红）
+  static const Color incomeColor = Color(0xFFC0654F);
+  /// 支出金额色（绿）
+  static const Color expenseColor = Color(0xFF3E9C6D);
+  /// 结余/净值色（黄）——沿用账单页汇总卡现有的结余黄内联色值
+  /// `Color(0xFFD08C3F)`（F2-1 曾暂用 0xFFC08A2E，F2-2 归口为现值以保持视觉不变）。
+  static const Color balanceColor = Color(0xFFD08C3F);
+
+  /// 流水类型 → 金额颜色（全站唯一口径，禁止各页自定义）。
+  ///
+  /// 约定：
+  /// - `income` / `transfer_in` → 收入色（红）
+  /// - `expense` / `transfer_out` → 支出色（绿）
+  /// - `adjust`：按 [amountSign]（+1 收入方向 / -1 支出方向 / 0 中性）；未提供时按收入色
+  /// - 其它未知类型 → 中性文本色
+  static Color colorForTxType(String type, {int? amountSign}) {
+    switch (type) {
+      case 'income':
+      case 'transfer_in':
+        return incomeColor;
+      case 'expense':
+      case 'transfer_out':
+        return expenseColor;
+      case 'adjust':
+        if (amountSign != null && amountSign < 0) return expenseColor;
+        return incomeColor;
+      default:
+        return textPrimary;
+    }
+  }
+
   /// 悬浮底栏玻璃底色（二十二期 F5）：比页面底色略深偏冷的浅蓝灰，
   /// 保证与背景可区分但不偏离主体色系
   static const Color navGlassTint = Color(0xFFD6DFEC);

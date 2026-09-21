@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
@@ -49,12 +50,6 @@ IconData _typeIcon(String type) => switch (type) {
       'income' => Icons.south_west,
       'transfer' || 'transfer_in' || 'transfer_out' => Icons.swap_horiz,
       _ => Icons.tune,
-    };
-
-Color _typeColor(String type) => switch (type) {
-      'expense' => Colors.red,
-      'income' => Colors.green,
-      _ => Colors.orange,
     };
 
 /// 输入元（允许小数两位）→ 分；解析失败返回 null。
@@ -546,7 +541,10 @@ class HomeScreen extends ConsumerWidget {
                   _amountText(t.type, t.amount),
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: _typeColor(t.type),
+                    color: AppTokens.colorForTxType(
+                      t.type,
+                      amountSign: t.amount.sign,
+                    ),
                   ),
                 ),
                 onTap: () => _showTxDetail(context, ref, t.id),

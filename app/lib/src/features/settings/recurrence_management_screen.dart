@@ -104,13 +104,6 @@ class _RecurrenceManagementScreenState
     return '$sign${formatFen(t.amount)}';
   }
 
-  Color _amountColor(String type) => switch (type) {
-        'income' => Colors.green,
-        'expense' => Colors.red,
-        'transfer_out' || 'transfer_in' => Colors.grey,
-        _ => Colors.orange,
-      };
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -194,7 +187,13 @@ class _RecurrenceManagementScreenState
                     ),
                   ),
                 ),
-                AmountText(_amountText(t), color: _amountColor(t.type)),
+                AmountText(
+                  _amountText(t),
+                  color: AppTokens.colorForTxType(
+                    t.type,
+                    amountSign: t.amount.sign,
+                  ),
+                ),
               ],
             ),
           ),
@@ -280,7 +279,10 @@ class _RecurrenceManagementScreenState
                       AmountText(
                         _amountText(g),
                         size: AmountSize.body,
-                        color: _amountColor(g.type),
+                        color: AppTokens.colorForTxType(
+                          g.type,
+                          amountSign: g.amount.sign,
+                        ),
                       ),
                       IconButton(
                         tooltip: '删除',
