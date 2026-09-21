@@ -156,172 +156,149 @@ class _CategoryTreePickerScreenState
         body: Column(
           children: [
             if (_pathNames.isNotEmpty) _buildBreadcrumb(scheme),
-            if (currentParent != null)
-              Padding(
+            Expanded(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
                   AppTokens.gapPage,
-                  4,
+                  8,
                   AppTokens.gapPage,
-                  4,
+                  24,
                 ),
-                child: Material(
-                  color: scheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () =>
-                        Navigator.of(context).pop(currentParent.category.id),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          StoredIcon(
-                            currentParent.category.icon,
-                            size: 22,
-                            fallback: AppIcons.fallbackCategory,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const columns = 3;
+                    const spacing = 8.0;
+                    final tileWidth =
+                        (constraints.maxWidth - spacing * (columns - 1)) /
+                            columns;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (level.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: Text('该层级暂无分类'),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              currentParent.category.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Text(
-                            '选中本级',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (level.isEmpty)
-              const Expanded(
-                child: Center(child: Text('该层级暂无分类')),
-              )
-            else
-              Expanded(
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTokens.gapPage,
-                    8,
-                    AppTokens.gapPage,
-                    24,
-                  ),
-                  itemCount: level.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) {
-                    final node = level[i];
-                    final hasChildren = node.children.isNotEmpty;
-                    return Material(
-                      color: scheme.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          if (hasChildren) {
-                            _enter(node);
-                          } else {
-                            Navigator.of(context).pop(node.category.id);
-                          }
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          child: Row(
-                            children: [
+                        Wrap(
+                          spacing: spacing,
+                          runSpacing: spacing,
+                          children: [
+                            // 首张卡片：当前层级的一级分类自身（点击即选中本级）。
+                            // 顶级层（pathIds 为空）不显示，保持决策 D4。
+                            if (currentParent != null)
                               SizedBox(
-                                width: 38,
-                                height: 38,
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: scheme.primary.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Center(
-                                    child: StoredIcon(
-                                      node.category.icon,
-                                      size: 20,
-                                      fallback: AppIcons.fallbackCategory,
-                                    ),
+                                width: tileWidth,
+                                child: _levelTile(
+                                  label: currentParent.category.name,
+                                  storedIcon: currentParent.category.icon,
+                                  hasChildren: false,
+                                  selected: true,
+                                  badge: '本级',
+                                  onTap: () => Navigator.of(context).pop(
+                                    currentParent.category.id,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  node.category.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                            for (final node in level)
+                              SizedBox(
+                                width: tileWidth,
+                                child: _levelTile(
+                                  label: node.category.name,
+                                  storedIcon: node.category.icon,
+                                  hasChildren: node.children.isNotEmpty,
+                                  selected: false,
+                                  onTap: () {
+                                    if (node.children.isNotEmpty) {
+                                      _enter(node);
+                                    } else {
+                                      Navigator.of(
+                                        context,
+                                      ).pop(node.category.id);
+                                    }
+                                  },
                                 ),
                               ),
-                              if (hasChildren)
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${node.children.length}',
-                                      style: TextStyle(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.chevron_right,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ],
-                                )
-                              else
-                                Icon(
-                                  Icons.check_circle_outline,
-                                  size: 20,
-                                  color: scheme.outline,
-                                ),
-                            ],
-                          ),
+                            // 末尾「新建分类」卡片（在当前层级下新建）。
+                            SizedBox(
+                              width: tileWidth,
+                              child: _levelTile(
+                                label: '新建分类',
+                                icon: Icons.add_circle_outline,
+                                hasChildren: false,
+                                selected: false,
+                                onTap: _createHere,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
+                      ],
                     );
                   },
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTokens.gapPage,
-                4,
-                AppTokens.gapPage,
-                8,
-              ),
-              child: Material(
-                color: scheme.surface,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: _createHere,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                    child: Row(
-                      children: [
-                        Icon(Icons.add_circle_outline),
-                        SizedBox(width: 10),
-                        Text('新建分类'),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 分类层级小卡片，视觉与记账页一级分类的 `_levelTile` 对齐。
+  /// [badge] 用于首张「本级」卡片的小标签；名称最多 2 行并省略。
+  Widget _levelTile({
+    required String label,
+    String? storedIcon,
+    IconData? icon,
+    required bool hasChildren,
+    required bool selected,
+    required VoidCallback onTap,
+    String? badge,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? scheme.primary.withValues(alpha: 0.12)
+          : scheme.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Column(
+            children: [
+              if (storedIcon != null)
+                StoredIcon(
+                  storedIcon,
+                  size: 22,
+                  fallback: AppIcons.fallbackCategory,
+                )
+              else
+                Icon(icon, size: 22, color: scheme.primary),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13),
+              ),
+              if (badge != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    badge,
+                    style: TextStyle(fontSize: 11, color: scheme.primary),
+                  ),
+                ),
+              if (hasChildren)
+                Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
+                ),
+            ],
+          ),
         ),
       ),
     );

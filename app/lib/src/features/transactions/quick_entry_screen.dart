@@ -338,43 +338,40 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     required VoidCallback onTap,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 100,
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.12)
-            : scheme.surface,
+    return Material(
+      color: selected
+          ? scheme.primary.withValues(alpha: 0.12)
+          : scheme.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            child: Column(
-              children: [
-                if (storedIcon != null)
-                  StoredIcon(
-                    storedIcon,
-                    size: 22,
-                    fallback: AppIcons.fallbackCategory,
-                  )
-                else
-                  Icon(icon, size: 22, color: scheme.primary),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Column(
+            children: [
+              if (storedIcon != null)
+                StoredIcon(
+                  storedIcon,
+                  size: 22,
+                  fallback: AppIcons.fallbackCategory,
+                )
+              else
+                Icon(icon, size: 22, color: scheme.primary),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13),
+              ),
+              if (hasChildren)
+                Icon(
+                  Icons.chevron_right,
+                  size: 16,
+                  color: scheme.onSurfaceVariant,
                 ),
-                if (hasChildren)
-                  Icon(
-                    Icons.chevron_right,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
@@ -643,27 +640,41 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final node in roots)
-                _levelTile(
-                  label: node.category.name,
-                  storedIcon: node.category.icon,
-                  hasChildren: node.children.isNotEmpty,
-                  selected: _categoryId == node.category.id,
-                  onTap: () => _onPickLevelOne(node),
-                ),
-              // 新建分类入口（与分类同级）
-              _levelTile(
-                label: '新建分类',
-                icon: Icons.add_circle_outline,
-                hasChildren: false,
-                selected: false,
-                onTap: _createCategory,
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const columns = 3;
+              const spacing = 8.0;
+              final tileWidth =
+                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
+              return Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  for (final node in roots)
+                    SizedBox(
+                      width: tileWidth,
+                      child: _levelTile(
+                        label: node.category.name,
+                        storedIcon: node.category.icon,
+                        hasChildren: node.children.isNotEmpty,
+                        selected: _categoryId == node.category.id,
+                        onTap: () => _onPickLevelOne(node),
+                      ),
+                    ),
+                  // 新建分类入口（与分类同级）
+                  SizedBox(
+                    width: tileWidth,
+                    child: _levelTile(
+                      label: '新建分类',
+                      icon: Icons.add_circle_outline,
+                      hasChildren: false,
+                      selected: false,
+                      onTap: _createCategory,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
