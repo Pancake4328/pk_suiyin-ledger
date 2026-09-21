@@ -18,9 +18,9 @@ class AppTokens {
   static const Color incomeColor = Color(0xFFC0654F);
   /// 支出金额色（绿）
   static const Color expenseColor = Color(0xFF3E9C6D);
-  /// 结余/净值色（黄）——沿用月度汇总卡现有的结余色值；现有卡片仅定义
-  /// 支出红 / 收入绿，未见独立结余常量，故采用约定的黄 Color(0xFFC08A2E)。
-  static const Color balanceColor = Color(0xFFC08A2E);
+  /// 结余/净值色（黄）——沿用账单页汇总卡现有的结余黄内联色值
+  /// `Color(0xFFD08C3F)`（F2-1 曾暂用 0xFFC08A2E，F2-2 归口为现值以保持视觉不变）。
+  static const Color balanceColor = Color(0xFFD08C3F);
 
   /// 流水类型 → 金额颜色（全站唯一口径，禁止各页自定义）。
   ///

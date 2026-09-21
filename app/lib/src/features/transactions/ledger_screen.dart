@@ -34,13 +34,6 @@ IconData _ledgerTypeIcon(String type) => switch (type) {
       _ => Icons.tune,
     };
 
-Color _ledgerTypeColor(String type) => switch (type) {
-      'expense' => Colors.red,
-      'income' => Colors.green,
-      'transfer' || 'transfer_in' || 'transfer_out' => AppTokens.textSecondary,
-      _ => Colors.orange,
-    };
-
 String _ledgerAmountText(String type, int amount) {
   if (type == 'transfer' || type == 'transfer_in' || type == 'transfer_out') {
     return formatFen(amount.abs());
@@ -377,19 +370,17 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                       MetricItem(
                         label: '支出',
                         value: formatFen(expense),
-                        valueColor: const Color(0xFFC0654F),
+                        valueColor: AppTokens.expenseColor,
                       ),
                       MetricItem(
                         label: '收入',
                         value: formatFen(income),
-                        valueColor: const Color(0xFF3E9C6D),
+                        valueColor: AppTokens.incomeColor,
                       ),
                       MetricItem(
                         label: '结余',
                         value: formatFen(balance),
-                        valueColor: balance >= 0
-                            ? Theme.of(context).colorScheme.primary
-                            : const Color(0xFFD08C3F),
+                        valueColor: AppTokens.balanceColor,
                       ),
                     ],
                   ),
@@ -504,7 +495,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                       _ledgerAmountText(t.type, t.amount),
                                   subText:
                                       '${_accountNameOf(t.accountId)} ${_balanceAfterText(t.balanceAfter)}',
-                                  amountColor: _ledgerTypeColor(t.type),
+                                  amountColor: AppTokens.colorForTxType(
+                                    t.type,
+                                    amountSign: t.amount.sign,
+                                  ),
                                 ),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(

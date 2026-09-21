@@ -189,7 +189,7 @@ class _WechatImportPanelState extends ConsumerState<WechatImportPanel> {
               row['type'] == 'income'
                   ? Icons.trending_up
                   : Icons.trending_down,
-              color: row['type'] == 'income' ? Colors.green : Colors.red,
+              color: AppTokens.colorForTxType(row['type'] as String),
             ),
             title: Text(_rowSummary(row)),
             subtitle: Text(_rowStatusText(row)),

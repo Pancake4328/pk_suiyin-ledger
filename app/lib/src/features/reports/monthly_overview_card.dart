@@ -4,14 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/money_aggregator.dart';
 import '../../shared/report_cache.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
-
-/// 支出「红」与收入「绿」（低饱和，配合浅色系主题）
-const Color _expenseColor = Color(0xFFC0654F);
-const Color _incomeColor = Color(0xFF3E9C6D);
 
 /// 月度收支总览数据（纯数据类，可测试）。
 class MonthlyOverviewData {
@@ -157,8 +154,8 @@ class MonthlyOverviewCard extends ConsumerWidget {
               MetricItem(
                 label: '结余',
                 value: formatFen(data.balance),
-                valueColor: Theme.of(context).colorScheme.primary,
-                dotColor: Theme.of(context).colorScheme.primary,
+                valueColor: AppTokens.balanceColor,
+                dotColor: AppTokens.balanceColor,
               ),
               MetricItem(
                 label: '环比',
@@ -169,14 +166,14 @@ class MonthlyOverviewCard extends ConsumerWidget {
               MetricItem(
                 label: '支出',
                 value: formatFen(data.expense),
-                valueColor: _expenseColor,
-                dotColor: _expenseColor,
+                valueColor: AppTokens.expenseColor,
+                dotColor: AppTokens.expenseColor,
               ),
               MetricItem(
                 label: '收入',
                 value: formatFen(data.income),
-                valueColor: _incomeColor,
-                dotColor: _incomeColor,
+                valueColor: AppTokens.incomeColor,
+                dotColor: AppTokens.incomeColor,
               ),
             ],
           ),
@@ -197,6 +194,6 @@ class MonthlyOverviewCard extends ConsumerWidget {
       return Theme.of(context).textTheme.bodySmall?.color ??
           const Color(0xFF98A0AE);
     }
-    return mom >= 0 ? _expenseColor : _incomeColor;
+    return mom >= 0 ? AppTokens.incomeColor : AppTokens.expenseColor;
   }
 }
