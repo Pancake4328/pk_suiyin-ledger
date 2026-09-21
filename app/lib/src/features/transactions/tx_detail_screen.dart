@@ -132,6 +132,13 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _infoRow(
+                        context,
+                        '分类',
+                        categoryPathNames[t.categoryId] ??
+                            categoryMap[t.categoryId] ??
+                            (isTransfer ? '转账' : '未分类'),
+                      ),
                       _infoRow(context, '账户', account?.name ?? '未知账户'),
                       _infoRow(
                         context,
