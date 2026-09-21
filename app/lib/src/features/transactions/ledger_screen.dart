@@ -7,13 +7,13 @@ import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
-import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import '../../shared/ui/tag_pill.dart';
+import '../../shared/ui/tx_list_tile.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_providers.dart';
@@ -465,9 +465,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           children: [
                             for (final t in byDay[day]!)
-                              SoftListTile(
-                                title: allCategories[t.categoryId] ?? '—',
-                                subtitle:
+                              TxListTile(
+                                fallbackTitle:
+                                    allCategories[t.categoryId] ?? '—',
+                                timeText:
                                     DateFormat('HH:mm').format(t.datetime),
                                 leading: Container(
                                   width: 40,
@@ -494,32 +495,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                                               .primary,
                                         ),
                                 ),
-                                trailing: ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 132),
-                                  child: Column(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.center,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.end,
-                                    children: [
-                                      AmountText(
-                                        _ledgerAmountText(t.type, t.amount),
-                                        size: AmountSize.body,
-                                        color: _ledgerTypeColor(t.type),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${_accountNameOf(t.accountId)} ${_balanceAfterText(t.balanceAfter)}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 10.5,
-                                          color: AppTokens.textTertiary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                trailing: TxTrailingAmount(
+                                  amountText:
+                                      _ledgerAmountText(t.type, t.amount),
+                                  subText:
+                                      '${_accountNameOf(t.accountId)} ${_balanceAfterText(t.balanceAfter)}',
+                                  amountColor: _ledgerTypeColor(t.type),
                                 ),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
