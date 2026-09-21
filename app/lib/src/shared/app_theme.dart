@@ -26,7 +26,7 @@ class AppTokens {
   static const double radiusControl = 14;
 
   // —— 间距 ——
-  static const double gapPage = 16;
+  static const double gapPage = 8; // 二十二期 F4：页面内容距屏幕左右 = 原来的一半（用户要求）
   static const double gapSection = 14;
   static const double padCard = 18;
 

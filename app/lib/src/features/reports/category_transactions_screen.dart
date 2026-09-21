@@ -68,7 +68,12 @@ class CategoryTransactionsScreen extends ConsumerWidget {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.gapPage,
+              12,
+              AppTokens.gapPage,
+              6,
+            ),
             child: Row(
               children: [
                 Text(
@@ -94,7 +99,12 @@ class CategoryTransactionsScreen extends ConsumerWidget {
                     ),
                   )
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppTokens.gapPage,
+                      4,
+                      AppTokens.gapPage,
+                      16,
+                    ),
                     children: [
                       for (final day in byDay.keys) ...[
                         DayGroupHeader(

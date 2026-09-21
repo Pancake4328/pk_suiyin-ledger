@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database_provider.dart';
+import '../../shared/app_theme.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budgets_providers.dart';
 import '../categories/categories_providers.dart';
@@ -161,7 +162,10 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
     final errorRows = parsed.rows.where((r) => r.hasError).toList();
     final shown = parsed.rows.take(_previewLimit).toList();
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.gapPage,
+        vertical: 16,
+      ),
       children: [
         if (parsed.headerError != null)
           Card(

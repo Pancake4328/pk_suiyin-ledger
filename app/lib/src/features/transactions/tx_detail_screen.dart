@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
@@ -91,7 +92,10 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
         children: [
           Container(
             width: double.infinity,
-            margin: const EdgeInsets.all(12),
+            margin: const EdgeInsets.symmetric(
+              horizontal: AppTokens.gapPage,
+              vertical: 12,
+            ),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primaryContainer,
@@ -116,7 +120,11 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.only(left: 16, right: 16, bottom: 24),
+              padding: const EdgeInsets.only(
+                left: AppTokens.gapPage,
+                right: AppTokens.gapPage,
+                bottom: 24,
+              ),
               children: [
                 SectionCard(
                   title: '记账信息',

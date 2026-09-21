@@ -482,7 +482,12 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              padding: const EdgeInsets.fromLTRB(
+                AppTokens.gapPage,
+                4,
+                AppTokens.gapPage,
+                0,
+              ),
               child: _buildStepBar(),
             ),
             const SizedBox(height: 4),
@@ -595,9 +600,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   Widget _buildTypeStep(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
+        AppTokens.gapPage,
         16,
-        16,
-        16,
+        AppTokens.gapPage,
         16 + AppTokens.navFloatingInset,
       ),
       children: [
@@ -637,9 +642,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     }
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
+        AppTokens.gapPage,
         16,
-        16,
-        16,
+        AppTokens.gapPage,
         16 + AppTokens.navFloatingInset,
       ),
       child: Column(
@@ -747,9 +752,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       key: _formKey,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
+          AppTokens.gapPage,
           16,
-          16,
-          16,
+          AppTokens.gapPage,
           16 + AppTokens.navFloatingInset,
         ),
         children: [

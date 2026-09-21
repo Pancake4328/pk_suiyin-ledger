@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database_provider.dart';
+import '../../shared/app_theme.dart';
 import '../journals/journals_providers.dart';
 import 'csv_parser.dart';
 import 'excel_parser.dart';
@@ -161,7 +162,10 @@ class _ExcelImportPanelState extends ConsumerState<ExcelImportPanel> {
   Widget _buildPreview(ExcelParseResult parsed) {
     final shown = parsed.rows.take(_previewLimit).toList();
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.gapPage,
+        vertical: 16,
+      ),
       children: [
         if (parsed.headerError != null)
           Card(
