@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
@@ -37,7 +38,10 @@ class AccountsManagementScreen extends ConsumerWidget {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.gapPage,
+                vertical: 12,
+              ),
               children: [
                 for (final entry in _accountTypes.entries)
                   if (accounts.any((a) => a.type == entry.value))

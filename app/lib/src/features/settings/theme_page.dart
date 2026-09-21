@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../shared/app_theme.dart';
 import 'theme_providers.dart';
 
 /// 主题配色（十一期 R5）：内置 8 套 seed 色，选择即时生效并持久化（仅浅色主题）。
@@ -13,7 +14,10 @@ class ThemePage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('主题配色')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.gapPage,
+          vertical: 16,
+        ),
         children: [
           const Text(
             '选择应用主题色（即时生效，重启后保留）',

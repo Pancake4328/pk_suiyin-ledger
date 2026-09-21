@@ -22,7 +22,12 @@ class _ManagementTabsScreenState extends State<ManagementTabsScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.gapPage,
+              8,
+              AppTokens.gapPage,
+              4,
+            ),
             child: PillTabs(
               items: const ['分类', '标签'],
               selectedIndex: _index,

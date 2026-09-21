@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
@@ -47,7 +48,10 @@ class AssetCompositionScreen extends ConsumerWidget {
               ),
             )
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.gapPage,
+                vertical: 16,
+              ),
               child: SectionCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
