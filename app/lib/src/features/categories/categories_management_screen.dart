@@ -335,6 +335,13 @@ class CategoryEditDialog extends ConsumerStatefulWidget {
   /// 新建时的预置类型（编辑时忽略，以被编辑分类的 type 为准）。
   final String? initialType;
 
+  /// 初始类型决策：编辑态以被编辑分类的 type 为准；新建态用预置类型；兜底 expense。
+  static String resolveInitialType({
+    Category? category,
+    String? initialType,
+  }) =>
+      category?.type ?? initialType ?? 'expense';
+
   @override
   ConsumerState<CategoryEditDialog> createState() => _CategoryEditDialogState();
 }
@@ -352,7 +359,10 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
     _isEdit = widget.category != null;
     _nameCtrl = TextEditingController(text: widget.category?.name ?? '');
     _pickedIcon = widget.category?.icon;
-    _type = widget.category?.type ?? widget.initialType ?? 'expense';
+    _type = CategoryEditDialog.resolveInitialType(
+      category: widget.category,
+      initialType: widget.initialType,
+    );
   }
 
   @override
