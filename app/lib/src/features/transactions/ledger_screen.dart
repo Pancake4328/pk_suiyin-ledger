@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/app_scaffold.dart';
@@ -174,6 +175,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       for (final node in _flattenAll(categoryNodes))
         node.category.id: node.category.name,
     };
+    final categoryPathNames = buildCategoryPathNames(categoryNodes);
     final allCategoryIcons = <int, String>{
       for (final node in _flattenAll(categoryNodes))
         node.category.id: node.category.icon,
@@ -467,7 +469,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                             for (final t in byDay[day]!)
                               TxListTile(
                                 fallbackTitle:
-                                    allCategories[t.categoryId] ?? '—',
+                                    categoryPathNames[t.categoryId] ??
+                                        allCategories[t.categoryId] ??
+                                        '未分类',
                                 timeText:
                                     DateFormat('HH:mm').format(t.datetime),
                                 leading: Container(

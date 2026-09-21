@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
@@ -39,6 +40,8 @@ class CategoryTransactionsScreen extends ConsumerWidget {
       for (final node in ref.watch(categoriesControllerProvider))
         node.category.id: node.category.name,
     };
+    final categoryPathNames =
+        buildCategoryPathNames(ref.watch(categoriesControllerProvider));
     final accountNames = <int, String>{
       for (final a in ref.watch(accountsControllerProvider)) a.id: a.name,
     };
@@ -119,7 +122,10 @@ class CategoryTransactionsScreen extends ConsumerWidget {
                                 timeText:
                                     DateFormat('HH:mm').format(t.datetime),
                                 note: t.note,
-                                fallbackTitle: categoryNames[t.categoryId] ?? '',
+                                fallbackTitle:
+                                    categoryPathNames[t.categoryId] ??
+                                        categoryNames[t.categoryId] ??
+                                        '',
                                 trailing: TxTrailingAmount(
                                   amountText: formatFen(t.amount),
                                   subText: [

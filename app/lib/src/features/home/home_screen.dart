@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../accounts/account_form_screen.dart';
@@ -113,6 +114,8 @@ class HomeScreen extends ConsumerWidget {
     final categoryMap = <int, CategoryNode>{
       for (final node in ref.read(categoriesControllerProvider)) ..._flatten(node),
     };
+    final categoryPathNames =
+        buildCategoryPathNames(ref.read(categoriesControllerProvider));
     final tagRefs = await (db.select(db.txTags)
           ..where((t) => t.txId.equals(txId)))
         .get();
@@ -142,7 +145,9 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             if (categoryMap[tx.categoryId] != null)
-              Text('分类：${categoryMap[tx.categoryId]!.category.name}'),
+              Text(
+                '分类：${categoryPathNames[tx.categoryId] ?? categoryMap[tx.categoryId]!.category.name}',
+              ),
             if (account != null) Text('账户：${account.name}'),
             if (tagNames.isNotEmpty) Text('标签：${tagNames.join('、')}'),
             Text('时间：${DateFormat('yyyy-MM-dd HH:mm').format(tx.datetime)}'),
@@ -277,7 +282,10 @@ class HomeScreen extends ConsumerWidget {
     final allCategories = <int, CategoryNode>{
       for (final node in categoryNodes) ..._flatten(node),
     };
+    final categoryPathNames = buildCategoryPathNames(categoryNodes);
     String categoryName(int? categoryId, String type) {
+      final pathName = categoryId == null ? null : categoryPathNames[categoryId];
+      if (pathName != null) return pathName;
       final node = categoryId == null ? null : allCategories[categoryId];
       return node?.category.name ?? _typeChinese[type] ?? type;
     }
