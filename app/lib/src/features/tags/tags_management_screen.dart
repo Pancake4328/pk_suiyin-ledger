@@ -189,6 +189,11 @@ class _TagEditDialogState extends ConsumerState<TagEditDialog> {
     return int.tryParse(cleaned, radix: 16);
   }
 
+  /// 是否为合法的 `#RRGGBB`（`#` 可省略，大小写不限）。
+  static final RegExp _hexPattern = RegExp(r'^#?[0-9a-fA-F]{6}$');
+
+  static bool _isValidHex(String text) => _hexPattern.hasMatch(text.trim());
+
   /// 若当前文本命中调色板则返回对应色值，否则为 null（视为自定义/无颜色）。
   Color? _paletteColorFor(String hex) {
     final value = _parseHex(hex);
@@ -242,10 +247,15 @@ class _TagEditDialogState extends ConsumerState<TagEditDialog> {
       messenger.showSnackBar(const SnackBar(content: Text('请输入标签名称')));
       return;
     }
+    final rawColor = _colorCtrl.text.trim();
+    if (rawColor.isNotEmpty && !_isValidHex(rawColor)) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('颜色格式不正确，请输入 #RRGGBB')));
+      return;
+    }
     setState(() => _submitting = true);
     try {
-      final color =
-          _colorCtrl.text.trim().isEmpty ? null : _colorCtrl.text.trim();
+      final color = rawColor.isEmpty ? null : rawColor;
       if (_isEdit) {
         await widget.controller
             .update(widget.tag!.id, name: _nameCtrl.text.trim(), color: color);
