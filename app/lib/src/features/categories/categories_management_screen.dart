@@ -208,12 +208,12 @@ class _CategoryTile extends ConsumerWidget {
     return SoftListTile(
       onTap: expandable ? onToggle : null,
       leading: SizedBox(
-        width: 52,
+        width: 38,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: 26,
+              width: 20,
               child: expandable
                   ? IconButton(
                       padding: EdgeInsets.zero,
@@ -221,20 +221,20 @@ class _CategoryTile extends ConsumerWidget {
                       tooltip: expanded ? '折叠子分类' : '展开子分类',
                       icon: Icon(
                         expanded ? Icons.expand_more : Icons.chevron_right,
-                        size: 20,
+                        size: 16,
                       ),
                       onPressed: onToggle,
                     )
                   : null,
             ),
-            StoredIcon(c.icon, size: 20, fallback: AppIcons.fallbackCategory),
+            StoredIcon(c.icon, size: 16, fallback: AppIcons.fallbackCategory),
           ],
         ),
       ),
       title: '${c.name}（${c.type == 'expense' ? '支出' : '收入'}）',
       subtitle: depth == 0 ? null : '第 ${depth + 1} 级',
       padding: EdgeInsets.only(
-        left: 16 + 22.0 * (depth > 3 ? 3 : depth),
+        left: 16 + 14.0 * (depth > 3 ? 3 : depth),
         right: 16,
         top: 11,
         bottom: 11,
@@ -244,6 +244,7 @@ class _CategoryTile extends ConsumerWidget {
         children: [
           IconButton(
             tooltip: '新建子分类',
+            iconSize: 18,
             icon: const Icon(Icons.add_box_outlined),
             onPressed: () => showDialog<void>(
               context: context,
@@ -256,6 +257,7 @@ class _CategoryTile extends ConsumerWidget {
           ),
           IconButton(
             tooltip: '编辑',
+            iconSize: 18,
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => showDialog<void>(
               context: context,
@@ -264,6 +266,7 @@ class _CategoryTile extends ConsumerWidget {
           ),
           IconButton(
             tooltip: '删除',
+            iconSize: 18,
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
               final ok = await showDialog<bool>(
@@ -305,8 +308,8 @@ class _CategoryTile extends ConsumerWidget {
           ReorderableDragStartListener(
             index: dragIndex,
             child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Icon(Icons.drag_handle),
+              padding: EdgeInsets.symmetric(horizontal: 2),
+              child: Icon(Icons.drag_handle, size: 16),
             ),
           ),
         ],
