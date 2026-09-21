@@ -11,7 +11,7 @@ import '../../shared/time_range_selector.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
-import '../../shared/ui/soft_list_tile.dart';
+import '../../shared/ui/tx_list_tile.dart';
 import '../transactions/tx_detail_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 import '../transactions/transactions_providers.dart';
@@ -295,22 +295,24 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                           margin: const EdgeInsets.only(bottom: 12),
                           children: [
                             for (final t in byDay[day]!)
-                              SoftListTile(
-                                dense: true,
+                              TxListTile(
+                                timeText: DateFormat('HH:mm').format(t.datetime),
                                 leading: Icon(_txIcon(t.type),
                                     size: 18, color: _txColor(t.type)),
-                                title: (t.type == 'transfer_out' ||
+                                note: '',
+                                fallbackTitle: (t.type == 'transfer_out' ||
                                         t.type == 'transfer_in')
                                     ? '转账'
                                     : (_categoryNameOf(t.categoryId) ??
-                                        (t.note.isNotEmpty
-                                            ? t.note
-                                            : '未分类')),
-                                subtitle:
-                                    DateFormat('HH:mm').format(t.datetime),
-                                trailingText:
-                                    _txSign(t.type) + formatFen(t.amount),
-                                trailingTextColor: _txColor(t.type),
+                                        (t.note.isNotEmpty ? t.note : '')),
+                                trailing: TxTrailingAmount(
+                                  amountText:
+                                      _txSign(t.type) + formatFen(t.amount),
+                                  subText: t.balanceAfter == null
+                                      ? '余额待重算'
+                                      : '余额 ${formatFen(t.balanceAfter!)}',
+                                  amountColor: _txColor(t.type),
+                                ),
                                 onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
                                         builder: (_) =>
