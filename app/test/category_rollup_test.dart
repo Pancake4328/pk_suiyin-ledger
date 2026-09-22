@@ -6,6 +6,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 
 import 'package:suiyin_ledger/src/data/database.dart';
 import 'package:suiyin_ledger/src/features/categories/categories_controller.dart';
+import 'package:suiyin_ledger/src/features/reports/category_pie_chart.dart';
 import 'package:suiyin_ledger/src/shared/category_display.dart';
 import 'package:suiyin_ledger/src/shared/category_top_aggregator.dart';
 
@@ -68,13 +69,14 @@ void main() {
     await db.close();
   });
 
-  Future<void> insertTx(String type, int amount, int categoryId) async {
+  Future<void> insertTx(String type, int amount, [int? categoryId]) async {
     await db.into(db.transactions).insert(TransactionsCompanion.insert(
           journalId: journalId,
           accountId: accountId,
           type: type,
           amount: amount,
-          categoryId: Value(categoryId),
+          categoryId:
+              categoryId == null ? const Value.absent() : Value(categoryId),
           datetime: DateTime(2026, 8, 15, 12),
           createdAt: DateTime(2026, 8, 15, 12),
           updatedAt: DateTime(2026, 8, 15, 12),
@@ -89,8 +91,18 @@ void main() {
     await insertTx('income', 200, foodId); // id=1 一级
   }
 
+  /// 「一级分类统计」卡片口径。
   Future<List<CategoryTopSummary>> sum(String type) =>
       CategoryTopAggregator.sumByTopCategory(
+        db,
+        journalId: journalId,
+        type: type,
+        start: start,
+        end: end,
+      );
+
+  /// 饼图数据源（与卡片同源、同口径、逐项一致）。
+  Future<List<CategoryPieRow>> pie(String type) => loadCategoryPieRows(
         db,
         journalId: journalId,
         type: type,
@@ -157,6 +169,78 @@ void main() {
     expect(names[mixueId], '饮食-奶茶-蜜雪冰城');
     expect(names[foodId], '饮食');
     expect(names[trafficId], '交通');
+  });
+
+  test('【7】核心回归锁：饼图条目集合 == 统计卡条目集合（逐项 id/名称/金额）', () async {
+    await seed();
+    final card = await sum('expense');
+    final rows = await pie('expense');
+    expect(
+      rows.map((e) => e.categoryId).toSet(),
+      card.map((e) => e.topCategoryId).toSet(),
+    );
+    expect(rows.length, card.length);
+    for (final c in card) {
+      final p = rows.firstWhere((e) => e.categoryId == c.topCategoryId);
+      expect(p.amount, c.amount, reason: '一级分类「${c.name}」金额应与统计卡一致');
+      expect(p.name, c.name);
+    }
+  });
+
+  test('【8】多层归并：饼图只含一级，三级/二级计入顶级祖先', () async {
+    await seed();
+    final rows = await pie('expense');
+    final ids = rows.map((e) => e.categoryId).toSet();
+    expect(ids, {foodId, trafficId});
+    expect(ids, isNot(contains(milkTeaId)));
+    expect(ids, isNot(contains(mixueId)));
+    // 三级 100 + 二级 50 归入一级「饮食」=150；一级交通=30。
+    expect(rows.firstWhere((e) => e.categoryId == foodId).amount, 150);
+    expect(rows.firstWhere((e) => e.categoryId == trafficId).amount, 30);
+  });
+
+  test('【9】占比分母 = 统计卡合计：无分类不计入、不显示', () async {
+    await seed();
+    await insertTx('expense', 20); // 无分类归属支出，两边都不计入
+    final rows = await pie('expense');
+    final card = await sum('expense');
+    final pieTotal = rows.fold<int>(0, (s, e) => s + e.amount);
+    final cardTotal = card.fold<int>(0, (s, e) => s + e.amount);
+    expect(pieTotal, cardTotal);
+    expect(pieTotal, 180); // 不含无分类的 20
+    expect(rows.any((e) => e.amount == 20), isFalse);
+    expect(
+      rows.map((e) => e.categoryId).toSet(),
+      card.map((e) => e.topCategoryId).toSet(),
+    );
+    final ratioSum = rows.fold<double>(0, (s, e) => s + e.amount / pieTotal);
+    expect(ratioSum, closeTo(1.0, 1e-9));
+  });
+
+  test('【10】分类被删除后，其流水饼图与统计卡一致地不显示', () async {
+    await insertTx('expense', 30, trafficId);
+    await (db.delete(db.categories)..where((t) => t.id.equals(trafficId))).go();
+    final card = await sum('expense');
+    final rows = await pie('expense');
+    expect(rows, isEmpty);
+    expect(card, isEmpty);
+  });
+
+  test('【11】空数据：饼图与统计卡均为空且不抛异常', () async {
+    expect(await pie('expense'), isEmpty);
+    expect(await sum('expense'), isEmpty);
+  });
+
+  test('【12】收入类型：饼图只含一级收入且与统计卡一致', () async {
+    await seed();
+    final card = await sum('income');
+    final rows = await pie('income');
+    expect(rows.map((e) => e.categoryId).toSet(), {foodId});
+    expect(rows.single.amount, 200);
+    expect(
+      rows.map((e) => e.categoryId).toSet(),
+      card.map((e) => e.topCategoryId).toSet(),
+    );
   });
 }
 
