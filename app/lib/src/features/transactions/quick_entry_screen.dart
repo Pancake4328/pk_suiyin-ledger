@@ -15,6 +15,8 @@ import '../tags/tags_management_screen.dart';
 import '../accounts/accounts_controller.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/back_exit_guard.dart';
+import '../../shared/category_depth.dart';
+import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/amount_text.dart';
@@ -23,7 +25,6 @@ import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
 import 'attachment_store.dart';
-import 'category_tree_picker_screen.dart';
 import 'transactions_providers.dart';
 
 const _boxedOutlineBorder = OutlineInputBorder(
@@ -222,22 +223,31 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     }
   }
 
-  /// 分类页内直接新建分类（创建后自动选中并进入表单）。
-  Future<void> _createCategory() async {
+  /// 分类页内新建分类（创建后自动选中并进入表单）。
+  ///
+  /// 传 [parent] 时在其下新建子分类（长按触发），受三级上限约束
+  /// （[parentDepth] 为父分类层级，一级 = 1）；不传则新建一级分类。
+  Future<void> _createCategory({CategoryNode? parent, int parentDepth = 1}) async {
     final messenger = ScaffoldMessenger.of(context);
-    final nameCtrl = TextEditingController();
+    if (parent != null && !canCreateChildAtDepth(parentDepth)) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text(maxCategoryDepthMessage)));
+      return;
+    }
+    var typedName = '';
     String? pickedIcon;
     final created = await showDialog<String>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: Text('新建$_typeLabel分类'),
+          title: Text(parent == null ? '新建$_typeLabel分类' : '新建子分类'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextField(
-                controller: nameCtrl,
                 autofocus: true,
+                onChanged: (v) => typedName = v,
                 decoration: const InputDecoration(
                   labelText: '名称',
                   border: OutlineInputBorder(),
@@ -249,6 +259,12 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                 fallback: AppIcons.fallbackCategory,
                 onChanged: (v) => setLocal(() => pickedIcon = v),
               ),
+              if (parent != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text('父分类：${parent.category.name}',
+                      style: const TextStyle(color: Colors.grey)),
+                ),
             ],
           ),
           actions: [
@@ -257,7 +273,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               child: const Text('取消'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(nameCtrl.text.trim()),
+              onPressed: () => Navigator.of(ctx).pop(typedName.trim()),
               child: const Text('创建'),
             ),
           ],
@@ -265,7 +281,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       ),
     );
     _dismissKeyboard();
-    nameCtrl.dispose();
     if (created == null || created.isEmpty || !mounted) return;
     try {
       final journalId = ref
@@ -279,6 +294,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           .read(categoriesControllerProvider.notifier)
           .create(
             journalId: journalId,
+            parentId: parent?.category.id,
             name: created,
             type: _type,
             icon: pickedIcon ?? 'material:category',
@@ -294,7 +310,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     }
   }
 
-  /// 该类型的顶级分类节点（供逐级选择页使用）。
+  /// 该类型的顶级分类节点（已按 sort 排序，供 DFS 平铺使用）。
   List<CategoryNode> _treeOf(String type) {
     final nodes = ref.read(categoriesControllerProvider);
     return [
@@ -303,39 +319,23 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     ];
   }
 
-  /// 点击一级分类：无子级直接选中；有子级进入次级选择页。
-  Future<void> _onPickLevelOne(CategoryNode node) async {
-    if (node.children.isEmpty) {
-      setState(() {
-        _categoryId = node.category.id;
-        _step = 2;
-      });
-      return;
-    }
-    final picked = await Navigator.of(context).push<int>(
-      MaterialPageRoute(
-        builder: (_) => CategoryTreePickerScreen(
-          roots: node.children,
-          title: '选择${node.category.name}下的分类',
-        ),
-      ),
-    );
+  /// 点击分类格子：直接选中并进入表单（不再下钻次级页）。
+  void _onPickCategory(int categoryId) {
     _dismissKeyboard();
-    if (picked == null || !mounted) return;
     setState(() {
-      _categoryId = picked;
+      _categoryId = categoryId;
       _step = 2;
     });
   }
 
-  /// 分类层级小卡片（一级分类网格用）。
-  Widget _levelTile({
+  /// 分类平铺小卡片（三列网格用）：点击=选中，长按=建子分类。
+  Widget _categoryTile({
     required String label,
     String? storedIcon,
     IconData? icon,
-    required bool hasChildren,
     required bool selected,
     required VoidCallback onTap,
+    VoidCallback? onLongPress,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
@@ -346,6 +346,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           child: Column(
@@ -361,16 +362,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               const SizedBox(height: 6),
               Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13),
               ),
-              if (hasChildren)
-                Icon(
-                  Icons.chevron_right,
-                  size: 16,
-                  color: scheme.onSurfaceVariant,
-                ),
             ],
           ),
         ),
@@ -617,8 +613,10 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   }
 
   Widget _buildCategoryStep(BuildContext context) {
-    final roots = _treeOf(_type); // 一级分类节点（已按排序返回）
-    if (roots.isEmpty) {
+    // 二十四期 I3：一次性平铺全部层级（DFS：父紧跟其后，同级保序），
+    // 格子文字用完整路径名（复用 buildCategoryPathNames）。
+    final flat = flattenCategoryTree(_treeOf(_type));
+    if (flat.isEmpty) {
       return EmptyState(
         icon: Icons.category_outlined,
         title: '该类型暂无分类',
@@ -626,7 +624,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           label: '新建分类',
           icon: Icons.add_circle_outline,
           variant: SoftButtonVariant.secondary,
-          onPressed: _createCategory,
+          onPressed: () => _createCategory(),
         ),
       );
     }
@@ -637,46 +635,44 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         AppTokens.gapPage,
         16 + AppTokens.navFloatingInset,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const columns = 3;
-              const spacing = 8.0;
-              final tileWidth =
-                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children: [
-                  for (final node in roots)
-                    SizedBox(
-                      width: tileWidth,
-                      child: _levelTile(
-                        label: node.category.name,
-                        storedIcon: node.category.icon,
-                        hasChildren: node.children.isNotEmpty,
-                        selected: _categoryId == node.category.id,
-                        onTap: () => _onPickLevelOne(node),
-                      ),
-                    ),
-                  // 新建分类入口（与分类同级）
-                  SizedBox(
-                    width: tileWidth,
-                    child: _levelTile(
-                      label: '新建分类',
-                      icon: Icons.add_circle_outline,
-                      hasChildren: false,
-                      selected: false,
-                      onTap: _createCategory,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const columns = 3;
+          const spacing = 8.0;
+          final tileWidth =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+          return Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: [
+              for (final item in flat)
+                SizedBox(
+                  width: tileWidth,
+                  child: _categoryTile(
+                    label: item.pathName,
+                    storedIcon: item.node.category.icon,
+                    selected: _categoryId == item.node.category.id,
+                    onTap: () => _onPickCategory(item.node.category.id),
+                    // 长按建子分类（第 3 级会被 _createCategory 拦截提示）。
+                    onLongPress: () => _createCategory(
+                      parent: item.node,
+                      parentDepth: item.depth,
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-        ],
+                ),
+              // 新建一级分类入口（既有形态，与分类同级）。
+              SizedBox(
+                width: tileWidth,
+                child: _categoryTile(
+                  label: '新建分类',
+                  icon: Icons.add_circle_outline,
+                  selected: false,
+                  onTap: () => _createCategory(),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
