@@ -181,7 +181,7 @@ class _RecurrenceManagementScreenState
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: AppTokens.fontTileTitle,
                       fontWeight: FontWeight.w600,
                       color: AppTokens.textPrimary,
                     ),
@@ -218,7 +218,7 @@ class _RecurrenceManagementScreenState
                 ? '下次生成：${DateFormat('yyyy-MM-dd').format(r.nextDate!)}'
                 : '已停用',
             style: const TextStyle(
-              fontSize: 12.5,
+              fontSize: AppTokens.fontTileSubtitle,
               color: AppTokens.textTertiary,
             ),
           ),
@@ -262,7 +262,7 @@ class _RecurrenceManagementScreenState
                 child: Text(
                   '暂无生成记录',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTokens.fontTileSubtitle,
                     color: AppTokens.textTertiary,
                   ),
                 ),

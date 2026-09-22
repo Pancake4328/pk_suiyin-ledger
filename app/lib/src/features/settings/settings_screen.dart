@@ -60,7 +60,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 12),
             const Text('用户名在注册时设定，暂不支持修改',
-                style: TextStyle(fontSize: 12, color: Colors.grey)),
+                style: TextStyle(
+                    fontSize: AppTokens.fontTileSubtitle, color: Colors.grey)),
           ],
         ),
         actions: [
@@ -90,7 +91,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const Text(
             '主题配色',
             style: TextStyle(
-              fontSize: 14.5,
+              fontSize: AppTokens.fontTileTitle,
               fontWeight: FontWeight.w500,
               color: AppTokens.textPrimary,
             ),
@@ -98,7 +99,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 3),
           const Text(
             '内置 8 套配色，选择即生效',
-            style: TextStyle(fontSize: 12, color: AppTokens.textTertiary),
+            style: TextStyle(
+                fontSize: AppTokens.fontTileSubtitle,
+                color: AppTokens.textTertiary),
           ),
           const SizedBox(height: 14),
           Column(

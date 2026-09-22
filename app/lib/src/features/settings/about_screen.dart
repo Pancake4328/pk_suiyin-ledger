@@ -105,7 +105,7 @@ class _AboutScreenState extends State<AboutScreen> {
               Text(
                 '版本 $_version ($_build)',
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppTokens.fontTileSubtitle,
                   color: AppTokens.textTertiary,
                 ),
               ),
@@ -161,7 +161,7 @@ class _AboutScreenState extends State<AboutScreen> {
               Text(
                 AboutScreen.repoUrl,
                 style: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppTokens.fontTileSubtitle,
                   color: AppTokens.textSecondary,
                 ),
               ),
@@ -190,7 +190,7 @@ class _AboutScreenState extends State<AboutScreen> {
             '无需注册、无需联网，也不会上传到任何服务器。'
             '删除应用会同时删除本地数据，请定期使用「备份与恢复」导出备份文件。',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: AppTokens.fontTileSubtitle,
               height: 1.6,
               color: AppTokens.textSecondary,
             ),
@@ -210,7 +210,7 @@ class _AboutScreenState extends State<AboutScreen> {
             '· simple-icons 品牌图标（CC0-1.0，可免费商用）\n'
             '· 其余金融/银行卡图标为项目自绘。',
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: AppTokens.fontTileSubtitle,
               height: 1.7,
               color: AppTokens.textSecondary,
             ),
@@ -221,7 +221,9 @@ class _AboutScreenState extends State<AboutScreen> {
         const Center(
           child: Text(
             '© 2026 碎银本 · Suiyin Ledger',
-            style: TextStyle(fontSize: 11, color: AppTokens.textTertiary),
+            style: TextStyle(
+                fontSize: AppTokens.fontTileSubtitle,
+                color: AppTokens.textTertiary),
           ),
         ),
         ],

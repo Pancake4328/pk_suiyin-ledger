@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/database_provider.dart';
+import '../../shared/app_theme.dart';
 import '../import_export/backup_service.dart';
 import 'wipe_service.dart';
 
@@ -23,6 +24,14 @@ class BackupPage extends ConsumerStatefulWidget {
 }
 
 class _BackupPageState extends ConsumerState<BackupPage> {
+  /// 设置域统一字号（二十四期 F3）：条目行标题/副标题对齐分类管理基准。
+  static const TextStyle _titleStyle = TextStyle(
+    fontSize: AppTokens.fontTileTitle,
+    fontWeight: FontWeight.w500,
+  );
+  static const TextStyle _subtitleStyle =
+      TextStyle(fontSize: AppTokens.fontTileSubtitle);
+
   bool? _autoBackup; // null = 读取中
   bool _busy = false;
   String _dir = '';
@@ -169,18 +178,22 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text('自动备份', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            child: Text('自动备份',
+                style: TextStyle(
+                    fontSize: AppTokens.fontTileSubtitle, color: Colors.grey)),
           ),
           SwitchListTile(
-            title: const Text('自动备份'),
-            subtitle: const Text('启动后自动备份数据（保留最近 5 份）'),
+            title: const Text('自动备份', style: _titleStyle),
+            subtitle:
+                const Text('启动后自动备份数据（保留最近 5 份）', style: _subtitleStyle),
             value: _autoBackup ?? false,
             onChanged: disabled ? null : _toggleAutoBackup,
           ),
           ListTile(
             leading: const Icon(Icons.backup_outlined),
-            title: const Text('立即备份一次'),
-            subtitle: Text(_busy ? '处理中…' : '备份到应用内目录（保留最近 5 份）'),
+            title: const Text('立即备份一次', style: _titleStyle),
+            subtitle: Text(_busy ? '处理中…' : '备份到应用内目录（保留最近 5 份）',
+                style: _subtitleStyle),
             trailing: _busy
                 ? const SizedBox(
                     width: 18,
@@ -192,29 +205,34 @@ class _BackupPageState extends ConsumerState<BackupPage> {
           ),
           ListTile(
             leading: const Icon(Icons.save_alt),
-            title: const Text('导出备份文件'),
-            subtitle: const Text('保存为 zip，可自行选择手机的 Download 文件夹'),
+            title: const Text('导出备份文件', style: _titleStyle),
+            subtitle: const Text('保存为 zip，可自行选择手机的 Download 文件夹',
+                style: _subtitleStyle),
             onTap: _busy ? null : _exportBackup,
           ),
           ListTile(
             leading: const Icon(Icons.folder_open),
-            title: const Text('打开备份文件夹'),
+            title: const Text('打开备份文件夹', style: _titleStyle),
             subtitle: Text(_dir.isEmpty ? '读取中…' : _dir,
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+                style: _subtitleStyle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
             onTap: _dir.isEmpty ? null : _openFolder,
           ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.restore),
-            title: const Text('从备份文件恢复'),
-            subtitle: const Text('选择 zip 备份文件，恢复后覆盖当前全部数据'),
+            title: const Text('从备份文件恢复', style: _titleStyle),
+            subtitle: const Text('选择 zip 备份文件，恢复后覆盖当前全部数据',
+                style: _subtitleStyle),
             onTap: _busy ? null : _restoreFromFile,
           ),
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Text(
               '说明：自动备份与「立即备份一次」写入应用内目录；「导出备份文件」用于把备份另存到手机公共目录（如 Download）。恢复操作不可撤销，请谨慎使用。',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(
+                  fontSize: AppTokens.fontTileSubtitle, color: Colors.grey),
             ),
           ),
         ],
