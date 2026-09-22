@@ -60,6 +60,7 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
           type: _type,
           start: start,
           end: end,
+          includeUncategorized: true,
         );
         return <CategoryPieRow>[
           for (final t in tops)
