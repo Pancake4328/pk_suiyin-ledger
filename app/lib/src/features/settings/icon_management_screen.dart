@@ -39,6 +39,17 @@ class IconManagementScreen extends ConsumerStatefulWidget {
 class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
   int _tabIndex = 0;
 
+  /// 已展开的分类节点 id（默认全部折叠：只显示一级分类）。
+  final Set<int> _expandedIds = <int>{};
+
+  void _toggle(int categoryId) {
+    setState(() {
+      if (!_expandedIds.remove(categoryId)) {
+        _expandedIds.add(categoryId);
+      }
+    });
+  }
+
   /// 分类默认图标（与分类管理页新建时一致）。
   String _defaultCategoryIcon() => AppIcons.fallbackCategory.key;
 
@@ -139,6 +150,7 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
     messenger.showSnackBar(const SnackBar(content: Text('已恢复默认图标')));
   }
 
+  /// 全量平铺（含全部层级，供「恢复默认图标」遍历用；不受折叠影响）。
   List<_CategoryRow> _flatten(List<CategoryNode> nodes) {
     final rows = <_CategoryRow>[];
     void walk(List<CategoryNode> level, int depth) {
@@ -152,10 +164,27 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
     return rows;
   }
 
+  /// 当前可见行：一级分类始终显示；子级仅在其父节点展开时出现。
+  List<_CategoryRow> _visibleRows(List<CategoryNode> nodes) {
+    final rows = <_CategoryRow>[];
+    void walk(List<CategoryNode> level, int depth) {
+      for (final node in level) {
+        rows.add(_CategoryRow(node: node, depth: depth));
+        if (node.children.isNotEmpty &&
+            _expandedIds.contains(node.category.id)) {
+          walk(node.children, depth + 1);
+        }
+      }
+    }
+
+    walk(nodes, 0);
+    return rows;
+  }
+
   Widget _buildCategoryTab() {
     final nodes = ref.watch(categoriesControllerProvider);
     final categoryPathNames = buildCategoryPathNames(nodes);
-    final rows = _flatten(nodes);
+    final rows = _visibleRows(nodes);
     if (rows.isEmpty) {
       return const Padding(
         padding: EdgeInsets.only(top: 48),
@@ -165,28 +194,65 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
     return SoftGroupCard(
       children: [
         for (final row in rows)
-          SoftListTile(
-            title: categoryPathNames[row.node.category.id] ??
-                row.node.category.name,
-            leading: StoredIcon(
-              row.node.category.icon,
-              size: 22,
-              fallback: AppIcons.fallbackCategory,
-            ),
-            padding: EdgeInsets.only(
-              left: 16 + 22.0 * (row.depth > 3 ? 3 : row.depth),
-              right: 16,
-              top: 11,
-              bottom: 11,
-            ),
-            trailing: const Icon(
-              Icons.chevron_right,
-              size: 18,
-              color: AppTokens.textTertiary,
-            ),
-            onTap: () => _pickCategoryIcon(row.node),
-          ),
+          _buildCategoryRow(row, categoryPathNames),
       ],
+    );
+  }
+
+  Widget _buildCategoryRow(
+    _CategoryRow row,
+    Map<int, String> categoryPathNames,
+  ) {
+    final node = row.node;
+    final c = node.category;
+    final hasChildren = node.children.isNotEmpty;
+    final expanded = _expandedIds.contains(c.id);
+    return SoftListTile(
+      title: categoryPathNames[c.id] ?? c.name,
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 20,
+            child: hasChildren
+                ? IconButton(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    tooltip: expanded ? '折叠子分类' : '展开子分类',
+                    icon: Icon(
+                      expanded ? Icons.expand_more : Icons.chevron_right,
+                      size: 16,
+                    ),
+                    onPressed: () => _toggle(c.id),
+                  )
+                : null,
+          ),
+          StoredIcon(
+            c.icon,
+            size: 22,
+            fallback: AppIcons.fallbackCategory,
+          ),
+        ],
+      ),
+      padding: EdgeInsets.only(
+        left: 16 + 22.0 * (row.depth > 3 ? 3 : row.depth),
+        right: 16,
+        top: 11,
+        bottom: 11,
+      ),
+      // 与分类管理一致：有子级行「点整行」切换展开/折叠；叶子行点击即改图标。
+      onTap: hasChildren
+          ? () => _toggle(c.id)
+          : () => _pickCategoryIcon(node),
+      // 有子级行额外提供「更改图标」按钮（其整行点击被展开/折叠占用）。
+      trailing: hasChildren
+          ? IconButton(
+              tooltip: '更改图标',
+              iconSize: 18,
+              icon: const Icon(Icons.palette_outlined),
+              onPressed: () => _pickCategoryIcon(node),
+            )
+          : null,
     );
   }
 
@@ -255,7 +321,11 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
             child: PillTabs(
               items: const ['分类', '账户'],
               selectedIndex: _tabIndex,
-              onChanged: (i) => setState(() => _tabIndex = i),
+              // 切换标签时重置分类展开状态（明确定义：回来即默认全折叠）。
+              onChanged: (i) => setState(() {
+                _tabIndex = i;
+                _expandedIds.clear();
+              }),
             ),
           ),
           Expanded(
