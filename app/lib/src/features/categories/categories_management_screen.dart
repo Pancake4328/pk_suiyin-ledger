@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/category_depth.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/empty_state.dart';
@@ -246,14 +247,22 @@ class _CategoryTile extends ConsumerWidget {
             tooltip: '新建子分类',
             iconSize: 18,
             icon: const Icon(Icons.add_box_outlined),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => CategoryEditDialog(
-                controller: controller,
-                parent: c,
-                initialType: c.type,
-              ),
-            ),
+            onPressed: () {
+              // 二十四期 I2：最多三级，第 3 级下不可再建子分类。
+              if (!canCreateChildAtDepth(depth + 1)) {
+                messenger.showSnackBar(
+                    const SnackBar(content: Text(maxCategoryDepthMessage)));
+                return;
+              }
+              showDialog<void>(
+                context: context,
+                builder: (_) => CategoryEditDialog(
+                  controller: controller,
+                  parent: c,
+                  initialType: c.type,
+                ),
+              );
+            },
           ),
           IconButton(
             tooltip: '编辑',
