@@ -7,6 +7,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
+import 'version_info_screen.dart';
 
 /// 关于软件：应用信息、渠道、版本、仓库地址、开源致谢与隐私说明。
 class AboutScreen extends StatefulWidget {
@@ -43,6 +44,13 @@ class _AboutScreenState extends State<AboutScreen> {
     } catch (_) {
       // 读取失败时保持占位符，不影响界面
     }
+  }
+
+  /// 打开「版本信息 / 更新日志」页。
+  void _openVersionInfo() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const VersionInfoScreen()),
+    );
   }
 
   void _copy(String text, String label) {
@@ -102,11 +110,31 @@ class _AboutScreenState extends State<AboutScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                '版本 $_version ($_build)',
-                style: const TextStyle(
-                  fontSize: AppTokens.fontTileSubtitle,
-                  color: AppTokens.textTertiary,
+              // 版本号可点开查看版本信息 / 更新日志。
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: _openVersionInfo,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '版本 $_version ($_build)',
+                        style: const TextStyle(
+                          fontSize: AppTokens.fontTileSubtitle,
+                          color: AppTokens.textTertiary,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 16,
+                        color: AppTokens.textTertiary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -134,6 +162,8 @@ class _AboutScreenState extends State<AboutScreen> {
                 title: '版本号',
                 icon: Icons.tag,
                 trailingText: _version,
+                showChevron: true,
+                onTap: _openVersionInfo,
                 dense: true,
               ),
               SoftListTile(
