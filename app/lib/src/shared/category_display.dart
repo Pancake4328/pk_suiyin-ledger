@@ -42,3 +42,34 @@ String? categoryPathNameOf(
   final name = pathNames[categoryId];
   return (name == null || name.trim().isEmpty) ? null : name;
 }
+
+/// DFS 平铺后的分类项：节点 + 完整路径名 + 层级（一级 = 1）。
+typedef FlatCategoryItem = ({CategoryNode node, String pathName, int depth});
+
+/// 把分类树按 **DFS** 顺序平铺（二十四期 I3）：
+/// 每个分类**紧跟其父分类之后**（父 → 子 → 孙 → 下一个同级父…），
+/// 同级之间保持传入顺序（调用方已按 `sort` 排好），**不打乱**。
+///
+/// [pathName] 直接复用 [buildCategoryPathNames]（同分隔符），不另写拼接逻辑。
+List<FlatCategoryItem> flattenCategoryTree(
+  List<CategoryNode> roots, {
+  String separator = '-',
+}) {
+  final names = buildCategoryPathNames(roots, separator: separator);
+  final result = <FlatCategoryItem>[];
+  void walk(List<CategoryNode> level, int depth) {
+    for (final node in level) {
+      result.add((
+        node: node,
+        pathName: names[node.category.id] ?? node.category.name,
+        depth: depth,
+      ));
+      if (node.children.isNotEmpty) {
+        walk(node.children, depth + 1);
+      }
+    }
+  }
+
+  walk(roots, 1);
+  return result;
+}
