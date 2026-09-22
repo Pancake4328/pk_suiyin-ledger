@@ -10,11 +10,11 @@ import '../../shared/labeled_pie_chart.dart';
 import '../../shared/report_cache.dart';
 
 /// 分类聚合结果行（分类 id / 金额（分）/ 名称）。
-/// [CategoryTopAggregator.uncategorizedId] 行为「未分类」合成条目。
 typedef CategoryPieRow = ({int categoryId, int amount, String name});
 
-/// 饼图数据源：复用 [CategoryTopAggregator.sumByTopCategory] 归并到一级分类，
-/// 并把无分类归属流水并入「未分类」（不静默丢弃）。供饼图与单测共用同一入口。
+/// 饼图数据源：直接复用 [CategoryTopAggregator.sumByTopCategory] 归并到一级分类，
+/// 返回的全部为一级分类条目，与下方「一级分类统计」卡片**逐项完全一致**；
+/// 无分类归属的流水两边都不计入、不显示。供饼图与单测共用同一入口。
 Future<List<CategoryPieRow>> loadCategoryPieRows(
   AppDatabase db, {
   required int journalId,
@@ -28,7 +28,6 @@ Future<List<CategoryPieRow>> loadCategoryPieRows(
     type: type,
     start: start,
     end: end,
-    includeUncategorized: true,
   );
   return <CategoryPieRow>[
     for (final t in tops)
@@ -38,8 +37,9 @@ Future<List<CategoryPieRow>> loadCategoryPieRows(
 
 /// 分类占比饼图：按**一级分类**归并 SUM 支出/收入画饼图，可切换支出/收入，展示占比总和。
 ///
-/// 口径与下方「一级分类统计」一致：复用 [CategoryTopAggregator.sumByTopCategory]，
-/// 子 / 孙分类一律向上归入顶级祖先，扇区只出现一级分类。
+/// 口径与下方「一级分类统计」**逐项完全一致**：复用同一个
+/// [CategoryTopAggregator.sumByTopCategory]（子 / 孙分类一律向上归入顶级祖先），
+/// 扇区只出现一级分类，占比分母同为各一级分类合计；无分类归属的流水两边都不计入、不显示。
 ///
 /// UI v2：浅色柔和卡片 + 胶囊 Tab + 金额层级排版；**配色令牌与文案均保持不变**。
 class CategoryPieChart extends ConsumerStatefulWidget {

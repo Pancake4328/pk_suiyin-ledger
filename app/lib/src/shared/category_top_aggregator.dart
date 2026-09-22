@@ -1,7 +1,6 @@
 import 'package:suiyin_ledger/src/data/database.dart';
 
 import 'category_aggregator.dart';
-import 'money_aggregator.dart';
 
 /// 一级分类统计项（十一期 R4）：一级分类（parentId == null）在区间内的金额合计，
 /// 金额 = 该一级分类自身 + 其全部后代（子 / 孙 / …，一律向上归入顶级祖先）。
@@ -28,24 +27,12 @@ class CategoryTopSummary {
 class CategoryTopAggregator {
   const CategoryTopAggregator._();
 
-  /// 「未分类」合成条目的 id 哨兵（真实分类 id 恒为正数）。
-  static const int uncategorizedId = -1;
-
-  /// 按一级分类归并 [type] 在 [start, end] 的金额。
-  ///
-  /// [includeUncategorized] 为 true 时，额外把**无分类归属**的流水
-  /// （categoryId 为空、指向已删除分类、或父链断裂/成环）合并为一条
-  /// 名称为 [uncategorizedName] 的「未分类」条目（id = [uncategorizedId]），
-  /// 金额 = 区间内该类型全部流水合计 − 已归并的一级分类合计，保证不静默丢弃。
-  /// 默认为 false，保持「一级分类统计」既有口径不变。
   static Future<List<CategoryTopSummary>> sumByTopCategory(
     AppDatabase db, {
     required int journalId,
     required String type,
     required DateTime start,
     required DateTime end,
-    bool includeUncategorized = false,
-    String uncategorizedName = '未分类',
   }) async {
     final cats = await (db.select(db.categories)
           ..where((c) => c.journalId.equals(journalId)))
@@ -92,27 +79,6 @@ class CategoryTopAggregator {
         categoryIds: ids,
       ));
     }
-
-    if (includeUncategorized) {
-      final byType = await MoneyAggregator.sumByType(
-        db,
-        journalId: journalId,
-        start: start,
-        end: end,
-      );
-      final attributed = result.fold<int>(0, (s, e) => s + e.amount);
-      final rest = (byType[type] ?? 0) - attributed;
-      if (rest > 0) {
-        result.add(CategoryTopSummary(
-          topCategoryId: uncategorizedId,
-          name: uncategorizedName,
-          icon: '',
-          amount: rest,
-          categoryIds: const <int>{},
-        ));
-      }
-    }
-
     result.sort((a, b) => b.amount.compareTo(a.amount));
     return result;
   }

@@ -9,7 +9,6 @@ import 'package:suiyin_ledger/src/features/categories/categories_controller.dart
 import 'package:suiyin_ledger/src/features/reports/category_pie_chart.dart';
 import 'package:suiyin_ledger/src/shared/category_display.dart';
 import 'package:suiyin_ledger/src/shared/category_top_aggregator.dart';
-import 'package:suiyin_ledger/src/shared/money_aggregator.dart';
 
 class FakePathProvider extends PathProviderPlatform {
   @override
@@ -92,21 +91,17 @@ void main() {
     await insertTx('income', 200, foodId); // id=1 一级
   }
 
-  /// 「一级分类统计」卡片口径（includeUncategorized 默认 false）。
-  Future<List<CategoryTopSummary>> sum(
-    String type, {
-    bool includeUncategorized = false,
-  }) =>
+  /// 「一级分类统计」卡片口径。
+  Future<List<CategoryTopSummary>> sum(String type) =>
       CategoryTopAggregator.sumByTopCategory(
         db,
         journalId: journalId,
         type: type,
         start: start,
         end: end,
-        includeUncategorized: includeUncategorized,
       );
 
-  /// 饼图数据源（与卡片同源，另含「未分类」）。
+  /// 饼图数据源（与卡片同源、同口径、逐项一致）。
   Future<List<CategoryPieRow>> pie(String type) => loadCategoryPieRows(
         db,
         journalId: journalId,
@@ -176,86 +171,76 @@ void main() {
     expect(names[trafficId], '交通');
   });
 
-  test('【7】饼图只含一级 + 未分类：三级/二级归入一级，无分类不丢弃', () async {
+  test('【7】核心回归锁：饼图条目集合 == 统计卡条目集合（逐项 id/名称/金额）', () async {
     await seed();
-    await insertTx('expense', 20); // 无分类归属支出
+    final card = await sum('expense');
     final rows = await pie('expense');
-
-    // 只出现一级分类（1/4）与「未分类」哨兵，不含二级(2)/三级(3)。
     expect(
       rows.map((e) => e.categoryId).toSet(),
-      {foodId, trafficId, CategoryTopAggregator.uncategorizedId},
+      card.map((e) => e.topCategoryId).toSet(),
     );
-    expect(rows.map((e) => e.categoryId), isNot(contains(milkTeaId)));
-    expect(rows.map((e) => e.categoryId), isNot(contains(mixueId)));
-
-    // 三级 100 + 二级 50 归入一级「饮食」=150；一级交通=30。
-    expect(rows.firstWhere((e) => e.categoryId == foodId).amount, 150);
-    expect(rows.firstWhere((e) => e.categoryId == trafficId).amount, 30);
-
-    final unc = rows
-        .firstWhere((e) => e.categoryId == CategoryTopAggregator.uncategorizedId);
-    expect(unc.name, '未分类');
-    expect(unc.amount, 20);
-  });
-
-  test('【8】占比之和 = 区间全部支出合计（含未分类），与 MoneyAggregator 一致', () async {
-    await seed();
-    await insertTx('expense', 20);
-    final rows = await pie('expense');
-    final total = rows.fold<int>(0, (s, e) => s + e.amount);
-    final byType = await MoneyAggregator.sumByType(
-      db,
-      journalId: journalId,
-      start: start,
-      end: end,
-    );
-    expect(total, byType['expense']);
-    expect(total, 200);
-    final ratioSum = rows.fold<double>(0, (s, e) => s + e.amount / total);
-    expect(ratioSum, closeTo(1.0, 1e-9));
-  });
-
-  test('【9】饼图一级项与「一级分类统计」逐项一致（同源同口径）', () async {
-    await seed();
-    await insertTx('expense', 20);
-    final card = await sum('expense'); // 统计卡：不含未分类
-    final rows = await pie('expense');
-    final pieTop = rows
-        .where((e) => e.categoryId != CategoryTopAggregator.uncategorizedId)
-        .toList();
-    expect(pieTop.length, card.length);
+    expect(rows.length, card.length);
     for (final c in card) {
-      final p = pieTop.firstWhere((e) => e.categoryId == c.topCategoryId);
+      final p = rows.firstWhere((e) => e.categoryId == c.topCategoryId);
       expect(p.amount, c.amount, reason: '一级分类「${c.name}」金额应与统计卡一致');
       expect(p.name, c.name);
     }
   });
 
-  test('【10】无无分类归属流水时，饼图不产生「未分类」', () async {
+  test('【8】多层归并：饼图只含一级，三级/二级计入顶级祖先', () async {
     await seed();
     final rows = await pie('expense');
-    expect(
-      rows.any((e) => e.categoryId == CategoryTopAggregator.uncategorizedId),
-      isFalse,
-    );
-    // 与统计卡完全一致（金额序列）。
-    final card = await sum('expense');
-    expect(
-        rows.map((e) => e.amount).toList(), card.map((e) => e.amount).toList());
+    final ids = rows.map((e) => e.categoryId).toSet();
+    expect(ids, {foodId, trafficId});
+    expect(ids, isNot(contains(milkTeaId)));
+    expect(ids, isNot(contains(mixueId)));
+    // 三级 100 + 二级 50 归入一级「饮食」=150；一级交通=30。
+    expect(rows.firstWhere((e) => e.categoryId == foodId).amount, 150);
+    expect(rows.firstWhere((e) => e.categoryId == trafficId).amount, 30);
   });
 
-  test('【11】分类被删除后，其流水归入「未分类」，不静默丢弃', () async {
+  test('【9】占比分母 = 统计卡合计：无分类不计入、不显示', () async {
+    await seed();
+    await insertTx('expense', 20); // 无分类归属支出，两边都不计入
+    final rows = await pie('expense');
+    final card = await sum('expense');
+    final pieTotal = rows.fold<int>(0, (s, e) => s + e.amount);
+    final cardTotal = card.fold<int>(0, (s, e) => s + e.amount);
+    expect(pieTotal, cardTotal);
+    expect(pieTotal, 180); // 不含无分类的 20
+    expect(rows.any((e) => e.amount == 20), isFalse);
+    expect(
+      rows.map((e) => e.categoryId).toSet(),
+      card.map((e) => e.topCategoryId).toSet(),
+    );
+    final ratioSum = rows.fold<double>(0, (s, e) => s + e.amount / pieTotal);
+    expect(ratioSum, closeTo(1.0, 1e-9));
+  });
+
+  test('【10】分类被删除后，其流水饼图与统计卡一致地不显示', () async {
     await insertTx('expense', 30, trafficId);
     await (db.delete(db.categories)..where((t) => t.id.equals(trafficId))).go();
+    final card = await sum('expense');
     final rows = await pie('expense');
-    expect(rows.length, 1);
-    expect(rows.single.categoryId, CategoryTopAggregator.uncategorizedId);
-    expect(rows.single.amount, 30);
+    expect(rows, isEmpty);
+    expect(card, isEmpty);
   });
 
-  test('【12】空数据：饼图（含未分类口径）返回空且不抛异常', () async {
+  test('【11】空数据：饼图与统计卡均为空且不抛异常', () async {
     expect(await pie('expense'), isEmpty);
+    expect(await sum('expense'), isEmpty);
+  });
+
+  test('【12】收入类型：饼图只含一级收入且与统计卡一致', () async {
+    await seed();
+    final card = await sum('income');
+    final rows = await pie('income');
+    expect(rows.map((e) => e.categoryId).toSet(), {foodId});
+    expect(rows.single.amount, 200);
+    expect(
+      rows.map((e) => e.categoryId).toSet(),
+      card.map((e) => e.topCategoryId).toSet(),
+    );
   });
 }
 
