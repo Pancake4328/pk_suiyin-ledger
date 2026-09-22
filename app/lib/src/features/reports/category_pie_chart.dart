@@ -4,16 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
-import '../../shared/category_aggregator.dart';
+import '../../shared/category_top_aggregator.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/report_cache.dart';
 
 /// 分类聚合结果行（分类 id / 金额（分）/ 名称）。
 typedef CategoryPieRow = ({int categoryId, int amount, String name});
 
-/// 分类占比饼图：按分类 SUM 支出/收入画饼图，可切换支出/收入，展示占比总和。
+/// 分类占比饼图：按**一级分类**归并 SUM 支出/收入画饼图，可切换支出/收入，展示占比总和。
 ///
-/// UI v2：浅色柔和卡片 + 胶囊 Tab + 金额层级排版；**业务逻辑、数据流、文案均保持不变**。
+/// 口径与下方「一级分类统计」一致：复用 [CategoryTopAggregator.sumByTopCategory]，
+/// 子 / 孙分类一律向上归入顶级祖先，扇区只出现一级分类。
+///
+/// UI v2：浅色柔和卡片 + 胶囊 Tab + 金额层级排版；**配色令牌与文案均保持不变**。
 class CategoryPieChart extends ConsumerStatefulWidget {
   const CategoryPieChart({
     super.key,
@@ -50,13 +53,19 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
     final (start, end) = _range;
     return cachedReportAggregate(
       'category-$_type-${widget.journalId!}-${start.microsecondsSinceEpoch}-${end.microsecondsSinceEpoch}',
-      () => CategoryAggregator.sumWithNames(
-        ref.read(databaseProvider),
-        journalId: widget.journalId!,
-        type: _type,
-        start: start,
-        end: end,
-      ),
+      () async {
+        final tops = await CategoryTopAggregator.sumByTopCategory(
+          ref.read(databaseProvider),
+          journalId: widget.journalId!,
+          type: _type,
+          start: start,
+          end: end,
+        );
+        return <CategoryPieRow>[
+          for (final t in tops)
+            (categoryId: t.topCategoryId, amount: t.amount, name: t.name),
+        ];
+      },
     );
   }
 
