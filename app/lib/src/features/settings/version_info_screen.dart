@@ -11,7 +11,11 @@ import '../../shared/ui/soft_list_tile.dart';
 /// 顶部显示当前版本 + build + 渠道；下方按版本倒序列出各期「新增 / 修复」。
 /// 数据来自内置常量表 [kChangelog]（离线可用，无网络依赖）。
 class VersionInfoScreen extends StatefulWidget {
-  const VersionInfoScreen({super.key});
+  const VersionInfoScreen({super.key, this.versionOverride, this.buildOverride});
+
+  /// 测试用：直接指定版本 / 构建号，跳过 `package_info_plus`。
+  final String? versionOverride;
+  final String? buildOverride;
 
   @override
   State<VersionInfoScreen> createState() => _VersionInfoScreenState();
@@ -24,7 +28,12 @@ class _VersionInfoScreenState extends State<VersionInfoScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.versionOverride != null) {
+      _version = widget.versionOverride!;
+      _build = widget.buildOverride ?? '—';
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
