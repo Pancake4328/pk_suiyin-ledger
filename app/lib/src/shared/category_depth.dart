@@ -8,6 +8,9 @@ library;
 /// 允许的最大分类层级：一级 / 二级 / 三级。
 const int maxCategoryDepth = 3;
 
+/// 超过层级上限时的统一提示文案。
+const String maxCategoryDepthMessage = '最多支持三级分类';
+
 /// 由「分类 id → 父 id」映射计算 [categoryId] 的深度（一级 = 1）。
 ///
 /// 沿父链上溯；父链缺失（孤儿）或成环时，返回沿链**可达**的层数（至少 1），

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/category_depth.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/category_name_dialog.dart';
 import '../categories/categories_controller.dart';
@@ -99,6 +100,12 @@ class _CategoryTreePickerScreenState
   /// 在当前层级新建分类（父级 = 当前路径末端；顶级时新建顶级分类），
   /// 创建成功后直接选中并返回该分类 id。
   Future<void> _createHere() async {
+    // 二十四期 I2：最多三级，当前处于第 3 级时不可再在其下新建子分类。
+    if (!canCreateChildAtDepth(_pathIds.length)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(maxCategoryDepthMessage)));
+      return;
+    }
     final parentId = _pathIds.isEmpty ? null : _pathIds.last;
     final name = await showCategoryNameDialog(
       context: context,
