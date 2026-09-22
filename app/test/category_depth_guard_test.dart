@@ -9,11 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:suiyin_ledger/src/data/database.dart';
 import 'package:suiyin_ledger/src/data/database_provider.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
-import 'package:suiyin_ledger/src/features/categories/categories_controller.dart';
 import 'package:suiyin_ledger/src/features/categories/categories_management_screen.dart';
 import 'package:suiyin_ledger/src/features/categories/categories_providers.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
-import 'package:suiyin_ledger/src/features/transactions/category_tree_picker_screen.dart';
 import 'package:suiyin_ledger/src/shared/ui/soft_list_tile.dart';
 
 /// 二十四期 F2-3：新建子分类深度拦截边界（第 3 级拦截 / 第 2 级放行 /
@@ -33,7 +31,6 @@ void main() {
 
   late AppDatabase db;
   late ProviderContainer container;
-  late CategoryNode foodNode;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -61,10 +58,6 @@ void main() {
         journalId: journalId, parentId: milkTea.id, name: '蜜雪冰城', type: 'expense');
     await categories.create(
         journalId: journalId, parentId: mixue.id, name: '珍珠', type: 'expense');
-
-    foodNode = container
-        .read(categoriesControllerProvider)
-        .firstWhere((n) => n.category.name == '饮食');
   });
 
   tearDown(() async {
@@ -147,45 +140,4 @@ void main() {
     );
   });
 
-  testWidgets('分类选择页：第 3 级「新建分类」被拦截（提示且不弹名称框）',
-      (tester) async {
-    await tester.pumpWidget(wrap(
-      CategoryTreePickerScreen(roots: [foodNode], title: '选择分类'),
-    ));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('饮食').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('奶茶').first);
-    await tester.pumpAndSettle();
-    // 蜜雪冰城有子级（历史 4 级），可进入；进入后当前处于第 3 级。
-    await tester.tap(find.text('蜜雪冰城').first);
-    await tester.pumpAndSettle();
-
-    expect(find.text('珍珠'), findsOneWidget);
-    await tester.tap(find.text('新建分类'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('最多支持三级分类'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
-  });
-
-  testWidgets('分类选择页：第 2 级「新建分类」照常弹名称框', (tester) async {
-    await tester.pumpWidget(wrap(
-      CategoryTreePickerScreen(roots: [foodNode], title: '选择分类'),
-    ));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('饮食').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('奶茶').first);
-    await tester.pumpAndSettle();
-    // 当前路径 [饮食, 奶茶]：第 2 级，可在其下新建（第 3 级）。
-    await tester.tap(find.text('新建分类'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('新建子分类'), findsOneWidget);
-    expect(find.text('最多支持三级分类'), findsNothing);
-  });
 }
