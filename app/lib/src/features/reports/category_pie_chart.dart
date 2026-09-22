@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
@@ -9,7 +10,31 @@ import '../../shared/labeled_pie_chart.dart';
 import '../../shared/report_cache.dart';
 
 /// 分类聚合结果行（分类 id / 金额（分）/ 名称）。
+/// [CategoryTopAggregator.uncategorizedId] 行为「未分类」合成条目。
 typedef CategoryPieRow = ({int categoryId, int amount, String name});
+
+/// 饼图数据源：复用 [CategoryTopAggregator.sumByTopCategory] 归并到一级分类，
+/// 并把无分类归属流水并入「未分类」（不静默丢弃）。供饼图与单测共用同一入口。
+Future<List<CategoryPieRow>> loadCategoryPieRows(
+  AppDatabase db, {
+  required int journalId,
+  required String type,
+  required DateTime start,
+  required DateTime end,
+}) async {
+  final tops = await CategoryTopAggregator.sumByTopCategory(
+    db,
+    journalId: journalId,
+    type: type,
+    start: start,
+    end: end,
+    includeUncategorized: true,
+  );
+  return <CategoryPieRow>[
+    for (final t in tops)
+      (categoryId: t.topCategoryId, amount: t.amount, name: t.name),
+  ];
+}
 
 /// 分类占比饼图：按**一级分类**归并 SUM 支出/收入画饼图，可切换支出/收入，展示占比总和。
 ///
@@ -53,20 +78,13 @@ class _CategoryPieChartState extends ConsumerState<CategoryPieChart> {
     final (start, end) = _range;
     return cachedReportAggregate(
       'category-$_type-${widget.journalId!}-${start.microsecondsSinceEpoch}-${end.microsecondsSinceEpoch}',
-      () async {
-        final tops = await CategoryTopAggregator.sumByTopCategory(
-          ref.read(databaseProvider),
-          journalId: widget.journalId!,
-          type: _type,
-          start: start,
-          end: end,
-          includeUncategorized: true,
-        );
-        return <CategoryPieRow>[
-          for (final t in tops)
-            (categoryId: t.topCategoryId, amount: t.amount, name: t.name),
-        ];
-      },
+      () => loadCategoryPieRows(
+        ref.read(databaseProvider),
+        journalId: widget.journalId!,
+        type: _type,
+        start: start,
+        end: end,
+      ),
     );
   }
 
