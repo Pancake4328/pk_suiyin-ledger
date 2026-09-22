@@ -90,7 +90,9 @@ class SoftListTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: dense ? 13.5 : 14.5,
+                      fontSize: dense
+                          ? AppTokens.fontTileTitleDense
+                          : AppTokens.fontTileTitle,
                       fontWeight: FontWeight.w500,
                       color: AppTokens.textPrimary,
                     ),
@@ -102,7 +104,7 @@ class SoftListTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: AppTokens.fontTileSubtitle,
                         color: AppTokens.textTertiary,
                       ),
                     ),
@@ -117,7 +119,7 @@ class SoftListTile extends StatelessWidget {
                 Text(
                   trailingText!,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: AppTokens.fontTrailingValue,
                     fontWeight: FontWeight.w600,
                     color: trailingTextColor ?? AppTokens.textPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],

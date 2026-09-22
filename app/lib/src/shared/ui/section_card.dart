@@ -121,7 +121,7 @@ class SoftGroupCard extends StatelessWidget {
                 Text(
                   title!,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: AppTokens.fontGroupTitle,
                     fontWeight: FontWeight.w600,
                     color: AppTokens.textSecondary,
                   ),
@@ -131,7 +131,7 @@ class SoftGroupCard extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: const TextStyle(
-                      fontSize: 11.5,
+                      fontSize: AppTokens.fontGroupSubtitle,
                       color: AppTokens.textTertiary,
                     ),
                   ),

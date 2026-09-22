@@ -64,6 +64,20 @@ class AppTokens {
   static const double gapSection = 14;
   static const double padCard = 18;
 
+  // —— 字号（二十四期 F3：设置域基准 = 分类管理页 SoftListTile / SoftGroupCard）——
+  /// 分组标题（SoftGroupCard.title，w600）
+  static const double fontGroupTitle = 13;
+  /// 分组副标题
+  static const double fontGroupSubtitle = 11.5;
+  /// 条目标题（SoftListTile.title，w500）
+  static const double fontTileTitle = 14.5;
+  /// 紧凑条目标题（SoftListTile.dense，w500）
+  static const double fontTileTitleDense = 13.5;
+  /// 条目副标题 / 次级正文
+  static const double fontTileSubtitle = 12;
+  /// 条目尾部数值（SoftListTile.trailingText，w600）
+  static const double fontTrailingValue = 14;
+
   /// 轻量阴影：一层大范围柔光 + 一层贴边细影
   static const List<BoxShadow> cardShadow = <BoxShadow>[
     BoxShadow(color: Color(0x0D1B1F27), blurRadius: 22, offset: Offset(0, 8)),
