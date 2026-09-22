@@ -243,7 +243,19 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
         top: 11,
         bottom: 11,
       ),
-      onTap: () => _pickCategoryIcon(node),
+      // 与分类管理一致：有子级行「点整行」切换展开/折叠；叶子行点击即改图标。
+      onTap: hasChildren
+          ? () => _toggle(c.id)
+          : () => _pickCategoryIcon(node),
+      // 有子级行额外提供「更改图标」按钮（其整行点击被展开/折叠占用）。
+      trailing: hasChildren
+          ? IconButton(
+              tooltip: '更改图标',
+              iconSize: 18,
+              icon: const Icon(Icons.palette_outlined),
+              onPressed: () => _pickCategoryIcon(node),
+            )
+          : null,
     );
   }
 
@@ -312,7 +324,11 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
             child: PillTabs(
               items: const ['分类', '账户'],
               selectedIndex: _tabIndex,
-              onChanged: (i) => setState(() => _tabIndex = i),
+              // 切换标签时重置分类展开状态（明确定义：回来即默认全折叠）。
+              onChanged: (i) => setState(() {
+                _tabIndex = i;
+                _expandedIds.clear();
+              }),
             ),
           ),
           Expanded(
