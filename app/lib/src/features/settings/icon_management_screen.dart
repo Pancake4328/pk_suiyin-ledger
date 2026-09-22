@@ -209,33 +209,30 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
     final expanded = _expandedIds.contains(c.id);
     return SoftListTile(
       title: categoryPathNames[c.id] ?? c.name,
-      leading: SizedBox(
-        width: 38,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 20,
-              child: hasChildren
-                  ? IconButton(
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      tooltip: expanded ? '折叠子分类' : '展开子分类',
-                      icon: Icon(
-                        expanded ? Icons.expand_more : Icons.chevron_right,
-                        size: 16,
-                      ),
-                      onPressed: () => _toggle(c.id),
-                    )
-                  : null,
-            ),
-            StoredIcon(
-              c.icon,
-              size: 22,
-              fallback: AppIcons.fallbackCategory,
-            ),
-          ],
-        ),
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 20,
+            child: hasChildren
+                ? IconButton(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    tooltip: expanded ? '折叠子分类' : '展开子分类',
+                    icon: Icon(
+                      expanded ? Icons.expand_more : Icons.chevron_right,
+                      size: 16,
+                    ),
+                    onPressed: () => _toggle(c.id),
+                  )
+                : null,
+          ),
+          StoredIcon(
+            c.icon,
+            size: 22,
+            fallback: AppIcons.fallbackCategory,
+          ),
+        ],
       ),
       padding: EdgeInsets.only(
         left: 16 + 22.0 * (row.depth > 3 ? 3 : row.depth),
