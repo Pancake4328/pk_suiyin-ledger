@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/balance_calculator.dart';
 import '../../data/database_provider.dart';
+import '../../shared/app_theme.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/soft_button.dart';
 
@@ -57,7 +58,7 @@ class _BalanceCheckScreenState extends ConsumerState<BalanceCheckScreen> {
         const Text(
           '检查每一笔流水「发生后的账户余额」是否与账户当前余额、流水差额序列一致。'
           '若发现不一致，可一键按流水重算修复。',
-          style: TextStyle(fontSize: 13),
+          style: TextStyle(fontSize: AppTokens.fontTileSubtitle),
         ),
         const SizedBox(height: 16),
         SoftButton(
@@ -82,7 +83,9 @@ class _BalanceCheckScreenState extends ConsumerState<BalanceCheckScreen> {
             for (final p in problems)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text('• $p', style: const TextStyle(fontSize: 12)),
+                child: Text('• $p',
+                    style: const TextStyle(
+                        fontSize: AppTokens.fontTileSubtitle)),
               ),
             const SizedBox(height: 16),
             SoftButton(
