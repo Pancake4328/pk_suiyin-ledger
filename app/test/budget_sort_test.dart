@@ -198,8 +198,7 @@ void main() {
       expect(ordered.first.id, overallId);
     });
 
-    test('sort 相同时按 id 升序兜底', () async {
-      await register();
+    test('sort 相同时按 id 升序兜底', () async {      await register();
       final c1 = await category('AAA');
       final c2 = await category('BBB');
       final b1 = await budgetFor(c1);
@@ -210,6 +209,22 @@ void main() {
 
       final ids = displayCategoryIds();
       expect(ids, [b1, b2], reason: 'id $b1 < $b2，同 sort 按 id 升序');
+    });
+
+    test('reorder 不改 budgets.state 的 id 顺序（洞察页顺序暂不变）', () async {
+      await register();
+      final c1 = await category('AAA');
+      final c2 = await category('BBB');
+      final b1 = await budgetFor(c1);
+      final b2 = await budgetFor(c2);
+
+      await budgets.reorder([b2, b1]);
+      await budgets.load();
+
+      // 洞察页/主页等消费的原始 state 仍按 id 升序（F3 才切换顺序）。
+      expect(budgets.state.map((b) => b.id).toList(), [b1, b2]);
+      // 管理页展示顺序按 sort。
+      expect(displayCategoryIds(), [b2, b1]);
     });
 
     testWidgets('管理页：整体预算在前且无拖拽手柄，分类预算有手柄', (tester) async {

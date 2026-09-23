@@ -100,12 +100,11 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       state = const [];
       return;
     }
+    // 注意：load 仍按 id 升序（保持洞察页/主页等既有展示顺序不变）；
+    // 管理页/后续展示顺序由 orderedForDisplay 依据 sort 计算。
     final rows = await (_db.select(_db.budgets)
           ..where((t) => t.journalId.equals(journalId))
-          ..orderBy([
-            (t) => OrderingTerm.asc(t.sort),
-            (t) => OrderingTerm.asc(t.id),
-          ]))
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
         .get();
     final rels = await (_db.select(_db.budgetCategories)).get();
     final relMap = <int, List<int>>{};
