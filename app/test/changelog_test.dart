@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:suiyin_ledger/src/data/changelog.dart';
 
@@ -37,6 +39,7 @@ void main() {
       '1.1.2',
       '1.2.0',
       '1.3.0',
+      '1.4.0',
     ]) {
       expect(versions, contains(v), reason: '缺少版本 $v');
     }
@@ -61,6 +64,25 @@ void main() {
       final total = e.added.length + e.fixed.length;
       expect(total, inInclusiveRange(3, 6), reason: '${e.version} 要点数 $total');
     }
+  });
+
+  test('当前 pubspec 版本存在于更新日志列表中（本期 1.4.0）', () {
+    final root = File('pubspec.yaml').existsSync()
+        ? '.'
+        : (File('app/pubspec.yaml').existsSync() ? 'app' : '.');
+    final line = File('$root/pubspec.yaml')
+        .readAsLinesSync()
+        .firstWhere((l) => l.startsWith('version:'));
+    final current = line
+        .substring('version:'.length)
+        .trim()
+        .split('+')
+        .first; // 去掉 build 号
+    expect(
+      kChangelog.map((e) => e.version),
+      contains(current),
+      reason: '当前版本 v$current 必须收录在更新日志中',
+    );
   });
 
   test('v1.0.0 为正式版（prod）且为首个版本', () {
