@@ -39,6 +39,7 @@ class BudgetBrief {
     required this.amount,
     required this.periodStart,
     required this.recurring,
+    required this.sort,
     this.endDate,
   });
 
@@ -57,6 +58,7 @@ class BudgetBrief {
       amount: budget.amount,
       periodStart: budget.periodStart,
       recurring: budget.recurring,
+      sort: budget.sort,
       endDate: budget.endDate,
     );
   }
@@ -73,6 +75,9 @@ class BudgetBrief {
 
   /// 是否循环（循环=每周期自动存在；不循环=仅 [endDate] 前有效或自定义区间）。
   final bool recurring;
+
+  /// 拖拽排序值（整体预算不参与拖拽，其值不参与展示顺序）。
+  final int sort;
   final DateTime? endDate;
 
   bool get isOverall => categoryIds.isEmpty;
@@ -95,6 +100,8 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       state = const [];
       return;
     }
+    // 注意：load 仍按 id 升序（保持洞察页/主页等既有展示顺序不变）；
+    // 管理页/后续展示顺序由 orderedForDisplay 依据 sort 计算。
     final rows = await (_db.select(_db.budgets)
           ..where((t) => t.journalId.equals(journalId))
           ..orderBy([(t) => OrderingTerm.asc(t.id)]))
@@ -156,6 +163,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       await _checkOverallVsCategories(journalId, period, amount, null);
     }
     final effectiveStart = periodStart ?? periodStartOf(period);
+    final nextSort = await _nextSort(journalId);
     final id = await _db.into(_db.budgets).insert(BudgetsCompanion.insert(
           journalId: journalId,
           period: period.toStr(),
@@ -163,6 +171,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
           periodStart: effectiveStart,
           recurring: Value(recurring),
           endDate: Value(endDate),
+          sort: Value(nextSort),
         ));
     for (final c in effectiveCats) {
       await _db.into(_db.budgetCategories).insert(BudgetCategoriesCompanion.insert(
@@ -243,6 +252,52 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     await load();
   }
 
+  /// 展示顺序（预算管理页与洞察页共用，二十五期 F2/F3）：
+  /// 整体预算（[BudgetBrief.isOverall]）固定在前，内部按 id 升序；
+  /// 分类预算随后，按 [BudgetBrief.sort] 升序、sort 相同再按 id 升序兜底。
+  static List<BudgetBrief> orderedForDisplay(List<BudgetBrief> budgets) {
+    final overall = budgets.where((b) => b.isOverall).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    final category = budgets.where((b) => !b.isOverall).toList()
+      ..sort((a, b) {
+        final bySort = a.sort.compareTo(b.sort);
+        return bySort != 0 ? bySort : a.id.compareTo(b.id);
+      });
+    return [...overall, ...category];
+  }
+
+  /// 按 [orderedIds] 的顺序重排当前账本的**分类预算**（整体预算不参与拖拽，固定第一）。
+  ///
+  /// 一次事务内写入 `sort = 下标`；[orderedIds] 中的 id 不存在时忽略写入。
+  Future<void> reorder(List<int> orderedIds) async {
+    await _db.transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await (_db.update(_db.budgets)
+              ..where((t) => t.id.equals(orderedIds[i])))
+            .write(BudgetsCompanion(sort: Value(i)));
+      }
+    });
+    await load();
+  }
+
+  /// 计算分类预算拖拽后的新 id 顺序：把 [oldIndex] 处的元素移动到 [newIndex]。
+  ///
+  /// 非法输入不产生错误数据：
+  /// - [oldIndex] 越界 → 原顺序返回（移动被拒）；
+  /// - [newIndex] 越界 → 夹取到 `[0, length]` 合法区间；
+  /// - [ids] 为空 → 原样返回。
+  static List<int> moveCategoryOrder(
+    List<int> ids,
+    int oldIndex,
+    int newIndex,
+  ) {
+    if (oldIndex < 0 || oldIndex >= ids.length) return List<int>.of(ids);
+    final result = List<int>.of(ids);
+    final moved = result.removeAt(oldIndex);
+    result.insert(newIndex.clamp(0, result.length), moved);
+    return result;
+  }
+
   void _validateAmount(int amount) {
     if (amount <= 0) {
       throw StateError('预算金额必须大于0');
@@ -250,6 +305,16 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     if (amount > _maxAmount) {
       throw StateError('预算金额过大');
     }
+  }
+
+  /// 当前账本现有预算的最大 sort + 1（新建预算追加在末尾）。
+  Future<int> _nextSort(int journalId) async {
+    final max = await (_db.selectOnly(_db.budgets)
+          ..addColumns([_db.budgets.sort.max()])
+          ..where(_db.budgets.journalId.equals(journalId)))
+        .map((row) => row.read(_db.budgets.sort.max()))
+        .getSingle();
+    return (max ?? -1) + 1;
   }
 
   Future<void> _requireCategory(int journalId, int categoryId) async {
