@@ -39,6 +39,7 @@ class BudgetBrief {
     required this.amount,
     required this.periodStart,
     required this.recurring,
+    required this.sort,
     this.endDate,
   });
 
@@ -57,6 +58,7 @@ class BudgetBrief {
       amount: budget.amount,
       periodStart: budget.periodStart,
       recurring: budget.recurring,
+      sort: budget.sort,
       endDate: budget.endDate,
     );
   }
@@ -73,6 +75,9 @@ class BudgetBrief {
 
   /// 是否循环（循环=每周期自动存在；不循环=仅 [endDate] 前有效或自定义区间）。
   final bool recurring;
+
+  /// 拖拽排序值（整体预算不参与拖拽，其值不参与展示顺序）。
+  final int sort;
   final DateTime? endDate;
 
   bool get isOverall => categoryIds.isEmpty;
@@ -97,7 +102,10 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     }
     final rows = await (_db.select(_db.budgets)
           ..where((t) => t.journalId.equals(journalId))
-          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.sort),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
         .get();
     final rels = await (_db.select(_db.budgetCategories)).get();
     final relMap = <int, List<int>>{};
@@ -242,6 +250,34 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       throw StateError('预算不存在');
     }
     await (_db.delete(_db.budgets)..where((t) => t.id.equals(id))).go();
+    await load();
+  }
+
+  /// 展示顺序（预算管理页与洞察页共用，二十五期 F2/F3）：
+  /// 整体预算（[BudgetBrief.isOverall]）固定在前，内部按 id 升序；
+  /// 分类预算随后，按 [BudgetBrief.sort] 升序、sort 相同再按 id 升序兜底。
+  static List<BudgetBrief> orderedForDisplay(List<BudgetBrief> budgets) {
+    final overall = budgets.where((b) => b.isOverall).toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    final category = budgets.where((b) => !b.isOverall).toList()
+      ..sort((a, b) {
+        final bySort = a.sort.compareTo(b.sort);
+        return bySort != 0 ? bySort : a.id.compareTo(b.id);
+      });
+    return [...overall, ...category];
+  }
+
+  /// 按 [orderedIds] 的顺序重排当前账本的**分类预算**（整体预算不参与拖拽，固定第一）。
+  ///
+  /// 一次事务内写入 `sort = 下标`；[orderedIds] 中的 id 不存在时忽略写入。
+  Future<void> reorder(List<int> orderedIds) async {
+    await _db.transaction(() async {
+      for (var i = 0; i < orderedIds.length; i++) {
+        await (_db.update(_db.budgets)
+              ..where((t) => t.id.equals(orderedIds[i])))
+            .write(BudgetsCompanion(sort: Value(i)));
+      }
+    });
     await load();
   }
 
