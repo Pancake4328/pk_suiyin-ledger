@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
@@ -121,15 +122,11 @@ class _CategoriesManagementScreenState
             rows.where((r) => r.parentId == moved.parentId).toList();
         if (newIndex >= rows.length) {
           if (rows.isEmpty || rows.last.parentId != moved.parentId) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('只能在同级分类之间调整顺序')),
-            );
+            showAppToast(context, '只能在同级分类之间调整顺序');
             return;
           }
         } else if (targetParentId != moved.parentId) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('只能在同级分类之间调整顺序')),
-          );
+          showAppToast(context, '只能在同级分类之间调整顺序');
           return;
         }
         final oldInSiblings = sameParent.indexWhere(
@@ -205,7 +202,6 @@ class _CategoryTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = node.category;
-    final messenger = ScaffoldMessenger.of(context);
     return SoftListTile(
       onTap: expandable ? onToggle : null,
       leading: SizedBox(
@@ -250,8 +246,7 @@ class _CategoryTile extends ConsumerWidget {
             onPressed: () {
               // 二十四期 I2：最多三级，第 3 级下不可再建子分类。
               if (!canCreateChildAtDepth(depth + 1)) {
-                messenger.showSnackBar(
-                    const SnackBar(content: Text(maxCategoryDepthMessage)));
+                showAppToast(context, maxCategoryDepthMessage);
                 return;
               }
               showDialog<void>(
@@ -306,10 +301,9 @@ class _CategoryTile extends ConsumerWidget {
               if (ok == true) {
                 try {
                   await controller.delete(c.id);
-                  messenger.showSnackBar(
-                      SnackBar(content: Text('已删除「${c.name}」')));
+                  if (context.mounted) { showAppToast(context, '已删除「${c.name}」'); }
                 } on StateError catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                  if (context.mounted) { showAppToast(context, e.message); }
                 }
               }
             },
@@ -382,18 +376,15 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
 
   Future<void> _submit() async {
     if (_nameCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('请输入分类名称')));
+      showAppToast(context, '请输入分类名称');
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _submitting = true);
     try {
       final journalId =
           ref.read(journalsControllerProvider.notifier).currentJournalId;
       if (journalId == null) {
-        messenger.showSnackBar(
-            const SnackBar(content: Text('当前没有账本')));
+        showAppToast(context, '当前没有账本');
         return;
       }
       if (_isEdit) {
@@ -412,12 +403,11 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
         );
       }
       if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(SnackBar(
-          content: Text(_isEdit ? '分类已更新' : '分类已创建')));
+      if (mounted) { showAppToast(context, _isEdit ? '分类已更新' : '分类已创建'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+      if (mounted) { showAppToast(context, '保存失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

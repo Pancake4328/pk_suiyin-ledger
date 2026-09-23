@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/app_theme.dart';
@@ -53,9 +54,7 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 
   void _toast(String message) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showAppToast(context, message);
   }
 
   String _nameOf(String path) => path.split('/').last;

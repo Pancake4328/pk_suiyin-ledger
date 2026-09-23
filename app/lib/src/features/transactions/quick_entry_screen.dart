@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
@@ -144,20 +145,18 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         .read(journalsControllerProvider.notifier)
         .currentJournalId;
     if (journalId == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('当前没有账本')));
+      showAppToast(context, '当前没有账本');
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     if (_type == 'transfer') {
       final fromId = _fromAccountId;
       final toId = _toAccountId;
       if (fromId == null || toId == null) {
-        messenger.showSnackBar(const SnackBar(content: Text('请选择转出与转入账户')));
+        showAppToast(context, '请选择转出与转入账户');
         return;
       }
       if (fromId == toId) {
-        messenger.showSnackBar(const SnackBar(content: Text('转出与转入账户不能相同')));
+        showAppToast(context, '转出与转入账户不能相同');
         return;
       }
       setState(() => _submitting = true);
@@ -172,16 +171,16 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               datetime: _selectedDate,
               note: _noteCtrl.text.trim(),
             );
-        messenger.showSnackBar(const SnackBar(content: Text('转账成功')));
+        if (mounted) { showAppToast(context, '转账成功'); }
         setState(() {
           _step = 0;
           _type = 'expense';
           _resetForm();
         });
       } on StateError catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        if (mounted) { showAppToast(context, e.message); }
       } catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text('转账失败：$e')));
+        if (mounted) { showAppToast(context, '转账失败：$e'); }
       } finally {
         if (mounted) setState(() => _submitting = false);
       }
@@ -209,16 +208,16 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       await ref.read(accountsControllerProvider.notifier).load();
       await ref.read(transactionsControllerProvider.notifier).load();
       await ref.read(budgetsControllerProvider.notifier).load();
-      messenger.showSnackBar(const SnackBar(content: Text('记账成功')));
+      if (mounted) { showAppToast(context, '记账成功'); }
       setState(() {
         _step = 0;
         _type = 'expense';
         _resetForm();
       });
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('记账失败：$e')));
+      if (mounted) { showAppToast(context, '记账失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -229,10 +228,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   /// 传 [parent] 时在其下新建子分类（长按触发），受三级上限约束
   /// （[parentDepth] 为父分类层级，一级 = 1）；不传则新建一级分类。
   Future<void> _createCategory({CategoryNode? parent, int parentDepth = 1}) async {
-    final messenger = ScaffoldMessenger.of(context);
     if (parent != null && !canCreateChildAtDepth(parentDepth)) {
-      messenger.showSnackBar(
-          const SnackBar(content: Text(maxCategoryDepthMessage)));
+      showAppToast(context, maxCategoryDepthMessage);
       return;
     }
     var typedName = '';
@@ -288,7 +285,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           .read(journalsControllerProvider.notifier)
           .currentJournalId;
       if (journalId == null) {
-        messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
+        showAppToast(context, '当前没有账本');
         return;
       }
       final cat = await ref
@@ -305,9 +302,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         _categoryId = cat.id;
         _step = 2;
       });
-      messenger.showSnackBar(const SnackBar(content: Text('分类已创建')));
+      showAppToast(context, '分类已创建');
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      showAppToast(context, e.message);
     }
   }
 
@@ -365,8 +362,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           if (mounted) setState(() => _pendingAttachments.add(att));
         } on StateError catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(e.message)));
+            showAppToast(context, e.message);
           }
         }
       }
@@ -403,14 +399,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           SystemNavigator.pop();
           return;
         }
-        ScaffoldMessenger.of(context)
-          ..clearSnackBars()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text('再按一次返回退出应用'),
-              duration: Duration(seconds: 2),
-            ),
-          );
+        showAppToast(context, '再按一次返回退出应用', duration: Duration(seconds: 2));
       },
       child: Scaffold(
         appBar: AppBar(

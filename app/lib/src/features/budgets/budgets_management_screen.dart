@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
@@ -33,7 +34,6 @@ class BudgetsManagementScreen extends ConsumerWidget {
   const BudgetsManagementScreen({super.key});
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref, int id) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -54,9 +54,9 @@ class BudgetsManagementScreen extends ConsumerWidget {
     if (ok != true) return;
     try {
       await ref.read(budgetsControllerProvider.notifier).delete(id);
-      messenger.showSnackBar(const SnackBar(content: Text('预算已删除')));
+      if (context.mounted) { showAppToast(context, '预算已删除'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (context.mounted) { showAppToast(context, e.message); }
     }
   }
 

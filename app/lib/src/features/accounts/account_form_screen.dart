@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
@@ -143,7 +144,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final notifier = ref.read(accountsControllerProvider.notifier);
     final name = _nameCtrl.text.trim();
     final note = _noteCtrl.text.trim();
@@ -163,7 +163,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         final journalId =
             ref.read(journalsControllerProvider.notifier).currentJournalId;
         if (journalId == null) {
-          messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
+          showAppToast(context, '当前没有账本');
           return;
         }
         await notifier.create(
@@ -176,12 +176,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         );
       }
       if (mounted) Navigator.of(context).pop(true);
-      messenger.showSnackBar(
-          SnackBar(content: Text(_isEdit ? '账户已更新' : '账户已创建')));
+      if (mounted) { showAppToast(context, _isEdit ? '账户已更新' : '账户已创建'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+      if (mounted) { showAppToast(context, '保存失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

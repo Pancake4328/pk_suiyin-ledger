@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
@@ -216,7 +217,6 @@ class _TxEditScreenState extends ConsumerState<TxEditScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _submitting = true);
     try {
       await ref.read(transactionsControllerProvider.notifier).update(
@@ -232,11 +232,11 @@ class _TxEditScreenState extends ConsumerState<TxEditScreen> {
       await ref.read(accountsControllerProvider.notifier).load();
       if (!mounted) return;
       Navigator.of(context).pop(true);
-      messenger.showSnackBar(const SnackBar(content: Text('流水已更新')));
+      showAppToast(context, '流水已更新');
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      showAppToast(context, e.message);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+      showAppToast(context, '保存失败：$e');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

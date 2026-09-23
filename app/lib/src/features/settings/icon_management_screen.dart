@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
@@ -76,7 +77,6 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
 
   Future<void> _pickCategoryIcon(CategoryNode node) async {
     final c = node.category;
-    final messenger = ScaffoldMessenger.of(context);
     final picked = await showIconPickerSheet(
       context: context,
       current: c.icon,
@@ -90,13 +90,10 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
           c.id,
           icon: icon,
         );
-    messenger.showSnackBar(
-      SnackBar(content: Text('已更新「${c.name}」的图标')),
-    );
+    if (mounted) { showAppToast(context, '已更新「${c.name}」的图标'); }
   }
 
   Future<void> _pickAccountIcon(AccountBrief account) async {
-    final messenger = ScaffoldMessenger.of(context);
     final picked = await showIconPickerSheet(
       context: context,
       current: account.icon,
@@ -110,9 +107,7 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
           account.id,
           icon: icon,
         );
-    messenger.showSnackBar(
-      SnackBar(content: Text('已更新「${account.name}」的图标')),
-    );
+    if (mounted) { showAppToast(context, '已更新「${account.name}」的图标'); }
   }
 
   /// 将当前栏条目图标恢复为默认（相同则跳过写库）。
@@ -121,7 +116,6 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
   /// 不含另一类型；账户栏仍作用于全部账户。
   Future<void> _restoreDefaults(int tabIndex) async {
     final isCategory = tabIndex == 0;
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -168,7 +162,7 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
     }
 
     if (!mounted) return;
-    messenger.showSnackBar(const SnackBar(content: Text('已恢复默认图标')));
+    showAppToast(context, '已恢复默认图标');
   }
 
   /// 全量平铺（含全部层级，供「恢复默认图标」遍历用；不受折叠影响）。

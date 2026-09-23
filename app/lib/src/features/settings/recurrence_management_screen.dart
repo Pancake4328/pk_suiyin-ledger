@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
@@ -88,39 +89,36 @@ class _RecurrenceManagementScreenState
 
   /// 行内「立即生成」：只补到期未生成的期次（幂等不重复），并即时刷新。
   Future<void> _generateOne(RecurrenceRuleView r) async {
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final outcome = await _service.generateForRule(r.source.id);
       if (outcome.disabled) {
-        messenger.showSnackBar(const SnackBar(content: Text('规则已停用，未生成')));
+        if (mounted) { showAppToast(context, '规则已停用，未生成'); }
         return;
       }
       if (outcome.blockedReason != null) {
-        messenger.showSnackBar(SnackBar(content: Text(outcome.blockedReason!)));
+        if (mounted) { showAppToast(context, outcome.blockedReason!); }
         return;
       }
       if (outcome.generated > 0) {
         await _refresh();
-        messenger
-            .showSnackBar(SnackBar(content: Text('已生成 ${outcome.generated} 条')));
+        if (mounted) { showAppToast(context, '已生成 ${outcome.generated} 条'); }
       } else {
-        messenger.showSnackBar(const SnackBar(content: Text('已是最新，无需生成')));
+        if (mounted) { showAppToast(context, '已是最新，无需生成'); }
       }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     }
   }
 
   /// 顶部「全部生成到期的规则」：对当前账本全部规则跑同一逻辑，给出摘要。
   Future<void> _generateAll() async {
-    final messenger = ScaffoldMessenger.of(context);
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     final BatchGenerateSummary summary;
     try {
       summary = await _service.generateAllDue(journalId: journalId);
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
       return;
     }
     if (!mounted) return;
@@ -136,7 +134,7 @@ class _RecurrenceManagementScreenState
     if (summary.errors.isNotEmpty) {
       text += '：${summary.errors.join('；')}';
     }
-    messenger.showSnackBar(SnackBar(content: Text(text)));
+    showAppToast(context, text);
   }
 
   String _freqLabel(String freq) => _freqLabels[freq] ?? freq;
@@ -392,19 +390,16 @@ class _RecurrenceManagementScreenState
   }
 
   Future<void> _toggle(RecurrenceRuleView r, bool enabled) async {
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await _service.setEnabled(r.source.id, enabled);
       await _refresh();
-      messenger
-          .showSnackBar(SnackBar(content: Text(enabled ? '已启用' : '已停用')));
+      if (mounted) { showAppToast(context, enabled ? '已启用' : '已停用'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     }
   }
 
   Future<void> _deleteGenerated(Transaction t) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await _confirm(
       title: '删除生成记录',
       message: '确定删除这条自动生成的记录？余额将自动回算。',
@@ -414,14 +409,13 @@ class _RecurrenceManagementScreenState
     try {
       await _service.deleteGenerated(t.id);
       await _refresh();
-      messenger.showSnackBar(const SnackBar(content: Text('已删除')));
+      if (mounted) { showAppToast(context, '已删除'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     }
   }
 
   Future<void> _deleteRule(RecurrenceRuleView r) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await _confirm(
       title: '删除规则',
       message: '仅删除周期规则，保留该流水。确定删除？',
@@ -431,9 +425,9 @@ class _RecurrenceManagementScreenState
     try {
       await _service.setRecurrence(r.source.id, null);
       await _refresh();
-      messenger.showSnackBar(const SnackBar(content: Text('规则已删除')));
+      if (mounted) { showAppToast(context, '规则已删除'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     }
   }
 
@@ -501,9 +495,7 @@ class _RecurrenceManagementScreenState
                   final newDay =
                       isDaily ? 0 : int.tryParse(dayCtrl.text) ?? -1;
                   if (!_dayValid(freq, newDay)) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(content: Text('请输入有效的日期')),
-                    );
+                    showAppToast(ctx, '请输入有效的日期');
                     return;
                   }
                   day = newDay;
@@ -519,7 +511,6 @@ class _RecurrenceManagementScreenState
     dayCtrl.dispose();
     if (result != true) return;
     if (!mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await _service.setRecurrence(
         r.source.id,
@@ -532,9 +523,9 @@ class _RecurrenceManagementScreenState
         ),
       );
       await _refresh();
-      messenger.showSnackBar(const SnackBar(content: Text('周期已更新')));
+      if (mounted) { showAppToast(context, '周期已更新'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     }
   }
 

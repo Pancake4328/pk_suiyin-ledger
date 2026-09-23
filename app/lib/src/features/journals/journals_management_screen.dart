@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import 'journals_controller.dart';
 import 'journals_providers.dart';
@@ -62,8 +63,6 @@ class JournalsManagementScreen extends ConsumerWidget {
                                 icon: const Icon(Icons.swap_horiz),
                                 onPressed: () async {
                                   controller.setCurrentJournal(j.id);
-                                  final messenger =
-                                      ScaffoldMessenger.of(context);
                                   await ref
                                       .read(journalsControllerProvider.notifier)
                                       .load();
@@ -84,8 +83,7 @@ class JournalsManagementScreen extends ConsumerWidget {
                                       .read(categoriesControllerProvider
                                           .notifier)
                                       .load();
-                                  messenger.showSnackBar(SnackBar(
-                                      content: Text('已切换到「${j.name}」')));
+                                  if (context.mounted) { showAppToast(context, '已切换到「${j.name}」'); }
                                 },
                               ),
                             IconButton(
@@ -101,8 +99,6 @@ class JournalsManagementScreen extends ConsumerWidget {
                               tooltip: '删除',
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () async {
-                                final messenger =
-                                    ScaffoldMessenger.of(context);
                                 final ok = await showDialog<bool>(
                                   context: context,
                                   builder: (ctx) => AlertDialog(
@@ -124,11 +120,9 @@ class JournalsManagementScreen extends ConsumerWidget {
                                 if (ok == true) {
                                   try {
                                     await controller.delete(j.id);
-                                    messenger.showSnackBar(SnackBar(
-                                        content: Text('已删除「${j.name}」')));
+                                    if (context.mounted) { showAppToast(context, '已删除「${j.name}」'); }
                                   } on StateError catch (e) {
-                                    messenger.showSnackBar(
-                                        SnackBar(content: Text(e.message)));
+                                    if (context.mounted) { showAppToast(context, e.message); }
                                   }
                                 }
                               },
@@ -184,9 +178,8 @@ class _JournalEditDialogState extends ConsumerState<JournalEditDialog> {
   }
 
   Future<void> _submit() async {
-    final messenger = ScaffoldMessenger.of(context);
     if (_nameCtrl.text.trim().isEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('请输入账本名称')));
+      showAppToast(context, '请输入账本名称');
       return;
     }
     setState(() => _submitting = true);
@@ -204,12 +197,11 @@ class _JournalEditDialogState extends ConsumerState<JournalEditDialog> {
         );
       }
       if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(
-          SnackBar(content: Text(_isEdit ? '账本已更新' : '账本已创建')));
+      if (mounted) { showAppToast(context, _isEdit ? '账本已更新' : '账本已创建'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+      if (mounted) { showAppToast(context, '保存失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

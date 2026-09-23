@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
@@ -33,12 +34,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final username = _usernameCtrl.text.trim();
     final password = _passwordCtrl.text;
     if (username.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请输入用户名和密码')),
-      );
+      showAppToast(context, '请输入用户名和密码');
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _submitting = true);
     try {
       final notifier = ref.read(authControllerProvider.notifier);
@@ -48,9 +46,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         await notifier.login(username, password);
       }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('操作失败：$e')));
+      if (mounted) { showAppToast(context, '操作失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

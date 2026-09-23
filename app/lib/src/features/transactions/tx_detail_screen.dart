@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
@@ -336,7 +337,6 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
 
   Future<void> _setRecurrence() async {
     final t = _brief!;
-    final messenger = ScaffoldMessenger.of(context);
     Recurrence? existing;
     try {
       final db = ref.read(databaseProvider);
@@ -423,7 +423,7 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     dayCtrl.dispose();
     if (result == null || !mounted) return;
     if (result.day < 0) {
-      messenger.showSnackBar(const SnackBar(content: Text('请输入有效的日期')));
+      showAppToast(context, '请输入有效的日期');
       return;
     }
     try {
@@ -431,28 +431,26 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
         t.id,
         Recurrence(freq: freq, day: result.day, auto: result.auto),
       );
-      messenger.showSnackBar(const SnackBar(content: Text('已设为周期')));
+      if (mounted) { showAppToast(context, '已设为周期'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     }
   }
 
   Future<void> _generateNext() async {
     final t = _brief!;
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await RecurrenceService(ref.read(databaseProvider)).generateNext(t.id);
       await ref.read(transactionsControllerProvider.notifier).load();
       await ref.read(accountsControllerProvider.notifier).load();
-      messenger.showSnackBar(const SnackBar(content: Text('已生成下一笔')));
+      if (mounted) { showAppToast(context, '已生成下一笔'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     }
   }
 
   Future<void> _edit() async {
     final t = _brief!;
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final db = ref.read(databaseProvider);
       final row = await (db.select(
@@ -460,7 +458,7 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
       )..where((q) => q.id.equals(t.id))).getSingleOrNull();
       if (!mounted) return;
       if (row == null) {
-        messenger.showSnackBar(const SnackBar(content: Text('流水不存在')));
+        showAppToast(context, '流水不存在');
         return;
       }
       final changed = await Navigator.of(context).push<bool>(
@@ -474,16 +472,15 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
           .where((x) => x.id == t.id)
           .firstOrNull;
       if (updated != null) setState(() => _brief = updated);
-      messenger.showSnackBar(const SnackBar(content: Text('已保存')));
+      showAppToast(context, '已保存');
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      showAppToast(context, e.message);
     }
   }
 
   Future<void> _delete() async {
     final t = _brief!;
     final nav = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -504,10 +501,10 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     if (ok == true && mounted) {
       try {
         await ref.read(transactionsControllerProvider.notifier).delete(t.id);
-        messenger.showSnackBar(const SnackBar(content: Text('已删除')));
+        if (mounted) { showAppToast(context, '已删除'); }
         if (mounted) nav.pop();
       } on StateError catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        if (mounted) { showAppToast(context, e.message); }
       }
     }
   }

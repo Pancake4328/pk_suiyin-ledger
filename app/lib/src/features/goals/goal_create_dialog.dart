@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
@@ -34,19 +35,18 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     if (_accountId == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('请选择目标账户')));
+      showAppToast(context, '请选择目标账户');
       return;
     }
     if (_deadline == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('请选择截止日期')));
+      showAppToast(context, '请选择截止日期');
       return;
     }
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     if (journalId == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
+      showAppToast(context, '当前没有账本');
       return;
     }
     setState(() => _submitting = true);
@@ -61,11 +61,11 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
             icon: _pickedIcon ?? 'material:category',
           );
       if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(const SnackBar(content: Text('目标已创建')));
+      if (mounted) { showAppToast(context, '目标已创建'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+      if (mounted) { showAppToast(context, '保存失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
