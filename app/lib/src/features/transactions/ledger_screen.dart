@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
@@ -44,6 +45,69 @@ String _ledgerAmountText(String type, int amount) {
   }
   final sign = type == 'expense' ? '-' : '+';
   return sign + formatFen(amount);
+}
+
+/// 账单页单条预算的展示用量（额度 / 消耗 / 剩余 / 百分比）。
+///
+/// [spent] 与洞察页同源：由 [BudgetsController.spentThisPeriod] 计算
+/// —— 分类预算 = 该分类 + 全部后代的区间支出；整体预算 = 该周期全部支出。
+class LedgerBudgetUsage {
+  const LedgerBudgetUsage({required this.budget, required this.spent});
+
+  final BudgetBrief budget;
+  final int spent;
+
+  int get remaining => budget.amount - spent;
+
+  double get ratio => budget.amount > 0 ? spent / budget.amount : 0;
+}
+
+/// 账单页预算卡的展示数据。
+///
+/// 顺序复用 [BudgetsController.orderedForDisplay]，消耗逐条复用
+/// [BudgetsController.spentThisPeriod]，与洞察页 / 主页**同一真源**、逐项一致。
+class LedgerBudgetUsageData {
+  const LedgerBudgetUsageData({required this.items, required this.overallSpent});
+
+  final List<LedgerBudgetUsage> items;
+
+  /// 卡片顶部「总预算」行已用：
+  /// 有整体预算 = 整体预算消耗；无整体预算 = 该周期全部支出（无分类归属也计入）。
+  final int overallSpent;
+
+  Map<int, int> get spentByBudgetId =>
+      {for (final item in items) item.budget.id: item.spent};
+
+  static Future<LedgerBudgetUsageData> compute(
+    AppDatabase db, {
+    required List<BudgetBrief> budgets,
+  }) async {
+    final ordered = BudgetsController.orderedForDisplay(budgets);
+    final items = <LedgerBudgetUsage>[];
+    var overallSpent = 0;
+    for (final b in ordered) {
+      final spent = await BudgetsController.spentThisPeriod(
+        db,
+        journalId: b.journalId,
+        categoryIds: b.categoryIds,
+        period: b.period,
+        periodStart: b.periodStart,
+      );
+      if (b.isOverall) overallSpent += spent;
+      items.add(LedgerBudgetUsage(budget: b, spent: spent));
+    }
+    // 无整体预算时，顶部「总预算（分类合计）」的已用仍取该周期全部支出。
+    if (ordered.isNotEmpty && !ordered.any((b) => b.isOverall)) {
+      overallSpent = await BudgetsController.spentThisPeriod(
+        db,
+        journalId: ordered.first.journalId,
+        categoryIds: const [],
+        period: BudgetPeriod.month,
+        periodStart: BudgetsController.periodStartOf(BudgetPeriod.month),
+      );
+    }
+    return LedgerBudgetUsageData(items: items, overallSpent: overallSpent);
+  }
 }
 
 /// 账单页：账本名(→账本管理)+搜索(→搜索页)+年月选择+收支结余+按月分组流水。
