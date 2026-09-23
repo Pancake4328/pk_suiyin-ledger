@@ -252,9 +252,14 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     await load();
   }
 
-  /// 展示顺序（预算管理页与洞察页共用，二十五期 F2/F3）：
-  /// 整体预算（[BudgetBrief.isOverall]）固定在前，内部按 id 升序；
-  /// 分类预算随后，按 [BudgetBrief.sort] 升序、sort 相同再按 id 升序兜底。
+  /// 预算展示顺序的**唯一口径**（二十五期 F2/F3），三处共用：
+  /// 预算管理页、洞察页预算区、主页「本月预算」卡。
+  ///
+  /// 规则：
+  /// - **有总预算**：整体预算（[BudgetBrief.isOverall]）固定排第一（无论 sort 多少），
+  ///   其内部按 id 升序；
+  /// - 分类预算随后，按 [BudgetBrief.sort] 升序，sort 相同再按 id 升序兜底；
+  /// - **无总预算**：直接返回按上述规则排序的分类预算，不插入占位项。
   static List<BudgetBrief> orderedForDisplay(List<BudgetBrief> budgets) {
     final overall = budgets.where((b) => b.isOverall).toList()
       ..sort((a, b) => a.id.compareTo(b.id));
