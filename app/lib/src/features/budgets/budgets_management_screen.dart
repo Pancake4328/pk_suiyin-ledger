@@ -63,59 +63,76 @@ class BudgetsManagementScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final budgets = ref.watch(budgetsControllerProvider);
+    final ordered = BudgetsController.orderedForDisplay(budgets);
+    final overall = ordered.where((b) => b.isOverall).toList();
+    final category = ordered.where((b) => !b.isOverall).toList();
+    final controller = ref.read(budgetsControllerProvider.notifier);
     return Scaffold(
       appBar: AppBar(title: const Text('预算管理')),
-      body: budgets.isEmpty
-          ? const Center(
-              child: EmptyState(
-                icon: Icons.savings_outlined,
-                title: '暂无预算',
+      body: ReorderableListView.builder(
+        // 长按 ≡ 手柄拖拽（与分类管理一致）；整体预算不放列表项、固定第一。
+        buildDefaultDragHandles: false,
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.gapPage,
+          12,
+          AppTokens.gapPage,
+          12,
+        ),
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (overall.isNotEmpty)
+              SoftGroupCard(
+                title: '整体预算',
+                children: [
+                  for (final b in overall)
+                    _budgetTile(context, ref, b, draggable: false),
+                ],
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppTokens.gapPage,
-                12,
-                AppTokens.gapPage,
-                12,
+            if (category.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(6, 2, 6, 8),
+                child: Text(
+                  '分类预算',
+                  style: TextStyle(
+                    fontSize: AppTokens.fontGroupTitle,
+                    fontWeight: FontWeight.w600,
+                    color: AppTokens.textSecondary,
+                  ),
+                ),
               ),
-              children: [
-                for (final period in BudgetPeriod.values)
-                  if (budgets.any((b) => b.period == period))
-                    SoftGroupCard(
-                      title: '${_periodLabel(period)}度预算',
-                      children: [
-                        for (final b
-                            in budgets.where((b) => b.period == period))
-                          SoftListTile(
-                            title: b.categoryName,
-                            subtitle: _budgetSubtitle(b),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: '编辑',
-                                  icon: const Icon(Icons.edit_outlined),
-                                  onPressed: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) =>
-                                          BudgetEditScreen(budget: b),
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: '删除',
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () =>
-                                      _confirmDelete(context, ref, b.id),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-              ],
-            ),
+            if (budgets.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 32),
+                child: Center(
+                  child: EmptyState(
+                    icon: Icons.savings_outlined,
+                    title: '暂无预算',
+                  ),
+                ),
+              ),
+          ],
+        ),
+        itemCount: category.length,
+        itemBuilder: (context, index) {
+          final b = category[index];
+          return _budgetTile(
+            context,
+            ref,
+            b,
+            draggable: true,
+            dragIndex: index,
+          );
+        },
+        // 整体预算不在可拖拽项中，故不会出现「拖到总预算上方」；
+        // 越界索引一律夹取到合法区间，不产生错误数据。
+        onReorderItem: (oldIndex, newIndex) {
+          final ids = category.map((b) => b.id).toList();
+          controller.reorder(
+            BudgetsController.moveCategoryOrder(ids, oldIndex, newIndex),
+          );
+        },
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -124,6 +141,48 @@ class BudgetsManagementScreen extends ConsumerWidget {
         ),
         icon: const Icon(Icons.add),
         label: const Text('新建预算'),
+      ),
+    );
+  }
+
+  /// 单条预算行；[draggable] 为 true 时显示长按拖拽手柄（整体预算不显示）。
+  Widget _budgetTile(
+    BuildContext context,
+    WidgetRef ref,
+    BudgetBrief b, {
+    required bool draggable,
+    int? dragIndex,
+  }) {
+    return SoftListTile(
+      key: ValueKey<int>(b.id),
+      title: b.categoryName,
+      subtitle: _budgetSubtitle(b),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: '编辑',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BudgetEditScreen(budget: b),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: '删除',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => _confirmDelete(context, ref, b.id),
+          ),
+          if (draggable)
+            ReorderableDragStartListener(
+              index: dragIndex!,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 2),
+                child: Icon(Icons.drag_handle, size: 20),
+              ),
+            ),
+        ],
       ),
     );
   }

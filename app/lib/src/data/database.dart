@@ -16,8 +16,11 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase.forTesting() : super(testingConnection());
 
+  /// 测试专用：注入自定义执行器（如迁移测试中预置旧 schema 的内存库）。
+  AppDatabase.forTestingWith(super.executor);
+
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -69,6 +72,13 @@ FROM attachments_old''');
                 'ALTER TABLE tags ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;');
             await migrator.database
                 .customStatement('UPDATE tags SET sort = id;');
+          }
+          if (from < 8) {
+            // 二十五期 F2：预算新增排序列；先按既有 id 顺序回填，保证升级后顺序不变
+            await migrator.database.customStatement(
+                'ALTER TABLE budgets ADD COLUMN sort INTEGER NOT NULL DEFAULT 0;');
+            await migrator.database
+                .customStatement('UPDATE budgets SET sort = id;');
           }
         },
         beforeOpen: (details) async {

@@ -113,6 +113,10 @@ class Budgets extends Table {
   BoolColumn get recurring => boolean().withDefault(const Constant(true))();
   DateTimeColumn get endDate => dateTime().nullable()();
   DateTimeColumn get periodStart => dateTime()();
+
+  /// 排序值（升序展示；拖拽排序时按新顺序重排，二十五期 F2）。
+  /// 整体预算（[categoryId] 为空）固定显示在最前、不参与拖拽，其 sort 不参与展示顺序。
+  IntColumn get sort => integer().withDefault(const Constant(0))();
 }
 
 class Goals extends Table {

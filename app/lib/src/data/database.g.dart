@@ -4245,6 +4245,16 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sortMeta = const VerificationMeta('sort');
+  @override
+  late final GeneratedColumn<int> sort = GeneratedColumn<int>(
+    'sort',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4255,6 +4265,7 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
     recurring,
     endDate,
     periodStart,
+    sort,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4324,6 +4335,12 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
     } else if (isInserting) {
       context.missing(_periodStartMeta);
     }
+    if (data.containsKey('sort')) {
+      context.handle(
+        _sortMeta,
+        sort.isAcceptableOrUnknown(data['sort']!, _sortMeta),
+      );
+    }
     return context;
   }
 
@@ -4365,6 +4382,10 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}period_start'],
       )!,
+      sort: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort'],
+      )!,
     );
   }
 
@@ -4383,6 +4404,10 @@ class Budget extends DataClass implements Insertable<Budget> {
   final bool recurring;
   final DateTime? endDate;
   final DateTime periodStart;
+
+  /// 排序值（升序展示；拖拽排序时按新顺序重排，二十五期 F2）。
+  /// 整体预算（[categoryId] 为空）固定显示在最前、不参与拖拽，其 sort 不参与展示顺序。
+  final int sort;
   const Budget({
     required this.id,
     required this.journalId,
@@ -4392,6 +4417,7 @@ class Budget extends DataClass implements Insertable<Budget> {
     required this.recurring,
     this.endDate,
     required this.periodStart,
+    required this.sort,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4408,6 +4434,7 @@ class Budget extends DataClass implements Insertable<Budget> {
       map['end_date'] = Variable<DateTime>(endDate);
     }
     map['period_start'] = Variable<DateTime>(periodStart);
+    map['sort'] = Variable<int>(sort);
     return map;
   }
 
@@ -4425,6 +4452,7 @@ class Budget extends DataClass implements Insertable<Budget> {
           ? const Value.absent()
           : Value(endDate),
       periodStart: Value(periodStart),
+      sort: Value(sort),
     );
   }
 
@@ -4442,6 +4470,7 @@ class Budget extends DataClass implements Insertable<Budget> {
       recurring: serializer.fromJson<bool>(json['recurring']),
       endDate: serializer.fromJson<DateTime?>(json['endDate']),
       periodStart: serializer.fromJson<DateTime>(json['periodStart']),
+      sort: serializer.fromJson<int>(json['sort']),
     );
   }
   @override
@@ -4456,6 +4485,7 @@ class Budget extends DataClass implements Insertable<Budget> {
       'recurring': serializer.toJson<bool>(recurring),
       'endDate': serializer.toJson<DateTime?>(endDate),
       'periodStart': serializer.toJson<DateTime>(periodStart),
+      'sort': serializer.toJson<int>(sort),
     };
   }
 
@@ -4468,6 +4498,7 @@ class Budget extends DataClass implements Insertable<Budget> {
     bool? recurring,
     Value<DateTime?> endDate = const Value.absent(),
     DateTime? periodStart,
+    int? sort,
   }) => Budget(
     id: id ?? this.id,
     journalId: journalId ?? this.journalId,
@@ -4477,6 +4508,7 @@ class Budget extends DataClass implements Insertable<Budget> {
     recurring: recurring ?? this.recurring,
     endDate: endDate.present ? endDate.value : this.endDate,
     periodStart: periodStart ?? this.periodStart,
+    sort: sort ?? this.sort,
   );
   Budget copyWithCompanion(BudgetsCompanion data) {
     return Budget(
@@ -4492,6 +4524,7 @@ class Budget extends DataClass implements Insertable<Budget> {
       periodStart: data.periodStart.present
           ? data.periodStart.value
           : this.periodStart,
+      sort: data.sort.present ? data.sort.value : this.sort,
     );
   }
 
@@ -4505,7 +4538,8 @@ class Budget extends DataClass implements Insertable<Budget> {
           ..write('amount: $amount, ')
           ..write('recurring: $recurring, ')
           ..write('endDate: $endDate, ')
-          ..write('periodStart: $periodStart')
+          ..write('periodStart: $periodStart, ')
+          ..write('sort: $sort')
           ..write(')'))
         .toString();
   }
@@ -4520,6 +4554,7 @@ class Budget extends DataClass implements Insertable<Budget> {
     recurring,
     endDate,
     periodStart,
+    sort,
   );
   @override
   bool operator ==(Object other) =>
@@ -4532,7 +4567,8 @@ class Budget extends DataClass implements Insertable<Budget> {
           other.amount == this.amount &&
           other.recurring == this.recurring &&
           other.endDate == this.endDate &&
-          other.periodStart == this.periodStart);
+          other.periodStart == this.periodStart &&
+          other.sort == this.sort);
 }
 
 class BudgetsCompanion extends UpdateCompanion<Budget> {
@@ -4544,6 +4580,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
   final Value<bool> recurring;
   final Value<DateTime?> endDate;
   final Value<DateTime> periodStart;
+  final Value<int> sort;
   const BudgetsCompanion({
     this.id = const Value.absent(),
     this.journalId = const Value.absent(),
@@ -4553,6 +4590,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     this.recurring = const Value.absent(),
     this.endDate = const Value.absent(),
     this.periodStart = const Value.absent(),
+    this.sort = const Value.absent(),
   });
   BudgetsCompanion.insert({
     this.id = const Value.absent(),
@@ -4563,6 +4601,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     this.recurring = const Value.absent(),
     this.endDate = const Value.absent(),
     required DateTime periodStart,
+    this.sort = const Value.absent(),
   }) : journalId = Value(journalId),
        period = Value(period),
        amount = Value(amount),
@@ -4576,6 +4615,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     Expression<bool>? recurring,
     Expression<DateTime>? endDate,
     Expression<DateTime>? periodStart,
+    Expression<int>? sort,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4586,6 +4626,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       if (recurring != null) 'recurring': recurring,
       if (endDate != null) 'end_date': endDate,
       if (periodStart != null) 'period_start': periodStart,
+      if (sort != null) 'sort': sort,
     });
   }
 
@@ -4598,6 +4639,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     Value<bool>? recurring,
     Value<DateTime?>? endDate,
     Value<DateTime>? periodStart,
+    Value<int>? sort,
   }) {
     return BudgetsCompanion(
       id: id ?? this.id,
@@ -4608,6 +4650,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
       recurring: recurring ?? this.recurring,
       endDate: endDate ?? this.endDate,
       periodStart: periodStart ?? this.periodStart,
+      sort: sort ?? this.sort,
     );
   }
 
@@ -4638,6 +4681,9 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     if (periodStart.present) {
       map['period_start'] = Variable<DateTime>(periodStart.value);
     }
+    if (sort.present) {
+      map['sort'] = Variable<int>(sort.value);
+    }
     return map;
   }
 
@@ -4651,7 +4697,8 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
           ..write('amount: $amount, ')
           ..write('recurring: $recurring, ')
           ..write('endDate: $endDate, ')
-          ..write('periodStart: $periodStart')
+          ..write('periodStart: $periodStart, ')
+          ..write('sort: $sort')
           ..write(')'))
         .toString();
   }
@@ -10202,6 +10249,7 @@ typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
   Value<bool> recurring,
   Value<DateTime?> endDate,
   required DateTime periodStart,
+  Value<int> sort,
 });
 typedef $$BudgetsTableUpdateCompanionBuilder = BudgetsCompanion Function({
   Value<int> id,
@@ -10212,6 +10260,7 @@ typedef $$BudgetsTableUpdateCompanionBuilder = BudgetsCompanion Function({
   Value<bool> recurring,
   Value<DateTime?> endDate,
   Value<DateTime> periodStart,
+  Value<int> sort,
 });
 
 final class $$BudgetsTableReferences
@@ -10297,6 +10346,11 @@ class $$BudgetsTableFilterComposer
 
   ColumnFilters<DateTime> get periodStart => $composableBuilder(
     column: $table.periodStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sort => $composableBuilder(
+    column: $table.sort,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10393,6 +10447,11 @@ class $$BudgetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get sort => $composableBuilder(
+    column: $table.sort,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$JournalsTableOrderingComposer get journalId {
     final $$JournalsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10450,6 +10509,9 @@ class $$BudgetsTableAnnotationComposer
     column: $table.periodStart,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get sort =>
+      $composableBuilder(column: $table.sort, builder: (column) => column);
 
   $$JournalsTableAnnotationComposer get journalId {
     final $$JournalsTableAnnotationComposer composer = $composerBuilder(
@@ -10536,6 +10598,7 @@ class $$BudgetsTableTableManager
                 Value<bool> recurring = const Value.absent(),
                 Value<DateTime?> endDate = const Value.absent(),
                 Value<DateTime> periodStart = const Value.absent(),
+                Value<int> sort = const Value.absent(),
               }) => BudgetsCompanion(
                 id: id,
                 journalId: journalId,
@@ -10545,6 +10608,7 @@ class $$BudgetsTableTableManager
                 recurring: recurring,
                 endDate: endDate,
                 periodStart: periodStart,
+                sort: sort,
               ),
           createCompanionCallback:
               ({
@@ -10556,6 +10620,7 @@ class $$BudgetsTableTableManager
                 Value<bool> recurring = const Value.absent(),
                 Value<DateTime?> endDate = const Value.absent(),
                 required DateTime periodStart,
+                Value<int> sort = const Value.absent(),
               }) => BudgetsCompanion.insert(
                 id: id,
                 journalId: journalId,
@@ -10565,6 +10630,7 @@ class $$BudgetsTableTableManager
                 recurring: recurring,
                 endDate: endDate,
                 periodStart: periodStart,
+                sort: sort,
               ),
           withReferenceMapper: (p0) => p0
               .map(
