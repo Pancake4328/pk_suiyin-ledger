@@ -1,0 +1,238 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../data/database.dart';
+import '../../data/database_provider.dart';
+import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
+import '../../shared/category_display.dart';
+import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/metric_grid.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/tx_list_tile.dart';
+import '../accounts/accounts_controller.dart';
+import '../accounts/accounts_providers.dart';
+import '../categories/categories_providers.dart';
+import '../transactions/tx_detail_screen.dart';
+import '../transactions/transactions_controller.dart';
+import 'budgets_controller.dart';
+
+/// 「预算流水」页：列出该预算周期内覆盖分类（含全部后代）的支出流水。
+///
+/// - 整体预算（[BudgetBrief.isOverall]）= 该周期内全部支出流水；
+/// - 分类预算 = 该分类 + 全部后代；
+/// - 时间倒序；页头展示预算名/周期/额度/已用/剩余，便于与洞察页卡片对照；
+/// - 列表复用 [TxListTile] + [TxTrailingAmount]，序号金额合计 == 卡片消耗。
+class BudgetTransactionsScreen extends ConsumerStatefulWidget {
+  const BudgetTransactionsScreen({
+    super.key,
+    required this.budget,
+    required this.spent,
+  });
+
+  final BudgetBrief budget;
+
+  /// 卡片已算出的消耗（来自 [BudgetsController.spentThisPeriod]，保证口径一致）。
+  final int spent;
+
+  @override
+  ConsumerState<BudgetTransactionsScreen> createState() =>
+      _BudgetTransactionsScreenState();
+}
+
+class _BudgetTransactionsScreenState
+    extends ConsumerState<BudgetTransactionsScreen> {
+  late final Future<List<Transaction>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    final b = widget.budget;
+    _future = BudgetsController.transactionsThisPeriod(
+      ref.read(databaseProvider),
+      journalId: b.journalId,
+      categoryIds: b.categoryIds,
+      period: b.period,
+      periodStart: b.periodStart,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.budget;
+    final accounts = ref.watch(accountsControllerProvider);
+    final categoryPathNames = buildCategoryPathNames(
+      ref.watch(categoriesControllerProvider),
+    );
+    return Scaffold(
+      appBar: AppBar(title: const Text('预算流水')),
+      body: FutureBuilder<List<Transaction>>(
+        future: _future,
+        builder: (context, snapshot) {
+          final rows = snapshot.data ?? const <Transaction>[];
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.gapPage,
+              12,
+              AppTokens.gapPage,
+              16 + AppTokens.navFloatingInset,
+            ),
+            children: [
+              _header(context, b),
+              const SizedBox(height: 12),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 36),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (rows.isEmpty)
+                const SectionCard(
+                  child: EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: '本期暂无流水',
+                    message: '该预算周期内没有匹配的支出',
+                  ),
+                )
+              else
+                SoftGroupCard(
+                  children: [
+                    for (final t in rows)
+                      _tile(context, t, accounts, categoryPathNames),
+                  ],
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, BudgetBrief b) {
+    final remaining = b.amount - widget.spent;
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${b.categoryName}预算',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppTokens.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _periodLabel(b.period),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTokens.textTertiary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            _rangeText(b),
+            style: const TextStyle(fontSize: 12, color: AppTokens.textTertiary),
+          ),
+          const SizedBox(height: 12),
+          MetricGrid(
+            columns: 3,
+            centered: true,
+            showDots: false,
+            compact: true,
+            items: [
+              MetricItem(
+                label: '额度',
+                value: formatFen(b.amount),
+              ),
+              MetricItem(
+                label: '已用',
+                value: formatFen(widget.spent),
+                valueColor: AppTokens.colorForTxType(
+                  'expense',
+                  amountSign: -1,
+                ),
+              ),
+              MetricItem(
+                label: '剩余',
+                value: formatFen(remaining),
+                valueColor: remaining < 0
+                    ? const Color(0xFFC0654F)
+                    : const Color(0xFF3E9C6D),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    Transaction t,
+    List<AccountBrief> accounts,
+    Map<int, String> categoryPathNames,
+  ) {
+    final accountName = accounts
+            .where((a) => a.id == t.accountId)
+            .firstOrNull
+            ?.name ??
+        '';
+    return TxListTile(
+      fallbackTitle: categoryPathNames[t.categoryId] ??
+          (t.categoryId == null ? '未分类' : '已删分类'),
+      timeText: DateFormat('MM-dd HH:mm').format(t.datetime),
+      trailing: TxTrailingAmount(
+        amountText: _amountText(t.type, t.amount),
+        subText: '$accountName ${_balanceText(t.balanceAfter)}',
+        amountColor: AppTokens.colorForTxType(t.type, amountSign: t.amount.sign),
+      ),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => TxDetailScreen(brief: TransactionBrief.fromTransaction(t)),
+        ),
+      ),
+    );
+  }
+
+  String _periodLabel(BudgetPeriod period) => switch (period) {
+        BudgetPeriod.month => '月',
+        BudgetPeriod.quarter => '季',
+        BudgetPeriod.year => '年',
+      };
+
+  String _rangeText(BudgetBrief b) {
+    final start = b.periodStart;
+    final end = switch (b.period) {
+      BudgetPeriod.month => DateTime(start.year, start.month + 1, start.day),
+      BudgetPeriod.quarter => DateTime(start.year, start.month + 3, start.day),
+      BudgetPeriod.year => DateTime(start.year + 1, start.month, start.day),
+    };
+    final lastDay = end.subtract(const Duration(days: 1));
+    return '${DateFormat('yyyy-MM-dd').format(start)} ~ '
+        '${DateFormat('yyyy-MM-dd').format(lastDay)}';
+  }
+
+  String _amountText(String type, int amount) {
+    if (type == 'expense') return '-${formatFen(amount)}';
+    if (type == 'income') return '+${formatFen(amount)}';
+    if (type == 'adjust') {
+      final sign = amount >= 0 ? '+' : '-';
+      return sign + formatFen(amount.abs());
+    }
+    return formatFen(amount.abs());
+  }
+
+  String _balanceText(int? balanceAfter) =>
+      balanceAfter == null ? '余额待重算' : formatFen(balanceAfter);
+}
