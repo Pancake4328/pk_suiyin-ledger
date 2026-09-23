@@ -86,6 +86,59 @@ class _RecurrenceManagementScreenState
     await _load();
   }
 
+  /// 行内「立即生成」：只补到期未生成的期次（幂等不重复），并即时刷新。
+  Future<void> _generateOne(RecurrenceRuleView r) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final outcome = await _service.generateForRule(r.source.id);
+      if (outcome.disabled) {
+        messenger.showSnackBar(const SnackBar(content: Text('规则已停用，未生成')));
+        return;
+      }
+      if (outcome.blockedReason != null) {
+        messenger.showSnackBar(SnackBar(content: Text(outcome.blockedReason!)));
+        return;
+      }
+      if (outcome.generated > 0) {
+        await _refresh();
+        messenger
+            .showSnackBar(SnackBar(content: Text('已生成 ${outcome.generated} 条')));
+      } else {
+        messenger.showSnackBar(const SnackBar(content: Text('已是最新，无需生成')));
+      }
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  /// 顶部「全部生成到期的规则」：对当前账本全部规则跑同一逻辑，给出摘要。
+  Future<void> _generateAll() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    final BatchGenerateSummary summary;
+    try {
+      summary = await _service.generateAllDue(journalId: journalId);
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!mounted) return;
+    if (summary.created > 0) {
+      await _refresh();
+    }
+    if (!mounted) return;
+    final parts = <String>['共生成 ${summary.created} 条'];
+    if (summary.unchanged > 0) parts.add('${summary.unchanged} 条已最新');
+    if (summary.disabled > 0) parts.add('${summary.disabled} 条已停用');
+    if (summary.errors.isNotEmpty) parts.add('${summary.errors.length} 条失败');
+    var text = parts.join('，');
+    if (summary.errors.isNotEmpty) {
+      text += '：${summary.errors.join('；')}';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
   String _freqLabel(String freq) => _freqLabels[freq] ?? freq;
 
   String _title(Transaction t) {
@@ -132,6 +185,15 @@ class _RecurrenceManagementScreenState
               ),
             )
           else ...[
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                onPressed: _rules.isEmpty ? null : _generateAll,
+                icon: const Icon(Icons.playlist_play),
+                label: const Text('全部生成到期的规则'),
+              ),
+            ),
+            const SizedBox(height: 10),
             _overviewCard(),
             for (final r in _rules) _ruleCard(r),
           ],
@@ -221,6 +283,26 @@ class _RecurrenceManagementScreenState
               fontSize: AppTokens.fontTileSubtitle,
               color: AppTokens.textTertiary,
             ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: r.rule.enabled ? () => _generateOne(r) : null,
+                icon: const Icon(Icons.play_arrow, size: 18),
+                label: const Text('立即生成'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  r.generatedCount == 0 ? '尚未生成，可点此生成' : '',
+                  style: const TextStyle(
+                    fontSize: AppTokens.fontTileSubtitle,
+                    color: AppTokens.textTertiary,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Row(
