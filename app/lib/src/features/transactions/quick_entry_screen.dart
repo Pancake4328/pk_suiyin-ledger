@@ -20,6 +20,7 @@ import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/amount_text.dart';
+import '../../shared/ui/category_picker_grid.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/soft_button.dart';
@@ -328,52 +329,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     });
   }
 
-  /// 分类平铺小卡片（三列网格用）：点击=选中，长按=建子分类。
-  Widget _categoryTile({
-    required String label,
-    String? storedIcon,
-    IconData? icon,
-    required bool selected,
-    required VoidCallback onTap,
-    VoidCallback? onLongPress,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: selected
-          ? scheme.primary.withValues(alpha: 0.12)
-          : scheme.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          child: Column(
-            children: [
-              if (storedIcon != null)
-                StoredIcon(
-                  storedIcon,
-                  size: 22,
-                  fallback: AppIcons.fallbackCategory,
-                )
-              else
-                Icon(icon, size: 22, color: scheme.primary),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// 表单内直接新建标签（复用标签管理对话框，创建后自动选中）。
   Future<void> _createTag() async {
     final controller = ref.read(tagsControllerProvider.notifier);
@@ -635,44 +590,24 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         AppTokens.gapPage,
         16 + AppTokens.navFloatingInset,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const columns = 3;
-          const spacing = 8.0;
-          final tileWidth =
-              (constraints.maxWidth - spacing * (columns - 1)) / columns;
-          return Wrap(
-            spacing: spacing,
-            runSpacing: spacing,
-            children: [
-              for (final item in flat)
-                SizedBox(
-                  width: tileWidth,
-                  child: _categoryTile(
-                    label: item.pathName,
-                    storedIcon: item.node.category.icon,
-                    selected: _categoryId == item.node.category.id,
-                    onTap: () => _onPickCategory(item.node.category.id),
-                    // 长按建子分类（第 3 级会被 _createCategory 拦截提示）。
-                    onLongPress: () => _createCategory(
-                      parent: item.node,
-                      parentDepth: item.depth,
-                    ),
-                  ),
-                ),
-              // 新建一级分类入口（既有形态，与分类同级）。
-              SizedBox(
-                width: tileWidth,
-                child: _categoryTile(
-                  label: '新建分类',
-                  icon: Icons.add_circle_outline,
-                  selected: false,
-                  onTap: () => _createCategory(),
-                ),
-              ),
-            ],
-          );
-        },
+      // 平铺网格抽到 CategoryPickerGrid（二十五期 F5，编辑页分类次页共用）。
+      child: CategoryPickerGrid(
+        items: flat,
+        selectedId: _categoryId,
+        onPick: (item) => _onPickCategory(item.node.category.id),
+        // 长按建子分类（第 3 级会被 _createCategory 拦截提示）。
+        onLongPress: (item) =>
+            _createCategory(parent: item.node, parentDepth: item.depth),
+        // 新建一级分类入口（既有形态，与分类同级）。
+        newTileBuilder: (tileWidth) => SizedBox(
+          width: tileWidth,
+          child: CategoryGridTile(
+            label: '新建分类',
+            icon: Icons.add_circle_outline,
+            selected: false,
+            onTap: () => _createCategory(),
+          ),
+        ),
       ),
     );
   }
