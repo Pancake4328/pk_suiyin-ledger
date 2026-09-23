@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
@@ -98,7 +99,6 @@ class TagsManagementScreen extends ConsumerWidget {
                 tooltip: '删除',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
@@ -118,10 +118,9 @@ class TagsManagementScreen extends ConsumerWidget {
                   if (ok == true) {
                     try {
                       await controller.delete(tag.id);
-                      messenger.showSnackBar(
-                          SnackBar(content: Text('已删除「${tag.name}」')));
+                      if (context.mounted) { showAppToast(context, '已删除「${tag.name}」'); }
                     } on StateError catch (e) {
-                      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                      if (context.mounted) { showAppToast(context, e.message); }
                     }
                   }
                 },
@@ -242,15 +241,13 @@ class _TagEditDialogState extends ConsumerState<TagEditDialog> {
   }
 
   Future<void> _submit() async {
-    final messenger = ScaffoldMessenger.of(context);
     if (_nameCtrl.text.trim().isEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('请输入标签名称')));
+      showAppToast(context, '请输入标签名称');
       return;
     }
     final rawColor = _colorCtrl.text.trim();
     if (rawColor.isNotEmpty && !_isValidHex(rawColor)) {
-      messenger.showSnackBar(
-          const SnackBar(content: Text('颜色格式不正确，请输入 #RRGGBB')));
+      showAppToast(context, '颜色格式不正确，请输入 #RRGGBB');
       return;
     }
     setState(() => _submitting = true);
@@ -263,12 +260,11 @@ class _TagEditDialogState extends ConsumerState<TagEditDialog> {
         await widget.controller.create(_nameCtrl.text.trim(), color: color);
       }
       if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(
-          SnackBar(content: Text(_isEdit ? '标签已更新' : '标签已创建')));
+      if (mounted) { showAppToast(context, _isEdit ? '标签已更新' : '标签已创建'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+      if (mounted) { showAppToast(context, '保存失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

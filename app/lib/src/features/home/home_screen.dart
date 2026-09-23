@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
@@ -198,7 +199,6 @@ class HomeScreen extends ConsumerWidget {
           TextButton(
             onPressed: () async {
               final nav = Navigator.of(context);
-              final messenger = ScaffoldMessenger.of(context);
               final ok = await showDialog<bool>(
                 context: ctx,
                 builder: (c) => AlertDialog(
@@ -218,10 +218,9 @@ class HomeScreen extends ConsumerWidget {
                 nav.pop(); // 关详情
                 try {
                   await ref.read(transactionsControllerProvider.notifier).delete(txId);
-                  messenger.showSnackBar(
-                      const SnackBar(content: Text('流水已删除')));
+                  if (context.mounted) { showAppToast(context, '流水已删除'); }
                 } on StateError catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                  if (context.mounted) { showAppToast(context, e.message); }
                 }
               }
             },
@@ -641,7 +640,6 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
     final accountId = _accountId;
     final categoryId = _categoryId;
     if (accountId == null || categoryId == null) return;
-    final messenger = ScaffoldMessenger.of(context);
     setState(() => _submitting = true);
     try {
       final tx = await ref.read(transactionsControllerProvider.notifier).add(
@@ -663,11 +661,11 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
       await ref.read(transactionsControllerProvider.notifier).load();
       await ref.read(budgetsControllerProvider.notifier).load();
       if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(const SnackBar(content: Text('记账成功')));
+      if (mounted) { showAppToast(context, '记账成功'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('记账失败：$e')));
+      if (mounted) { showAppToast(context, '记账失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -690,8 +688,7 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
           if (mounted) setState(() => _pendingAttachments.add(att));
         } on StateError catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(e.message)));
+            showAppToast(context, e.message);
           }
         }
       }
@@ -706,8 +703,7 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    showAppToast(context, message);
   }
 
   @override
@@ -948,21 +944,20 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
   }
 
   Future<void> _submit() async {
-    final messenger = ScaffoldMessenger.of(context);
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('请输入目标名称')));
+      showAppToast(context, '请输入目标名称');
       return;
     }
     final amountYuan = double.tryParse(_amountCtrl.text.trim());
     if (amountYuan == null || amountYuan <= 0) {
-      messenger.showSnackBar(const SnackBar(content: Text('请输入正确的目标金额')));
+      showAppToast(context, '请输入正确的目标金额');
       return;
     }
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     if (journalId == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
+      showAppToast(context, '当前没有账本');
       return;
     }
     setState(() => _submitting = true);
@@ -974,11 +969,11 @@ class _GoalCreateDialogState extends ConsumerState<GoalCreateDialog> {
             icon: _pickedIcon ?? 'material:category',
           );
       if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(const SnackBar(content: Text('目标已创建')));
+      if (mounted) { showAppToast(context, '目标已创建'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('保存失败：$e')));
+      if (mounted) { showAppToast(context, '保存失败：$e'); }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

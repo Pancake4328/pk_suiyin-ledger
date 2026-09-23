@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
 import '../accounts/accounts_providers.dart';
@@ -94,18 +95,13 @@ class _MainShellState extends ConsumerState<MainShell> {
       SystemNavigator.pop();
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(const SnackBar(
-        content: Text('再按一次返回退出应用'),
-        duration: Duration(seconds: 2),
-      ));
+    showAppToast(context, '再按一次返回退出应用', duration: Duration(seconds: 2));
   }
 
   /// 切换一级页：**同时**重置退出判定与残留提示（提示与判定同源，避免跨页凑成双击而意外退出）。
   void _switchTo(int index) {
     ref.read(backExitGuardProvider.notifier).reset();
-    ScaffoldMessenger.of(context).clearSnackBars();
+    clearAppToasts(context);
     if (index == _index) return;
     setState(() => _index = index);
   }

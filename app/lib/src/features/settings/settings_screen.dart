@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/ui/section_card.dart';
@@ -262,7 +263,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: Icons.delete_forever,
                 iconColor: Colors.red,
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
                   final nav = Navigator.of(context);
                   final ok = await showDialog<bool>(
                     context: context,
@@ -284,8 +284,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     await WipeService(db).wipeAll();
                     ref.read(authControllerProvider.notifier).logout();
                     nav.pop();
-                    messenger.showSnackBar(
-                        const SnackBar(content: Text('已清除全部数据')));
+                    if (context.mounted) { showAppToast(context, '已清除全部数据'); }
                   }
                 },
               ),
@@ -319,7 +318,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: Icons.logout,
                 iconColor: Colors.red,
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
                   final nav = Navigator.of(context);
                   final ok = await showDialog<bool>(
                     context: context,
@@ -339,8 +337,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   if (ok == true) {
                     nav.popUntil((r) => r.isFirst);
                     ref.read(authControllerProvider.notifier).logout();
-                    messenger.showSnackBar(
-                        const SnackBar(content: Text('已退出登录')));
+                    if (context.mounted) { showAppToast(context, '已退出登录'); }
                   }
                 },
               ),

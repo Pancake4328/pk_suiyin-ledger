@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/app_theme.dart';
@@ -29,18 +30,17 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
   bool _importing = false;
 
   Future<void> _pickFile() async {
-    final messenger = ScaffoldMessenger.of(context);
     PlatformFile? picked;
     try {
       picked = await FilePicker.pickFile(dialogTitle: '选择 CSV 文件');
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('选择文件失败：$e')));
+      if (mounted) { showAppToast(context, '选择文件失败：$e'); }
       return;
     }
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
     if (bytes.isEmpty) {
-      messenger.showSnackBar(const SnackBar(content: Text('文件内容为空')));
+      if (mounted) { showAppToast(context, '文件内容为空'); }
       return;
     }
     final content = utf8.decode(bytes, allowMalformed: true);
@@ -48,7 +48,6 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
   }
 
   Future<void> _import() async {
-    final messenger = ScaffoldMessenger.of(context);
     final parsed = _parsed;
     if (parsed == null || parsed.rows.isEmpty) return;
 
@@ -56,7 +55,7 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
         ref.read(journalsControllerProvider.notifier);
     final journalId = journalController.currentJournalId;
     if (journalId == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('未选择账本，无法导入')));
+      showAppToast(context, '未选择账本，无法导入');
       return;
     }
 
@@ -104,18 +103,12 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
       if (!mounted) return;
       final attachmentNote =
           result.attachmentNote ? '\n附件列暂不支持（已忽略附件数据）' : '';
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            '导入完成：成功 ${result.ok} / 跳过 ${result.skipped} / '
+      showAppToast(context, '导入完成：成功 ${result.ok} / 跳过 ${result.skipped} / '
             '自动建账户 ${result.autoAccounts} / 自动建分类 '
-            '${result.autoCategories}$attachmentNote',
-          ),
-        ),
-      );
+            '${result.autoCategories}$attachmentNote',);
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('导入失败：$e')));
+      showAppToast(context, '导入失败：$e');
     } finally {
       if (mounted) setState(() => _importing = false);
     }

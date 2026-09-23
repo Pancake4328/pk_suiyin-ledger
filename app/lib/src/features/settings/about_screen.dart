@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../shared/app_channel.dart';
 import '../../shared/app_theme.dart';
@@ -55,13 +56,7 @@ class _AboutScreenState extends State<AboutScreen> {
 
   void _copy(String text, String label) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$label已复制'),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    showAppToast(context, '$label已复制', duration: const Duration(seconds: 2));
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
@@ -76,11 +77,10 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     if (journalId == null) {
-      messenger.showSnackBar(const SnackBar(content: Text('当前没有账本')));
+      showAppToast(context, '当前没有账本');
       return;
     }
     final amountFen = ((double.tryParse(_amountCtrl.text.trim()) ?? 0) * 100)
@@ -89,8 +89,7 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
       _selectedCats.clear();
     }
     if (_byCategory && _selectedCats.isEmpty) {
-      messenger.showSnackBar(
-          const SnackBar(content: Text('请至少选择一个分类')));
+      showAppToast(context, '请至少选择一个分类');
       return;
     }
     setState(() => _saving = true);
@@ -117,9 +116,9 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
         );
       }
       if (mounted) Navigator.of(context).pop();
-      messenger.showSnackBar(const SnackBar(content: Text('预算已保存')));
+      if (mounted) { showAppToast(context, '预算已保存'); }
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
