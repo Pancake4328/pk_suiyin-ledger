@@ -269,17 +269,21 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
       onTap: hasChildren
           ? () => _toggle(c.id)
           : () => _pickCategoryIcon(node),
-      // 有子级行额外提供「更改图标」按钮（其整行点击被展开/折叠占用）。
-      trailing: hasChildren
-          ? IconButton(
-              tooltip: '更改图标',
-              iconSize: 18,
-              icon: const Icon(Icons.palette_outlined),
-              onPressed: () => _pickCategoryIcon(node),
-            )
-          : null,
+      // 右侧统一为「调色板」按钮（有子级 / 叶子分类行都有），点它即改图标。
+      trailing: _paletteButton(() => _pickCategoryIcon(node)),
     );
   }
+
+  /// 行右侧统一的「调色板」按钮：点击进入共享图标选择器改图标。
+  ///
+  /// 二十六期 F4：分类行（含叶子）与账户行**所有行**都用它，
+  /// 不再用箭头表示「可进入」，避免有的行有图标、有的没有。
+  Widget _paletteButton(VoidCallback onPressed) => IconButton(
+        tooltip: '更改图标',
+        iconSize: 18,
+        icon: const Icon(Icons.palette_outlined),
+        onPressed: onPressed,
+      );
 
   Widget _buildAccountTab() {
     final accounts = ref.watch(accountsControllerProvider);

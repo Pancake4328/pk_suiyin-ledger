@@ -139,8 +139,10 @@ void main() {
   testWidgets('有子级行的「更改图标」按钮仍可改图标', (tester) async {
     await pumpScreen(tester);
 
-    expect(find.byTooltip('更改图标'), findsOneWidget);
-    await tester.tap(find.byTooltip('更改图标'));
+    // 二十六期 F4：所有行都有调色板按钮（饮食父 + 交通叶子）。
+    expect(find.byTooltip('更改图标'), findsNWidgets(2));
+    // 第一行为「饮食」父级行。
+    await tester.tap(find.byTooltip('更改图标').first);
     await tester.pumpAndSettle();
     expect(find.text('选择「饮食」的图标'), findsOneWidget);
     await dismissSheet(tester);
