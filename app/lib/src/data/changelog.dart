@@ -1,40 +1,34 @@
-/// 内置更新日志（二十四期 I6，决策 D8：离线常量表，不联网拉取）。
+/// 内测版（alpha）更新日志**源文件**：含 alpha + beta + prod 三渠道全部记录
+/// （可见性递减的最上层，内测版能看到全部）。
 ///
-/// 只收录**对外可见的用户价值点**（新功能 / 修复的问题），不写内部实现细节。
-/// 版本按**倒序**排列（最新在前）。
+/// ⚠️ App **不要**直接 import 本文件；生效文件是 `changelog.dart`，
+/// 由 `release_channel.sh` 在构建前按渠道把对应源文件复制过去。
+/// 详见 `doc/01-规范与流程/渠道配置与更新日志切换.md`。
 library;
 
-/// 单条版本更新记录。
-class ReleaseNote {
-  const ReleaseNote({
-    required this.version,
-    required this.channel,
-    required this.date,
-    this.added = const <String>[],
-    this.fixed = const <String>[],
-  });
+import 'release_note.dart';
+export 'release_note.dart';
 
-  /// 版本号，如 '1.3.0'（不含渠道后缀与 build）。
-  final String version;
-
-  /// 发布渠道：alpha（内测版）/ beta（公测版）/ prod（正式版）。
-  final String channel;
-
-  /// 发布日期（yyyy-MM-dd）。
-  final String date;
-
-  /// 新功能要点。
-  final List<String> added;
-
-  /// 修复的问题要点。
-  final List<String> fixed;
-}
-
-/// 全量更新日志（版本倒序）。
+/// 全量更新日志（版本倒序；同版本按 alpha → beta → prod 排列）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
     version: '1.4.0',
     channel: 'alpha',
+    date: '2026-09-23',
+    added: <String>[
+      '关于软件：版本号可点开查看「版本信息」，按版本列出各期的新增与修复',
+    ],
+    fixed: <String>[
+      '洞察页分类饼图归并到一级分类，与「一级分类统计」口径完全一致（只显示一级分类）',
+      '分类最多支持三级：第三级上不能再建子分类，已有更深数据仍可查看与编辑',
+      '记账选分类改为一次性平铺，不再进入次级页面：子分类用「饮食-奶茶」形式显示，父子相邻不乱序，长按可创建子分类',
+      '图标管理列表支持收起 / 展开：分类栏默认折叠，有子级的行提供「更改图标」按钮',
+      '设置内各页字体统一，以分类管理页为准',
+    ],
+  ),
+  ReleaseNote(
+    version: '1.4.0',
+    channel: 'beta',
     date: '2026-09-23',
     added: <String>[
       '关于软件：版本号可点开查看「版本信息」，按版本列出各期的新增与修复',
@@ -128,6 +122,19 @@ const List<ReleaseNote> kChangelog = <ReleaseNote>[
     fixed: <String>[
       '记账页选择账户 / 分类 / 日期 / 标签后不再自动弹出键盘',
       '去掉底部导航的不透明底色，改为半透明胶囊',
+    ],
+  ),
+  ReleaseNote(
+    version: '1.0.0',
+    channel: 'beta',
+    date: '2026-09-15',
+    added: <String>[
+      '首个正式版：支出 / 收入 / 转账 / 调账记账',
+      '账单流水、资产账户与余额走势',
+      '预算、储蓄目标与周期记账',
+      '分类、标签管理与洞察报表（分类占比 / 收支趋势 / 年度对比）',
+      '数据备份与恢复、离线本地存储、图片附件',
+      '正式版 / 公测版 / 内测版三渠道',
     ],
   ),
   ReleaseNote(
