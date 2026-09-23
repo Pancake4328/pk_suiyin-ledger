@@ -110,6 +110,194 @@ class LedgerBudgetUsageData {
   }
 }
 
+/// 账单页「本月预算」卡（布局与既有一致，仅消耗口径改为复用共享真源）。
+///
+/// 展示顺序复用 [BudgetsController.orderedForDisplay]；逐条消耗由
+/// [LedgerBudgetUsageData.compute] 调用 [BudgetsController.spentThisPeriod] 得到，
+/// 与洞察页 / 主页逐项一致；已无本地口径函数。
+class LedgerBudgetCard extends ConsumerWidget {
+  const LedgerBudgetCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final budgets = BudgetsController.orderedForDisplay(
+      ref
+          .watch(budgetsControllerProvider)
+          .where((b) => b.period == BudgetPeriod.month)
+          .toList(),
+    );
+    final db = ref.read(databaseProvider);
+    final now = DateTime.now();
+    final lastDay = DateTime(now.year, now.month + 1, 0).day;
+    final remainDays = lastDay - now.day + 1;
+    final hasOverall = budgets.any((b) => b.isOverall);
+    // 有整体预算：总预算=整体额度（不叠加分类）；无整体：总预算=分类合计
+    final totalBudget = hasOverall
+        ? budgets
+            .where((b) => b.isOverall)
+            .fold<int>(0, (sum, b) => sum + b.amount)
+        : budgets.fold<int>(0, (sum, b) => sum + b.amount);
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppTokens.gapPage,
+        4,
+        AppTokens.gapPage,
+        4,
+      ),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('本月预算',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+              const Spacer(),
+              Text('剩余 $remainDays 天',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (budgets.isEmpty)
+            const Text('暂无预算（洞察页可创建）',
+                style: TextStyle(fontSize: 12, color: Colors.grey))
+          else
+            FutureBuilder<LedgerBudgetUsageData>(
+              future: LedgerBudgetUsageData.compute(db, budgets: budgets),
+              builder: (context, snapshot) {
+                final expenseUsed = snapshot.data?.overallSpent ?? 0;
+                final spentByBudgetId =
+                    snapshot.data?.spentByBudgetId ?? const <int, int>{};
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            hasOverall ? '总预算' : '总预算（分类合计）',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppTokens.textTertiary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              formatFen(totalBudget),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '已用 ${formatFen(expenseUsed)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: AppTokens.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '剩余 ${formatFen(totalBudget - expenseUsed)}',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: totalBudget - expenseUsed < 0
+                                    ? const Color(0xFFC0654F)
+                                    : const Color(0xFF3E9C6D),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (!hasOverall && budgets.isNotEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Text(
+                            '未设整体预算——总预算为分类合计，可在预算设置中新建整体预算',
+                            style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      ),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: totalBudget > 0
+                          ? (expenseUsed / totalBudget).clamp(0.0, 1.0)
+                          : 0,
+                      backgroundColor: Theme.of(context).colorScheme.surface,
+                    ),
+                    const Divider(height: 12),
+                    for (final b in budgets.where((b) => !b.isOverall)) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    b.categoryName,
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                Text(
+                                  '已用 ${formatFen(spentByBudgetId[b.id] ?? 0)} / 预算 ${formatFen(b.amount)}',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            LinearProgressIndicator(
+                              value: b.amount > 0
+                                  ? ((spentByBudgetId[b.id] ?? 0) / b.amount)
+                                      .clamp(0.0, 1.0)
+                                  : 0,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 账单页：账本名(→账本管理)+搜索(→搜索页)+年月选择+收支结余+按月分组流水。
 class LedgerScreen extends ConsumerStatefulWidget {
   const LedgerScreen({super.key, this.scaffoldKey});
@@ -256,9 +444,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       }
     }
     final balance = income - expense;
-    final expenseAmount = visibleTx
-        .where((t) => t.type == 'expense')
-        .fold<int>(0, (sum, t) => sum + t.amount);
 
     final byDay = <String, List<TransactionBrief>>{};
     for (final t in visibleTx) {
@@ -478,7 +663,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 ],
 ),
           ),
-          _budgetCard(context, expenseAmount),
+          const LedgerBudgetCard(),
           Expanded(
             child: visibleTx.isEmpty
                 ? const EmptyState(
@@ -594,183 +779,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   /// 缺值时显示占位文案，**不猜数字**。
   String _balanceAfterText(int? balanceAfter) =>
       balanceAfter == null ? '余额待重算' : formatFen(balanceAfter);
-
-  /// 某条预算在当月已用：整体预算（categoryId 空）=当月全部支出；分类预算=该分类当月支出。
-  int _budgetUsed(BudgetBrief b) {
-    final txs = ref.watch(transactionsControllerProvider);
-    final monthTx = txs.where((t) =>
-        t.datetime.year == _month.year && t.datetime.month == _month.month);
-    if (b.categoryIds.isEmpty) {
-      return monthTx
-          .where((t) => t.type == 'expense')
-          .fold<int>(0, (sum, t) => sum + t.amount);
-    }
-    return monthTx
-        .where((t) =>
-            t.type == 'expense' && b.categoryIds.contains(t.categoryId))
-        .fold<int>(0, (sum, t) => sum + t.amount);
-  }
-
-  /// 本月预算卡：总预算 / 各项预算 / 本月剩余天数 / 已用-剩余（转账不计）。
-  Widget _budgetCard(BuildContext context, int expenseUsed) {
-    final budgets = ref.watch(budgetsControllerProvider);
-    final now = DateTime.now();
-    final lastDay = DateTime(now.year, now.month + 1, 0).day;
-    final remainDays = lastDay - now.day + 1;
-    final monthBudgets = budgets
-        .where((b) => b.period == BudgetPeriod.month)
-        .toList();
-    final hasOverall =
-        monthBudgets.any((b) => b.categoryIds.isEmpty);
-    // 有整体预算：总预算=整体额度（不叠加分类）；无整体：总预算=分类合计
-    final totalBudget = hasOverall
-        ? monthBudgets
-            .where((b) => b.categoryIds.isEmpty)
-            .fold<int>(0, (sum, b) => sum + b.amount)
-        : monthBudgets.fold<int>(0, (sum, b) => sum + b.amount);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(
-        AppTokens.gapPage,
-        4,
-        AppTokens.gapPage,
-        4,
-      ),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text('本月预算',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-              const Spacer(),
-              Text('剩余 $remainDays 天',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (budgets.isEmpty)
-            const Text('暂无预算（洞察页可创建）',
-                style: TextStyle(fontSize: 12, color: Colors.grey))
-          else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    hasOverall ? '总预算' : '总预算（分类合计）',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppTokens.textTertiary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      formatFen(totalBudget),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '已用 ${formatFen(expenseUsed)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppTokens.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      '剩余 ${formatFen(totalBudget - expenseUsed)}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: totalBudget - expenseUsed < 0
-                            ? const Color(0xFFC0654F)
-                            : const Color(0xFF3E9C6D),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (!hasOverall && monthBudgets.isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Text('未设整体预算——总预算为分类合计，可在预算设置中新建整体预算',
-                    style: TextStyle(fontSize: 11, color: Colors.grey)),
-              ),
-            const SizedBox(height: 4),
-            LinearProgressIndicator(
-              value: totalBudget > 0
-                  ? (expenseUsed / totalBudget).clamp(0.0, 1.0)
-                  : 0,
-              backgroundColor: Theme.of(context).colorScheme.surface,
-            ),
-            const Divider(height: 12),
-            for (final b in budgets.where((b) =>
-                b.period == BudgetPeriod.month && !b.isOverall)) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            b.categoryName,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
-                        Text(
-                          '已用 ${formatFen(_budgetUsed(b))} / 预算 ${formatFen(b.amount)}',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    LinearProgressIndicator(
-                      value: b.amount > 0
-                          ? (_budgetUsed(b) / b.amount).clamp(0.0, 1.0)
-                          : 0,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
 
   String _dayTotal(List<TransactionBrief> list) {
     var income = 0;
