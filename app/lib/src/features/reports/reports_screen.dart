@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budget_progress_card.dart';
+import '../budgets/budget_transactions_screen.dart';
 import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_management_screen.dart';
 import '../budgets/budgets_providers.dart';
@@ -399,13 +400,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
-  /// 预算进度卡（空态含去设置页引导）。
+  /// 预算卡片区（空态含去设置页引导）。
   ///
   /// 展示顺序（二十五期 F3）：复用 [BudgetsController.orderedForDisplay]，
   /// 与预算管理页/主页同一口径——有总预算则其固定第一，无总预算直接按 sort 列出分类预算。
   ///
   /// 消耗口径（二十五期 F1）：逐条按各自覆盖分类及其全部后代、各自周期汇总，
   /// 复用 [BudgetsController.spentThisPeriod]；整体预算（无分类）仍为该周期全部支出。
+  ///
+  /// 卡片化（二十六期 F3）：每条预算用 [BudgetCard]（复用 shared/ui 卡片）承载，
+  /// 点击进入「预算流水」页。
   List<Widget> _buildBudgetSection(BuildContext context) {
     // 先排序（总预算置首、分类按 sort/id），此处无截断，全部展示。
     final budgets = BudgetsController.orderedForDisplay(
@@ -429,10 +433,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             period: b.period,
             periodStart: b.periodStart,
           ),
-          builder: (context, snapshot) => BudgetProgressCard(
-            budget: b,
-            spent: snapshot.data ?? 0,
-          ),
+          builder: (context, snapshot) {
+            final spent = snapshot.data ?? 0;
+            return BudgetCard(
+              budget: b,
+              spent: spent,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => BudgetTransactionsScreen(
+                    budget: b,
+                    spent: spent,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
     ];
   }
