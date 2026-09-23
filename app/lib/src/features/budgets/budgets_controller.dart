@@ -156,6 +156,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       await _checkOverallVsCategories(journalId, period, amount, null);
     }
     final effectiveStart = periodStart ?? periodStartOf(period);
+    final nextSort = await _nextSort(journalId);
     final id = await _db.into(_db.budgets).insert(BudgetsCompanion.insert(
           journalId: journalId,
           period: period.toStr(),
@@ -163,6 +164,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
           periodStart: effectiveStart,
           recurring: Value(recurring),
           endDate: Value(endDate),
+          sort: Value(nextSort),
         ));
     for (final c in effectiveCats) {
       await _db.into(_db.budgetCategories).insert(BudgetCategoriesCompanion.insert(
@@ -250,6 +252,16 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     if (amount > _maxAmount) {
       throw StateError('预算金额过大');
     }
+  }
+
+  /// 当前账本现有预算的最大 sort + 1（新建预算追加在末尾）。
+  Future<int> _nextSort(int journalId) async {
+    final max = await (_db.selectOnly(_db.budgets)
+          ..addColumns([_db.budgets.sort.max()])
+          ..where(_db.budgets.journalId.equals(journalId)))
+        .map((row) => row.read(_db.budgets.sort.max()))
+        .getSingle();
+    return (max ?? -1) + 1;
   }
 
   Future<void> _requireCategory(int journalId, int categoryId) async {
