@@ -303,11 +303,9 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
               size: 22,
               fallback: AppIcons.fallbackAccount,
             ),
-            trailing: const Icon(
-              Icons.chevron_right,
-              size: 18,
-              color: AppTokens.textTertiary,
-            ),
+            // 二十六期 F4：账户行右侧也用「调色板」改图标（原为箭头，非点击）。
+            // 账户行不提供展开箭头（仅分类且有子级才有，位于行首）。
+            trailing: _paletteButton(() => _pickAccountIcon(a)),
             onTap: () => _pickAccountIcon(a),
           ),
       ],
