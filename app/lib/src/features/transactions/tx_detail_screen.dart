@@ -19,7 +19,7 @@ import 'recurrence.dart';
 import 'recurrence_service.dart';
 import 'transactions_controller.dart';
 import 'transactions_providers.dart';
-import 'tx_edit_dialog.dart';
+import 'tx_edit_screen.dart';
 
 /// 流水详情二级页（七期 S2）：顶部类型+金额卡 → 字段 → 底部操作横排（设周期/生成下一笔/编辑/删除）。
 class TxDetailScreen extends ConsumerStatefulWidget {
@@ -463,9 +463,8 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
         messenger.showSnackBar(const SnackBar(content: Text('流水不存在')));
         return;
       }
-      final changed = await showDialog<bool>(
-        context: context,
-        builder: (_) => TxEditDialog(tx: row),
+      final changed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => TxEditScreen(tx: row)),
       );
       if (changed != true) return;
       await ref.read(transactionsControllerProvider.notifier).load();
