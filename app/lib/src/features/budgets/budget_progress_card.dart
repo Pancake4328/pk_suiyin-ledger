@@ -1,6 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:suiyin_ledger/src/shared/amount_format.dart';
+import 'package:suiyin_ledger/src/shared/app_theme.dart';
+import 'package:suiyin_ledger/src/shared/ui/section_card.dart';
 import 'budgets_controller.dart';
+
+/// 预算卡片：与全站一致的卡片外观（复用 [SectionCard]），内嵌预算进度内容。
+///
+/// [onTap] 非空时显示右侧箭头并整卡可点（洞察页 → 预算流水页）。
+class BudgetCard extends StatelessWidget {
+  const BudgetCard({
+    super.key,
+    required this.budget,
+    required this.spent,
+    this.onTap,
+  });
+
+  final BudgetBrief budget;
+  final int spent;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+        child: Row(
+          children: [
+            Expanded(
+              child: BudgetProgressCard(budget: budget, spent: spent),
+            ),
+            if (onTap != null) ...[
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: AppTokens.textTertiary,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// 预算进度卡片：分类/账本整体名 + 周期 + 进度条（healthy 蓝/warning 橙/exceeded 红）+ 金额文本。
 class BudgetProgressCard extends StatelessWidget {
