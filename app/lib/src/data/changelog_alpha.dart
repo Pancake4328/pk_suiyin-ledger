@@ -12,6 +12,20 @@ export 'release_note.dart';
 /// 全量更新日志（版本倒序；同版本按 alpha → beta → prod 排列）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
+    version: '1.5.1',
+    channel: 'alpha',
+    date: '2026-09-23',
+    added: <String>[
+      '洞察页预算改为卡片，点击可查看该预算下的流水',
+    ],
+    fixed: <String>[
+      '账单页分类预算的「已用」此前只算本级分类（有子分类不计入），现与洞察页口径一致',
+      '账单页顶部的收支结余 / 标签 / 预算卡片改为随流水一起滚动，不再固定',
+      '图标管理行右侧统一为「调色板」图标（分类与账户所有行都有，可点改图标），展开箭头移到左侧',
+      '周期管理新增手动「生成」：单条可「立即生成」，顶部可「全部生成到期的规则」，只生成到期的、不会重复',
+    ],
+  ),
+  ReleaseNote(
     version: '1.5.0',
     channel: 'alpha',
     date: '2026-09-23',
