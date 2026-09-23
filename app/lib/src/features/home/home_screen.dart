@@ -289,8 +289,10 @@ class HomeScreen extends ConsumerWidget {
         ? transactions
         : transactions.sublist(0, 8);
 
-    final monthBudgets =
-        budgets.where((b) => b.period == BudgetPeriod.month).toList();
+    // 本月预算卡与预算管理页/洞察页共用同一排序口径（总预算恒首）。
+    final monthBudgets = BudgetsController.orderedForDisplay(
+      budgets.where((b) => b.period == BudgetPeriod.month).toList(),
+    );
 
     return Scaffold(
       appBar: AppBar(
