@@ -131,52 +131,149 @@ class RecurrenceService {
   /// - 可连续补齐多期（如 App 数天未打开）
   /// - 每条规则最多补 [_maxCatchUp] 期，避免异常数据导致死循环
   /// - 返回本次生成的条数
+  ///
+  /// 与手动生成共用 [_catchUp] 同一实现（唯一一份到期判定/幂等逻辑）。
   Future<int> generateDueOnLaunch({DateTime? now}) async {
-    final today = now ?? DateTime.now();
+    final endOfToday = _endOfToday(now ?? DateTime.now());
     final rows = await db.select(db.transactions).get();
     var created = 0;
-    final endOfToday =
-        DateTime(today.year, today.month, today.day, 23, 59, 59);
-    // 只处理「源规则」：sid == null 表示该流水本身是规则，而非某规则生成的记录。
+    // 只处理「源规则」且开启自动生成、启用中的规则。
     for (final source in rows) {
       final rec = Recurrence.fromJson(source.recurrence);
       if (rec == null || !rec.enabled || !rec.auto || rec.sid != null) {
         continue;
       }
-      // 游标 = 同组（sid == source.id）中 datetime 最大者；无生成记录则用源规则本身。
-      var cursor = source;
-      for (final t in rows) {
-        final r = Recurrence.fromJson(t.recurrence);
-        if (r != null &&
-            r.sid == source.id &&
-            t.datetime.isAfter(cursor.datetime)) {
-          cursor = t;
-        }
-      }
-      for (var i = 0; i < _maxCatchUp; i++) {
-        final next = nextDate(rec, cursor.datetime);
-        // 只补「已到期」的期次（下一期时间不晚于今天 23:59:59）
-        if (next.isAfter(endOfToday)) break;
-        final exists = await (db.select(db.transactions)
-              ..where((t) =>
-                  t.journalId.equals(cursor.journalId) &
-                  t.accountId.equals(cursor.accountId) &
-                  t.amount.equals(cursor.amount) &
-                  t.datetime.equals(next) &
-                  (cursor.categoryId == null
-                      ? t.categoryId.isNull()
-                      : t.categoryId.equals(cursor.categoryId!))))
-            .getSingleOrNull();
-        if (exists != null) {
-          cursor = exists;
-          continue;
-        }
-        cursor = await _insertLike(cursor, rec, next);
-        created++;
-      }
+      created += await _catchUp(source, rec, rows, endOfToday);
     }
     return created;
   }
+
+  /// 手动触发**单条规则**的到期补齐（二十六期 F5）。
+  ///
+  /// - 与冷启动 [_catchUp] 同一实现：同一套「到期判定 + 幂等」规则；
+  /// - 不要求 `auto`（手动入口可补从未自动生成的规则）；
+  /// - 停用中的规则不生成；
+  /// - 账户/分类已被删除时返回 [RuleGenerateOutcome.blockedReason]，**不静默**。
+  Future<RuleGenerateOutcome> generateForRule(
+    int ruleId, {
+    DateTime? now,
+  }) async {
+    final endOfToday = _endOfToday(now ?? DateTime.now());
+    final source = await (db.select(db.transactions)
+          ..where((t) => t.id.equals(ruleId)))
+        .getSingleOrNull();
+    if (source == null) {
+      throw StateError('流水不存在');
+    }
+    final rec = Recurrence.fromJson(source.recurrence);
+    if (rec == null || rec.sid != null) {
+      throw StateError('该流水未设周期规则');
+    }
+    if (!rec.enabled) {
+      return const RuleGenerateOutcome(generated: 0, disabled: true);
+    }
+    final blocked = await _blockedReason(source);
+    if (blocked != null) {
+      return RuleGenerateOutcome(generated: 0, blockedReason: blocked);
+    }
+    final rows = await db.select(db.transactions).get();
+    final created = await _catchUp(source, rec, rows, endOfToday);
+    return RuleGenerateOutcome(generated: created);
+  }
+
+  /// 手动触发**全部规则**的到期补齐（二十六期 F5）。
+  ///
+  /// 逐条走 [generateForRule]，返回汇总（生成总数 + 无法生成的原因）。
+  /// 未到期/已最新的规则计入 [BatchGenerateSummary.unchanged]。
+  Future<BatchGenerateSummary> generateAllDue({DateTime? now}) async {
+    final rows = await db.select(db.transactions).get();
+    var created = 0;
+    var unchanged = 0;
+    var disabled = 0;
+    final errors = <String>[];
+    for (final source in rows) {
+      final rec = Recurrence.fromJson(source.recurrence);
+      if (rec == null || rec.sid != null) continue;
+      final outcome = await generateForRule(source.id, now: now);
+      if (outcome.disabled) {
+        disabled++;
+      } else if (outcome.blockedReason != null) {
+        errors.add('规则 #${source.id}：${outcome.blockedReason}');
+      } else if (outcome.generated > 0) {
+        created += outcome.generated;
+      } else {
+        unchanged++;
+      }
+    }
+    return BatchGenerateSummary(
+      created: created,
+      unchanged: unchanged,
+      disabled: disabled,
+      errors: errors,
+    );
+  }
+
+  /// 到期补齐核心：由「源规则」出发，沿已生成记录找到游标，
+  /// 逐期生成到 [endOfToday] 为止，已存在的期次跳过（幂等）。
+  Future<int> _catchUp(
+    Transaction source,
+    Recurrence rec,
+    List<Transaction> rows,
+    DateTime endOfToday,
+  ) async {
+    // 游标 = 同组（sid == source.id）中 datetime 最大者；无生成记录则用源规则本身。
+    var cursor = source;
+    for (final t in rows) {
+      final r = Recurrence.fromJson(t.recurrence);
+      if (r != null &&
+          r.sid == source.id &&
+          t.datetime.isAfter(cursor.datetime)) {
+        cursor = t;
+      }
+    }
+    var created = 0;
+    for (var i = 0; i < _maxCatchUp; i++) {
+      final next = nextDate(rec, cursor.datetime);
+      // 只补「已到期」的期次（下一期时间不晚于今天 23:59:59）
+      if (next.isAfter(endOfToday)) break;
+      final exists = await (db.select(db.transactions)
+            ..where((t) =>
+                t.journalId.equals(cursor.journalId) &
+                t.accountId.equals(cursor.accountId) &
+                t.amount.equals(cursor.amount) &
+                t.datetime.equals(next) &
+                (cursor.categoryId == null
+                    ? t.categoryId.isNull()
+                    : t.categoryId.equals(cursor.categoryId!))))
+          .getSingleOrNull();
+      if (exists != null) {
+        cursor = exists;
+        continue;
+      }
+      cursor = await _insertLike(cursor, rec, next);
+      created++;
+    }
+    return created;
+  }
+
+  /// 生成前置校验：账户/分类被删除时返回原因文案（否则 null）。
+  Future<String?> _blockedReason(Transaction source) async {
+    final account = await (db.select(db.accounts)
+          ..where((a) => a.id.equals(source.accountId)))
+        .getSingleOrNull();
+    if (account == null) return '账户已删除，无法生成';
+    final categoryId = source.categoryId;
+    if (categoryId != null) {
+      final category = await (db.select(db.categories)
+            ..where((c) => c.id.equals(categoryId)))
+          .getSingleOrNull();
+      if (category == null) return '分类已删除，无法生成';
+    }
+    return null;
+  }
+
+  static DateTime _endOfToday(DateTime today) =>
+      DateTime(today.year, today.month, today.day, 23, 59, 59);
 
   static const int _maxCatchUp = 120;
 
@@ -308,4 +405,47 @@ class RecurrenceRuleView {
   final Recurrence rule;
   final int generatedCount;
   final DateTime? nextDate;
+}
+
+/// 单条规则手动生成的结果（二十六期 F5）。
+class RuleGenerateOutcome {
+  const RuleGenerateOutcome({
+    required this.generated,
+    this.disabled = false,
+    this.blockedReason,
+  });
+
+  /// 本次生成的条数（0 表示没有到期期次或未生成）。
+  final int generated;
+
+  /// 规则已停用（跳过生成）。
+  final bool disabled;
+
+  /// 无法生成的原因（账户/分类被删除等），非空表示未生成。
+  final String? blockedReason;
+
+  /// 已是最新（无到期期次、无错误、未停用）。
+  bool get isUpToDate => generated == 0 && !disabled && blockedReason == null;
+}
+
+/// 全部规则手动生成的汇总（二十六期 F5）。
+class BatchGenerateSummary {
+  const BatchGenerateSummary({
+    required this.created,
+    required this.unchanged,
+    required this.disabled,
+    required this.errors,
+  });
+
+  /// 生成的总条数。
+  final int created;
+
+  /// 无变化（已最新）的规则数。
+  final int unchanged;
+
+  /// 已停用被跳过的规则数。
+  final int disabled;
+
+  /// 无法生成的原因（每条含规则标识）。
+  final List<String> errors;
 }
