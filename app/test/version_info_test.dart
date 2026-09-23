@@ -22,17 +22,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('版本信息'), findsOneWidget);
-    // 每个版本卡片都出现。
+    // 每个版本卡片都出现（同版本多渠道会渲染多张，故用 findsWidgets）。
     for (final e in kChangelog) {
-      expect(find.textContaining('v${e.version} ·'), findsOneWidget,
+      expect(find.textContaining('v${e.version} ·'), findsWidgets,
           reason: '缺少版本卡片 ${e.version}');
     }
     expect(find.text('新增'), findsWidgets);
     expect(find.text('修复'), findsWidgets);
 
-    // 倒序：1.3.0 卡片应排在 1.0.0 卡片之前。
-    final y130 = tester.getTopLeft(find.textContaining('v1.3.0 ·')).dy;
-    final y100 = tester.getTopLeft(find.textContaining('v1.0.0 ·')).dy;
+    // 倒序：1.3.0 卡片应排在 1.0.0 正式版卡片之前。
+    final y130 = tester.getTopLeft(find.textContaining('v1.3.0 · 内测版')).dy;
+    final y100 = tester.getTopLeft(find.textContaining('v1.0.0 · 正式版')).dy;
     expect(y130, lessThan(y100));
 
     expect(tester.takeException(), isNull);
@@ -51,7 +51,8 @@ void main() {
     for (final release in kChangelog) {
       for (final item in [...release.added, ...release.fixed]) {
         expect(item.trim(), isNotEmpty, reason: '${release.version} 存在空要点');
-        expect(find.text('· $item'), findsOneWidget,
+        // 同版本多渠道可能存在相同要点，故用 findsWidgets（至少渲染一次）。
+        expect(find.text('· $item'), findsWidgets,
             reason: '${release.version} 未渲染要点：$item');
       }
     }
