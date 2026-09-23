@@ -32,7 +32,7 @@ import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/wipe_service.dart';
 import '../transactions/search_screen.dart';
-import '../transactions/tx_edit_dialog.dart';
+import '../transactions/tx_edit_screen.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/attachment_store.dart';
 
@@ -228,10 +228,15 @@ class HomeScreen extends ConsumerWidget {
             child: const Text('删除'),
           ),
           TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => TxEditDialog(tx: tx),
-            ),
+            onPressed: () {
+              // 关闭详情弹窗后进入编辑二级页（二十五期 F5：不再用弹窗编辑）。
+              Navigator.of(ctx).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TxEditScreen(tx: tx),
+                ),
+              );
+            },
             child: const Text('编辑'),
           ),
           TextButton(
