@@ -127,11 +127,10 @@ class BudgetsManagementScreen extends ConsumerWidget {
         // 整体预算不在可拖拽项中，故不会出现「拖到总预算上方」；
         // 越界索引一律夹取到合法区间，不产生错误数据。
         onReorderItem: (oldIndex, newIndex) {
-          if (oldIndex < 0 || oldIndex >= category.length) return;
           final ids = category.map((b) => b.id).toList();
-          final moved = ids.removeAt(oldIndex);
-          ids.insert(newIndex.clamp(0, ids.length), moved);
-          controller.reorder(ids);
+          controller.reorder(
+            BudgetsController.moveCategoryOrder(ids, oldIndex, newIndex),
+          );
         },
       ),
       floatingActionButton: FloatingActionButton.extended(

@@ -281,6 +281,24 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     await load();
   }
 
+  /// 计算分类预算拖拽后的新 id 顺序：把 [oldIndex] 处的元素移动到 [newIndex]。
+  ///
+  /// 非法输入不产生错误数据：
+  /// - [oldIndex] 越界 → 原顺序返回（移动被拒）；
+  /// - [newIndex] 越界 → 夹取到 `[0, length]` 合法区间；
+  /// - [ids] 为空 → 原样返回。
+  static List<int> moveCategoryOrder(
+    List<int> ids,
+    int oldIndex,
+    int newIndex,
+  ) {
+    if (oldIndex < 0 || oldIndex >= ids.length) return List<int>.of(ids);
+    final result = List<int>.of(ids);
+    final moved = result.removeAt(oldIndex);
+    result.insert(newIndex.clamp(0, result.length), moved);
+    return result;
+  }
+
   void _validateAmount(int amount) {
     if (amount <= 0) {
       throw StateError('预算金额必须大于0');
