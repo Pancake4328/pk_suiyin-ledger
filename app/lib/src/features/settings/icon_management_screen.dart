@@ -115,7 +115,10 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
     );
   }
 
-  /// 将当前栏全部条目图标恢复为默认（相同则跳过写库）。
+  /// 将当前栏条目图标恢复为默认（相同则跳过写库）。
+  ///
+  /// 分类栏（二十五期 F4）：作用范围 = **当前显示的收支类型**（仅支出或仅收入），
+  /// 不含另一类型；账户栏仍作用于全部账户。
   Future<void> _restoreDefaults(int tabIndex) async {
     final isCategory = tabIndex == 0;
     final messenger = ScaffoldMessenger.of(context);
@@ -124,7 +127,9 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('恢复默认图标'),
         content: Text(
-          isCategory ? '将把全部分类图标恢复为默认，是否继续？' : '将把全部账户图标恢复为默认，是否继续？',
+          isCategory
+              ? '将把全部$_typeLabel分类图标恢复为默认，是否继续？'
+              : '将把全部账户图标恢复为默认，是否继续？',
         ),
         actions: [
           TextButton(
@@ -143,7 +148,9 @@ class _IconManagementScreenState extends ConsumerState<IconManagementScreen> {
 
     if (isCategory) {
       final notifier = ref.read(categoriesControllerProvider.notifier);
-      final rows = _flatten(ref.read(categoriesControllerProvider));
+      // 仅当前类型（支出/收入）的分类，避免误改另一类型。
+      final rows =
+          _flatten(_filterByType(ref.read(categoriesControllerProvider)));
       for (final row in rows) {
         final c = row.node.category;
         final def = _defaultCategoryIcon();
