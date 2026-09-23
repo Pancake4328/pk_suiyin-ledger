@@ -401,10 +401,16 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   /// 预算进度卡（空态含去设置页引导）。
   ///
+  /// 展示顺序（二十五期 F3）：复用 [BudgetsController.orderedForDisplay]，
+  /// 与预算管理页/主页同一口径——有总预算则其固定第一，无总预算直接按 sort 列出分类预算。
+  ///
   /// 消耗口径（二十五期 F1）：逐条按各自覆盖分类及其全部后代、各自周期汇总，
   /// 复用 [BudgetsController.spentThisPeriod]；整体预算（无分类）仍为该周期全部支出。
   List<Widget> _buildBudgetSection(BuildContext context) {
-    final budgets = ref.watch(budgetsControllerProvider);
+    // 先排序（总预算置首、分类按 sort/id），此处无截断，全部展示。
+    final budgets = BudgetsController.orderedForDisplay(
+      ref.watch(budgetsControllerProvider),
+    );
     if (budgets.isEmpty) {
       return const [
         SectionCard(
