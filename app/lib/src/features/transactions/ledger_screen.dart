@@ -402,6 +402,15 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     setState(() => _filterTxIds = {for (final r in rows) r.txId});
   }
 
+  /// 下拉刷新：重新载入当前账本流水及关联数据（与账本切换同款）。
+  Future<void> _refresh() async {
+    await ref.read(transactionsControllerProvider.notifier).load();
+    await ref.read(accountsControllerProvider.notifier).load();
+    await ref.read(budgetsControllerProvider.notifier).load();
+    await ref.read(goalsControllerProvider.notifier).load();
+    await ref.read(categoriesControllerProvider.notifier).load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final journals = ref.watch(journalsControllerProvider);
@@ -556,212 +565,221 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           ),
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            margin: const EdgeInsets.fromLTRB(
-              AppTokens.gapPage,
-              8,
-              AppTokens.gapPage,
-              4,
-            ),
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-            decoration: BoxDecoration(
-              color: AppTokens.surface,
-              borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-              boxShadow: AppTokens.cardShadow,
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(
+                  AppTokens.gapPage,
+                  8,
+                  AppTokens.gapPage,
+                  4,
+                ),
+                padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+                decoration: BoxDecoration(
+                  color: AppTokens.surface,
+                  borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+                  boxShadow: AppTokens.cardShadow,
+                ),
+                child: Column(
                   children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                      icon: const Icon(Icons.chevron_left, size: 20),
-                      onPressed: _month.isAfter(DateTime(2020, 1))
-                          ? () => setState(() => _month =
-                              DateTime(_month.year, _month.month - 1))
-                          : null,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                              minWidth: 32, minHeight: 32),
+                          icon: const Icon(Icons.chevron_left, size: 20),
+                          onPressed: _month.isAfter(DateTime(2020, 1))
+                              ? () => setState(() => _month =
+                                  DateTime(_month.year, _month.month - 1))
+                              : null,
+                        ),
+                        InkWell(
+                          onTap: _pickMonth,
+                          child: Text(
+                            '${_month.month}月',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                              minWidth: 32, minHeight: 32),
+                          icon: const Icon(Icons.chevron_right, size: 20),
+                          onPressed: _month.isBefore(DateTime(
+                                  DateTime.now().year, DateTime.now().month))
+                              ? () => setState(() => _month =
+                                  DateTime(_month.year, _month.month + 1))
+                              : null,
+                        ),
+                      ],
                     ),
-                    InkWell(
-                      onTap: _pickMonth,
-                      child: Text(
-                        '${_month.month}月',
-                        style: Theme.of(context).textTheme.titleSmall,
+                    const Divider(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: MetricGrid(
+                        columns: 3,
+                        centered: true,
+                        showDots: false,
+                        compact: true,
+                        items: [
+                          MetricItem(
+                            label: '支出',
+                            value: formatFen(expense),
+                            valueColor: AppTokens.expenseColor,
+                          ),
+                          MetricItem(
+                            label: '收入',
+                            value: formatFen(income),
+                            valueColor: AppTokens.incomeColor,
+                          ),
+                          MetricItem(
+                            label: '结余',
+                            value: formatFen(balance),
+                            valueColor: AppTokens.balanceColor,
+                          ),
+                        ],
                       ),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                      icon: const Icon(Icons.chevron_right, size: 20),
-                      onPressed: _month.isBefore(
-                              DateTime(DateTime.now().year, DateTime.now().month))
-                          ? () => setState(() => _month =
-                              DateTime(_month.year, _month.month + 1))
-                          : null,
                     ),
                   ],
                 ),
-                const Divider(height: 8),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: MetricGrid(
-                    columns: 3,
-                    centered: true,
-                    showDots: false,
-                    compact: true,
-                    items: [
-                      MetricItem(
-                        label: '支出',
-                        value: formatFen(expense),
-                        valueColor: AppTokens.expenseColor,
+              ),
+            ),
+            if (ref.watch(tagsControllerProvider).isNotEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTokens.gapPage,
+                    6,
+                    AppTokens.gapPage,
+                    6,
+                  ),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      TagPill(
+                        label: '全部',
+                        selected: _filterTagId == null,
+                        onTap: () => _selectTag(null),
                       ),
-                      MetricItem(
-                        label: '收入',
-                        value: formatFen(income),
-                        valueColor: AppTokens.incomeColor,
-                      ),
-                      MetricItem(
-                        label: '结余',
-                        value: formatFen(balance),
-                        valueColor: AppTokens.balanceColor,
-                      ),
+                      for (final tag in ref.watch(tagsControllerProvider))
+                        TagPill(
+                          label: tag.name,
+                          selected: _filterTagId == tag.id,
+                          onTap: () => _selectTag(tag.id),
+                        ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          if (ref.watch(tagsControllerProvider).isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTokens.gapPage,
-                6,
-                AppTokens.gapPage,
-                6,
               ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  TagPill(
-                    label: '全部',
-                    selected: _filterTagId == null,
-                    onTap: () => _selectTag(null),
-                  ),
-                  for (final tag in ref.watch(tagsControllerProvider))
-                    TagPill(
-                      label: tag.name,
-                      selected: _filterTagId == tag.id,
-                      onTap: () => _selectTag(tag.id),
-                    ),
-                ],
-),
-          ),
-          const LedgerBudgetCard(),
-          Expanded(
-            child: visibleTx.isEmpty
-                ? const EmptyState(
-                    icon: Icons.receipt_long_outlined,
-                    title: '本月暂无流水',
-                    message: '点击「记账」开始记录第一笔',
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppTokens.gapPage,
-                      2,
-                      AppTokens.gapPage,
-                      16 + AppTokens.navFloatingInset,
-                    ),
-                    children: [
-                      for (final day in byDay.keys) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 12, 6, 8),
-                          child: Row(
-                            children: [
-                              Text(
-                                day,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTokens.textSecondary,
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                _dayTotal(byDay[day]!),
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppTokens.textTertiary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SoftGroupCard(
-                          margin: const EdgeInsets.only(bottom: 12),
+            const SliverToBoxAdapter(child: LedgerBudgetCard()),
+            if (visibleTx.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  title: '本月暂无流水',
+                  message: '点击「记账」开始记录第一笔',
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTokens.gapPage,
+                  2,
+                  AppTokens.gapPage,
+                  16 + AppTokens.navFloatingInset,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    for (final day in byDay.keys) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 12, 6, 8),
+                        child: Row(
                           children: [
-                            for (final t in byDay[day]!)
-                              TxListTile(
-                                fallbackTitle:
-                                    categoryPathNames[t.categoryId] ??
-                                        allCategories[t.categoryId] ??
-                                        '未分类',
-                                timeText:
-                                    DateFormat('HH:mm').format(t.datetime),
-                                leading: Container(
-                                  width: 40,
-                                  height: 40,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: allCategoryIcons[t.categoryId] != null
-                                      ? StoredIcon(
-                                          allCategoryIcons[t.categoryId],
-                                          size: 20,
-                                          fallback: AppIcons.fallbackCategory,
-                                        )
-                                      : Icon(
-                                          _ledgerTypeIcon(t.type),
-                                          size: 20,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                        ),
-                                ),
-                                trailing: TxTrailingAmount(
-                                  amountText:
-                                      _ledgerAmountText(t.type, t.amount),
-                                  subText:
-                                      '${_accountNameOf(t.accountId)} ${_balanceAfterText(t.balanceAfter)}',
-                                  amountColor: AppTokens.colorForTxType(
-                                    t.type,
-                                    amountSign: t.amount.sign,
-                                  ),
-                                ),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => TxDetailScreen(brief: t),
-                                  ),
-                                ),
+                            Text(
+                              day,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppTokens.textSecondary,
                               ),
+                            ),
+                            const Spacer(),
+                            Text(
+                              _dayTotal(byDay[day]!),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppTokens.textTertiary,
+                              ),
+                            ),
                           ],
                         ),
-                      ],
+                      ),
+                      SoftGroupCard(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        children: [
+                          for (final t in byDay[day]!)
+                            TxListTile(
+                              fallbackTitle: categoryPathNames[t.categoryId] ??
+                                  allCategories[t.categoryId] ??
+                                  '未分类',
+                              timeText: DateFormat('HH:mm').format(t.datetime),
+                              leading: Container(
+                                width: 40,
+                                height: 40,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: allCategoryIcons[t.categoryId] != null
+                                    ? StoredIcon(
+                                        allCategoryIcons[t.categoryId],
+                                        size: 20,
+                                        fallback: AppIcons.fallbackCategory,
+                                      )
+                                    : Icon(
+                                        _ledgerTypeIcon(t.type),
+                                        size: 20,
+                                        color:
+                                            Theme.of(context).colorScheme.primary,
+                                      ),
+                              ),
+                              trailing: TxTrailingAmount(
+                                amountText: _ledgerAmountText(t.type, t.amount),
+                                subText:
+                                    '${_accountNameOf(t.accountId)} ${_balanceAfterText(t.balanceAfter)}',
+                                amountColor: AppTokens.colorForTxType(
+                                  t.type,
+                                  amountSign: t.amount.sign,
+                                ),
+                              ),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => TxDetailScreen(brief: t),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
-                  ),
-          ),
-        ],
+                  ]),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
