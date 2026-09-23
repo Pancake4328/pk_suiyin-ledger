@@ -128,24 +128,25 @@ class RecurrenceService {
   /// 冷启动检查：为所有「开启自动生成」的周期规则补齐到期记录。
   ///
   /// - 幂等：同一条「源流水 + 目标日期」已存在则不重复生成
-  /// - 可连续补齐多期（如 App 数天未打开）
-  /// - 每条规则最多补 [_maxCatchUp] 期，避免异常数据导致死循环
+  /// - 可连续补齐多期（如 App 数天未打开），**不再有 120 条上限**
+  /// - 一次性预取流水/账户/分类，规则循环内复用；批量事务写入
   /// - 返回本次生成的条数
   ///
   /// 与手动生成共用 [_catchUp] 同一实现（唯一一份到期判定/幂等逻辑）。
   Future<int> generateDueOnLaunch({DateTime? now}) async {
     final endOfToday = _endOfToday(now ?? DateTime.now());
-    final rows = await db.select(db.transactions).get();
-    var created = 0;
+    final prefetch = await _Prefetch.load(db);
+    final plans = <_GeneratePlan>[];
     // 只处理「源规则」且开启自动生成、启用中的规则。
-    for (final source in rows) {
+    for (final source in prefetch.rows) {
       final rec = Recurrence.fromJson(source.recurrence);
       if (rec == null || !rec.enabled || !rec.auto || rec.sid != null) {
         continue;
       }
-      created += await _catchUp(source, rec, rows, endOfToday);
+      plans.add(_GeneratePlan(source, rec));
     }
-    return created;
+    final perPlan = await _runPlans(plans, endOfToday, prefetch);
+    return perPlan.fold<int>(0, (sum, n) => sum + n);
   }
 
   /// 手动触发**单条规则**的到期补齐（二十六期 F5）。
@@ -159,9 +160,8 @@ class RecurrenceService {
     DateTime? now,
   }) async {
     final endOfToday = _endOfToday(now ?? DateTime.now());
-    final source = await (db.select(db.transactions)
-          ..where((t) => t.id.equals(ruleId)))
-        .getSingleOrNull();
+    final prefetch = await _Prefetch.load(db);
+    final source = prefetch.byId[ruleId];
     if (source == null) {
       throw StateError('流水不存在');
     }
@@ -172,13 +172,13 @@ class RecurrenceService {
     if (!rec.enabled) {
       return const RuleGenerateOutcome(generated: 0, disabled: true);
     }
-    final blocked = await _blockedReason(source);
+    final blocked = _blockedReason(source, prefetch);
     if (blocked != null) {
       return RuleGenerateOutcome(generated: 0, blockedReason: blocked);
     }
-    final rows = await db.select(db.transactions).get();
-    final created = await _catchUp(source, rec, rows, endOfToday);
-    return RuleGenerateOutcome(generated: created);
+    final perPlan =
+        await _runPlans([_GeneratePlan(source, rec)], endOfToday, prefetch);
+    return RuleGenerateOutcome(generated: perPlan.first);
   }
 
   /// 手动触发**全部规则**的到期补齐（二十六期 F5）。
@@ -190,22 +190,32 @@ class RecurrenceService {
     DateTime? now,
     int? journalId,
   }) async {
-    final rows = await db.select(db.transactions).get();
-    var created = 0;
-    var unchanged = 0;
+    final endOfToday = _endOfToday(now ?? DateTime.now());
+    final prefetch = await _Prefetch.load(db);
+    final plans = <_GeneratePlan>[];
     var disabled = 0;
     final errors = <String>[];
-    for (final source in rows) {
+    for (final source in prefetch.rows) {
       if (journalId != null && source.journalId != journalId) continue;
       final rec = Recurrence.fromJson(source.recurrence);
       if (rec == null || rec.sid != null) continue;
-      final outcome = await generateForRule(source.id, now: now);
-      if (outcome.disabled) {
+      if (!rec.enabled) {
         disabled++;
-      } else if (outcome.blockedReason != null) {
-        errors.add('规则 #${source.id}：${outcome.blockedReason}');
-      } else if (outcome.generated > 0) {
-        created += outcome.generated;
+        continue;
+      }
+      final blocked = _blockedReason(source, prefetch);
+      if (blocked != null) {
+        errors.add('规则 #${source.id}：$blocked');
+        continue;
+      }
+      plans.add(_GeneratePlan(source, rec));
+    }
+    final perPlan = await _runPlans(plans, endOfToday, prefetch);
+    var created = 0;
+    var unchanged = 0;
+    for (final n in perPlan) {
+      if (n > 0) {
+        created += n;
       } else {
         unchanged++;
       }
@@ -218,69 +228,100 @@ class RecurrenceService {
     );
   }
 
+  /// 批量执行生成计划：逐期追加到 [_GenerationSink]，达到 [_generationBatchSize]
+  /// 自动落库并让出事件循环；全部完成后对受影响账户一次性重算余额。
+  /// 返回每个计划各自生成的条数（顺序与 [plans] 一致）。
+  Future<List<int>> _runPlans(
+    List<_GeneratePlan> plans,
+    DateTime endOfToday,
+    _Prefetch prefetch,
+  ) async {
+    final sink = _GenerationSink(db);
+    final perPlan = <int>[];
+    for (final plan in plans) {
+      perPlan.add(await _catchUp(
+        plan.source,
+        plan.rule,
+        endOfToday,
+        prefetch,
+        sink,
+      ));
+    }
+    await sink.flush();
+    // 生成只影响源账户；全部落库后对每个受影响账户一次性重算余额，
+    // 避免逐条 insert 各算一次造成 O(N²) 开销。
+    for (final accountId in sink.affectedAccounts) {
+      await recalcAccountBalances(db, accountId);
+    }
+    return perPlan;
+  }
+
   /// 到期补齐核心：由「源规则」出发，沿已生成记录找到游标，
   /// 逐期生成到 [endOfToday] 为止，已存在的期次跳过（幂等）。
+  ///
+  /// - **无 120 条上限**：循环到下一期超出 [endOfToday]；[nextDate] 严格递增
+  ///   必然终止（daily/weekly/monthly/yearly 均前进）。
+  /// - 存在性判断走 [_Prefetch] 内存去重键，不再逐期查库；
+  ///   写入经 [_GenerationSink] 批量事务落库、批间让出事件循环。
   Future<int> _catchUp(
     Transaction source,
     Recurrence rec,
-    List<Transaction> rows,
     DateTime endOfToday,
+    _Prefetch prefetch,
+    _GenerationSink sink,
   ) async {
     // 游标 = 同组（sid == source.id）中 datetime 最大者；无生成记录则用源规则本身。
-    var cursor = source;
-    for (final t in rows) {
-      final r = Recurrence.fromJson(t.recurrence);
-      if (r != null &&
-          r.sid == source.id &&
-          t.datetime.isAfter(cursor.datetime)) {
-        cursor = t;
+    var cursorDate = source.datetime;
+    final children = prefetch.childrenBySid[source.id];
+    if (children != null) {
+      for (final t in children) {
+        if (t.datetime.isAfter(cursorDate)) cursorDate = t.datetime;
       }
     }
+    final now = DateTime.now();
     var created = 0;
-    for (var i = 0; i < _maxCatchUp; i++) {
-      final next = nextDate(rec, cursor.datetime);
+    while (true) {
+      final next = nextDate(rec, cursorDate);
       // 只补「已到期」的期次（下一期时间不晚于今天 23:59:59）
       if (next.isAfter(endOfToday)) break;
-      final exists = await (db.select(db.transactions)
-            ..where((t) =>
-                t.journalId.equals(cursor.journalId) &
-                t.accountId.equals(cursor.accountId) &
-                t.amount.equals(cursor.amount) &
-                t.datetime.equals(next) &
-                (cursor.categoryId == null
-                    ? t.categoryId.isNull()
-                    : t.categoryId.equals(cursor.categoryId!))))
-          .getSingleOrNull();
-      if (exists != null) {
-        cursor = exists;
+      if (prefetch.exists(
+        source.journalId,
+        source.accountId,
+        source.amount,
+        next,
+        source.categoryId,
+      )) {
+        cursorDate = next;
         continue;
       }
-      cursor = await _insertLike(cursor, rec, next);
+      await sink.add(_companionLike(source, rec, next, now), source.accountId);
+      prefetch.markInserted(
+        source.journalId,
+        source.accountId,
+        source.amount,
+        next,
+        source.categoryId,
+      );
+      cursorDate = next;
       created++;
     }
     return created;
   }
 
   /// 生成前置校验：账户/分类被删除时返回原因文案（否则 null）。
-  Future<String?> _blockedReason(Transaction source) async {
-    final account = await (db.select(db.accounts)
-          ..where((a) => a.id.equals(source.accountId)))
-        .getSingleOrNull();
-    if (account == null) return '账户已删除，无法生成';
+  String? _blockedReason(Transaction source, _Prefetch prefetch) {
+    if (!prefetch.accountIds.contains(source.accountId)) {
+      return '账户已删除，无法生成';
+    }
     final categoryId = source.categoryId;
-    if (categoryId != null) {
-      final category = await (db.select(db.categories)
-            ..where((c) => c.id.equals(categoryId)))
-          .getSingleOrNull();
-      if (category == null) return '分类已删除，无法生成';
+    if (categoryId != null && !prefetch.categoryIds.contains(categoryId)) {
+      return '分类已删除，无法生成';
     }
     return null;
   }
 
   static DateTime _endOfToday(DateTime today) =>
       DateTime(today.year, today.month, today.day, 23, 59, 59);
-
-  static const int _maxCatchUp = 120;
 
   /// 全部源规则（sid == null 且 recurrence 非空）；[journalId] 非空时只取该账本。
   Future<List<RecurrenceRuleView>> listRules({int? journalId}) async {
@@ -353,6 +394,39 @@ class RecurrenceService {
     await recalcAccountBalances(db, tx.accountId);
   }
 
+  /// 构造与源流水同字段、datetime=[next] 的批量插入 companion。
+  ///
+  /// 生成记录都指向最初那条源规则：源规则 rec.sid == null → 用其 id；
+  /// 游标已是生成记录时沿用其已有 sid（批量路径始终以源规则为入参）。
+  static TransactionsCompanion _companionLike(
+    Transaction source,
+    Recurrence rec,
+    DateTime next,
+    DateTime now,
+  ) {
+    final sid = Recurrence.fromJson(source.recurrence)?.sid ?? source.id;
+    final newRec = Recurrence(
+      freq: rec.freq,
+      day: rec.day,
+      enabled: rec.enabled,
+      auto: rec.auto,
+      sid: sid,
+    );
+    return TransactionsCompanion.insert(
+      journalId: source.journalId,
+      accountId: source.accountId,
+      type: source.type,
+      amount: source.amount,
+      categoryId: Value(source.categoryId),
+      datetime: next,
+      note: Value(source.note),
+      recurrence: Value(jsonEncode(newRec.toJson())),
+      createdAt: now,
+      updatedAt: now,
+      version: const Value(1),
+    );
+  }
+
   /// 按源流水复制一条到 [next]（内部方法；generateNext 亦调用它）。
   Future<Transaction> _insertLike(
       Transaction tx, Recurrence rec, DateTime next) async {
@@ -391,6 +465,117 @@ class RecurrenceService {
           .getSingle();
     });
     return created!;
+  }
+}
+
+/// 每批写入条数；批间 `await Future.delayed(Duration.zero)` 让出事件循环。
+const int _generationBatchSize = 200;
+
+/// 一条待执行的生成计划（源规则 + 解析后的规则）。
+class _GeneratePlan {
+  const _GeneratePlan(this.source, this.rule);
+
+  final Transaction source;
+  final Recurrence rule;
+}
+
+/// 一次性预取的数据：生成循环内复用，避免每条规则/每一期重复全表查询。
+class _Prefetch {
+  _Prefetch({
+    required this.rows,
+    required this.byId,
+    required this.childrenBySid,
+    required this.existingKeys,
+    required this.accountIds,
+    required this.categoryIds,
+  });
+
+  /// 全部流水（生成只读一次全表）。
+  final List<Transaction> rows;
+
+  /// id → 流水，供按规则 id 定位源流水。
+  final Map<int, Transaction> byId;
+
+  /// sid → 该规则已生成的记录（用于求游标）。
+  final Map<int, List<Transaction>> childrenBySid;
+
+  /// 幂等去重键集合（journalId|accountId|amount|datetime|cid）。
+  final Set<String> existingKeys;
+
+  final Set<int> accountIds;
+  final Set<int> categoryIds;
+
+  /// 流水 / 账户 / 分类各查询一次。
+  static Future<_Prefetch> load(AppDatabase db) async {
+    final rows = await db.select(db.transactions).get();
+    final byId = <int, Transaction>{};
+    final childrenBySid = <int, List<Transaction>>{};
+    final existingKeys = <String>{};
+    for (final t in rows) {
+      byId[t.id] = t;
+      existingKeys.add(_key(
+          t.journalId, t.accountId, t.amount, t.datetime, t.categoryId));
+      final sid = Recurrence.fromJson(t.recurrence)?.sid;
+      if (sid != null) {
+        childrenBySid.putIfAbsent(sid, () => <Transaction>[]).add(t);
+      }
+    }
+    final accounts = await db.select(db.accounts).get();
+    final categories = await db.select(db.categories).get();
+    return _Prefetch(
+      rows: rows,
+      byId: byId,
+      childrenBySid: childrenBySid,
+      existingKeys: existingKeys,
+      accountIds: {for (final a in accounts) a.id},
+      categoryIds: {for (final c in categories) c.id},
+    );
+  }
+
+  static String _key(int journalId, int accountId, int amount,
+          DateTime datetime, int? categoryId) =>
+      '$journalId|$accountId|$amount|${datetime.microsecondsSinceEpoch}|'
+      '${categoryId ?? 'null'}';
+
+  /// 该「源流水字段 + 目标日期」是否已存在（幂等键）。
+  bool exists(int journalId, int accountId, int amount, DateTime datetime,
+          int? categoryId) =>
+      existingKeys.contains(
+          _key(journalId, accountId, amount, datetime, categoryId));
+
+  /// 本轮新生成后登记去重键，避免同轮内重复。
+  void markInserted(int journalId, int accountId, int amount,
+          DateTime datetime, int? categoryId) =>
+      existingKeys.add(
+          _key(journalId, accountId, amount, datetime, categoryId));
+}
+
+/// 批量写入缓冲：达到 [_generationBatchSize] 条即在一个事务内批量 insert，
+/// 并在批间让出事件循环；全程只记录一次受影响账户用于收尾重算余额。
+class _GenerationSink {
+  _GenerationSink(this.db);
+
+  final AppDatabase db;
+  final List<TransactionsCompanion> _buffer = [];
+  final Set<int> affectedAccounts = {};
+
+  Future<void> add(TransactionsCompanion companion, int accountId) async {
+    _buffer.add(companion);
+    affectedAccounts.add(accountId);
+    if (_buffer.length >= _generationBatchSize) {
+      await flush();
+    }
+  }
+
+  Future<void> flush() async {
+    if (_buffer.isEmpty) return;
+    final batch = List<TransactionsCompanion>.of(_buffer);
+    _buffer.clear();
+    await db.transaction(() async {
+      await db.batch((b) => b.insertAll(db.transactions, batch));
+    });
+    // 批间让出事件循环，保证大量期次生成时 UI 不卡。
+    await Future<void>.delayed(Duration.zero);
   }
 }
 
