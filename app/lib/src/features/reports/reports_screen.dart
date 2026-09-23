@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budget_progress_card.dart';
+import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_management_screen.dart';
 import '../budgets/budgets_providers.dart';
 import '../goals/goal_progress_card.dart';
@@ -398,7 +399,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     );
   }
 
-  /// 本月预算进度卡（空态含去设置页引导）。
+  /// 预算进度卡（空态含去设置页引导）。
+  ///
+  /// 消耗口径（二十五期 F1）：逐条按各自覆盖分类及其全部后代、各自周期汇总，
+  /// 复用 [BudgetsController.spentThisPeriod]；整体预算（无分类）仍为该周期全部支出。
   List<Widget> _buildBudgetSection(BuildContext context) {
     final budgets = ref.watch(budgetsControllerProvider);
     if (budgets.isEmpty) {
@@ -408,23 +412,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ),
       ];
     }
-    // 当前周期预算：取当前月所在周期的 budget（spent 由卡片内 statusOf 计算所需——实际 spent 需按周期聚合，简化为当前月支出合计）
-    final month = DateTime(DateTime.now().year, DateTime.now().month);
-    final currentSpent = _monthSpent(month);
+    final db = ref.read(databaseProvider);
     return [
       for (final b in budgets)
-        BudgetProgressCard(budget: b, spent: currentSpent),
+        FutureBuilder<int>(
+          future: BudgetsController.spentThisPeriod(
+            db,
+            journalId: b.journalId,
+            categoryIds: b.categoryIds,
+            period: b.period,
+            periodStart: b.periodStart,
+          ),
+          builder: (context, snapshot) => BudgetProgressCard(
+            budget: b,
+            spent: snapshot.data ?? 0,
+          ),
+        ),
     ];
-  }
-
-  /// 当前账本当月支出合计（分）。
-  int _monthSpent(DateTime month) {
-    // 简化：报表主体已展示当月支出，此处直接按流水 controller 聚合
-    return ref.read(transactionsControllerProvider).where((tx) {
-          if (tx.type != 'expense') return false;
-          return tx.datetime.year == month.year &&
-              tx.datetime.month == month.month;
-        }).fold<int>(0, (sum, tx) => sum + tx.amount);
   }
 
   /// 存钱目标进度卡（空态含新建入口）。

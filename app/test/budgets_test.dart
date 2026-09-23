@@ -93,6 +93,16 @@ void main() {
     return category.id;
   }
 
+  Future<int> createSubCategory(String name, int parentId) async {
+    final category = await categories.create(
+      journalId: journalId,
+      name: name,
+      type: 'expense',
+      parentId: parentId,
+    );
+    return category.id;
+  }
+
   Future<void> addExpense(
     int accountId, {
     int? categoryId,
@@ -286,6 +296,119 @@ void main() {
       await categories.delete(diningId);
       await budgets.load();
       expect(budgets.state.single.categoryName, '已删分类');
+    });
+  });
+
+  group('预算消耗口径（二十五期 F1：祖先包含后代）', () {
+    test('父预算含全部后代；子预算含自身与其子级；三级仅自身', () async {
+      await register();
+      final accountId = await createAccount();
+      final foodId = await createCategory('饮食'); // 一级
+      final milkTeaId = await createSubCategory('奶茶', foodId); // 二级
+      final mixueId = await createSubCategory('蜜雪冰城', milkTeaId); // 三级
+      final trafficId = await createCategory('交通'); // 一级（无关）
+
+      await budgets.create(
+        journalId: journalId,
+        categoryIds: [foodId],
+        period: BudgetPeriod.month,
+        amount: 100000,
+      );
+      await budgets.create(
+        journalId: journalId,
+        categoryIds: [milkTeaId],
+        period: BudgetPeriod.month,
+        amount: 50000,
+      );
+      await budgets.create(
+        journalId: journalId,
+        categoryIds: [mixueId],
+        period: BudgetPeriod.month,
+        amount: 20000,
+      );
+      await budgets.load();
+
+      final foodBrief =
+          budgets.state.firstWhere((b) => b.categoryIds.contains(foodId));
+      final milkBrief =
+          budgets.state.firstWhere((b) => b.categoryIds.contains(milkTeaId));
+      final mixueBrief =
+          budgets.state.firstWhere((b) => b.categoryIds.contains(mixueId));
+
+      await addExpense(accountId, categoryId: mixueId, amount: 100);
+      await addExpense(accountId, categoryId: milkTeaId, amount: 50);
+      await addExpense(accountId, categoryId: foodId, amount: 30);
+      await addExpense(accountId, categoryId: trafficId, amount: 999);
+
+      // 父：自身 30 + 二级 50 + 三级 100 = 180（不含无关的交通 999）
+      expect(await spentOn(foodBrief), 180);
+      // 子：自身 50 + 三级 100 = 150（不含父的 30）
+      expect(await spentOn(milkBrief), 150);
+      // 三级：仅自身 100
+      expect(await spentOn(mixueBrief), 100);
+    });
+
+    test('整体预算仍为周期内全部支出；无分类归属支出不计入分类预算', () async {
+      await register();
+      final accountId = await createAccount();
+      final foodId = await createCategory('饮食');
+      final milkTeaId = await createSubCategory('奶茶', foodId);
+
+      await budgets.create(
+        journalId: journalId,
+        period: BudgetPeriod.month,
+        amount: 100000, // 整体
+      );
+      await budgets.create(
+        journalId: journalId,
+        categoryIds: [foodId],
+        period: BudgetPeriod.month,
+        amount: 60000, // 分类
+      );
+      await budgets.load();
+
+      final overall = budgets.state.firstWhere((b) => b.isOverall);
+      final category =
+          budgets.state.firstWhere((b) => b.categoryIds.contains(foodId));
+
+      await addExpense(accountId, amount: 70); // 无分类归属
+      await addExpense(accountId, categoryId: milkTeaId, amount: 30);
+
+      // 整体 = 全部支出（70 + 30）
+      expect(await spentOn(overall), 100);
+      // 分类 = 食品及其后代，无分类的 70 不计入
+      expect(await spentOn(category), 30);
+    });
+
+    test('空周期：分类与整体预算消耗均为 0', () async {
+      await register();
+      final accountId = await createAccount();
+      final foodId = await createCategory('饮食');
+      await budgets.create(
+        journalId: journalId,
+        period: BudgetPeriod.month,
+        amount: 100000,
+      );
+      await budgets.create(
+        journalId: journalId,
+        categoryIds: [foodId],
+        period: BudgetPeriod.month,
+        amount: 60000,
+      );
+      await budgets.load();
+
+      final overall = budgets.state.firstWhere((b) => b.isOverall);
+      final category =
+          budgets.state.firstWhere((b) => b.categoryIds.contains(foodId));
+
+      // 仅上上月支出，落在当前周期之外。
+      final now = DateTime.now();
+      final outside = DateTime(now.year, now.month - 2, 15, 12);
+      await addExpense(accountId, categoryId: foodId, amount: 500,
+          datetime: outside);
+
+      expect(await spentOn(overall), 0);
+      expect(await spentOn(category), 0);
     });
   });
 }

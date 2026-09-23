@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
+import '../../shared/category_descendants.dart';
 import '../../shared/category_display.dart';
 import '../categories/categories_controller.dart' show CategoryNode;
 import '../journals/journals_providers.dart';
@@ -379,7 +380,12 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
         BudgetPeriod.year => DateTime(start.year + 1, start.month, start.day),
       };
 
-  /// 当前周期内覆盖分类集合的支出 SUM（覆盖集空=整体=全部支出）。
+  /// 当前周期内覆盖分类集合的支出 SUM。
+  ///
+  /// 口径（二十五期 F1）：
+  /// - [categoryIds] 为空 = 整体预算（`categoryId` 为空的那行）= 该周期**全部支出**；
+  /// - [categoryIds] 非空 = 分类预算，统计**该分类 + 其全部后代（子 / 孙 / …）**的支出合计；
+  /// - 无分类归属（`categoryId == null`）的支出不计入任何分类预算，只计入整体预算。
   static Future<int> spentThisPeriod(
     AppDatabase db, {
     required int journalId,
@@ -388,13 +394,24 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     required DateTime periodStart,
   }) async {
     final end = _periodEnd(period, periodStart);
+
+    // 分类预算：先把覆盖分类向下展开为「自身 + 全部后代」集合；整体预算不过滤。
+    Set<int>? scope;
+    if (categoryIds.isNotEmpty) {
+      final cats = await (db.select(db.categories)
+            ..where((c) => c.journalId.equals(journalId)))
+          .get();
+      final parentOf = {for (final c in cats) c.id: c.parentId};
+      scope = descendantCategoryIds(categoryIds, parentOf);
+    }
+
     final rows = await (db.select(db.transactions)
           ..where((t) => t.journalId.equals(journalId)))
         .get();
     var sum = 0;
     for (final row in rows) {
       if (row.type != 'expense') continue;
-      if (categoryIds.isNotEmpty && !categoryIds.contains(row.categoryId)) {
+      if (scope != null && !scope.contains(row.categoryId)) {
         continue;
       }
       if (row.datetime.isBefore(periodStart) || !row.datetime.isBefore(end)) {
