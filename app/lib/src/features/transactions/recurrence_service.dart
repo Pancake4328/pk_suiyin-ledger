@@ -185,13 +185,18 @@ class RecurrenceService {
   ///
   /// 逐条走 [generateForRule]，返回汇总（生成总数 + 无法生成的原因）。
   /// 未到期/已最新的规则计入 [BatchGenerateSummary.unchanged]。
-  Future<BatchGenerateSummary> generateAllDue({DateTime? now}) async {
+  /// [journalId] 非空时只处理该账本的规则（与周期管理页当前账本一致）。
+  Future<BatchGenerateSummary> generateAllDue({
+    DateTime? now,
+    int? journalId,
+  }) async {
     final rows = await db.select(db.transactions).get();
     var created = 0;
     var unchanged = 0;
     var disabled = 0;
     final errors = <String>[];
     for (final source in rows) {
+      if (journalId != null && source.journalId != journalId) continue;
       final rec = Recurrence.fromJson(source.recurrence);
       if (rec == null || rec.sid != null) continue;
       final outcome = await generateForRule(source.id, now: now);
