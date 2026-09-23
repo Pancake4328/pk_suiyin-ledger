@@ -12,6 +12,21 @@ export 'release_note.dart';
 /// 全量更新日志（版本倒序；同版本按 alpha → beta → prod 排列）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
+    version: '1.5.0',
+    channel: 'alpha',
+    date: '2026-09-23',
+    added: <String>[
+      '预算管理支持长按拖拽排序：总预算固定第一，分类预算可调顺序',
+      '编辑流水改为独立页面，选择分类进入次页平铺选择（观感与记一笔一致）',
+      '内测 / 公测 / 正式三渠道更新日志独立展示，各渠道只看自己的内容',
+    ],
+    fixed: <String>[
+      '洞察页分类预算的「已用」改为只统计该分类及其全部子分类的支出（此前误用总支出）',
+      '洞察页预算按设定顺序显示：有总预算时总预算固定第一',
+      '图标管理区分支出 / 收入，可用按钮切换查看',
+    ],
+  ),
+  ReleaseNote(
     version: '1.4.0',
     channel: 'alpha',
     date: '2026-09-23',
