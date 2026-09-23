@@ -1,5 +1,8 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,4 +32,58 @@ Future<void> loadChineseFont() async {
     ..addFont(Future.value(ByteData.sublistView(bytes)));
   await loader.load();
   _cjkFontLoaded = true;
+}
+
+/// 离屏渲染 [widget] 并把 PNG 写到 [outPath]，返回该文件。
+///
+/// - 会先调用 [loadChineseFont]，并把 [cjkFontFamily] 设为 [MaterialApp]
+///   主题默认字体，保证中文可读（否则仍渲染成方框）。
+/// - [size] 为逻辑尺寸，[dpr] 为像素密度；二者决定输出像素大小。
+/// - [outPath] 所在目录不存在时自动创建。
+Future<File> renderToPng(
+  WidgetTester tester,
+  Widget widget,
+  String outPath, {
+  Size size = const Size(480, 320),
+  double dpr = 1.0,
+}) async {
+  await loadChineseFont();
+
+  final previousSize = tester.view.physicalSize;
+  final previousDpr = tester.view.devicePixelRatio;
+  tester.view.physicalSize = Size(size.width * dpr, size.height * dpr);
+  tester.view.devicePixelRatio = dpr;
+
+  late Uint8List bytes;
+  try {
+    final boundaryKey = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundaryKey,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(fontFamily: cjkFontFamily),
+          home: widget,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final boundary = boundaryKey.currentContext!.findRenderObject()!
+        as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: dpr);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      bytes = data!.buffer.asUint8List();
+      image.dispose();
+    });
+  } finally {
+    tester.view.physicalSize = previousSize;
+    tester.view.devicePixelRatio = previousDpr;
+  }
+
+  final file = File(outPath);
+  await file.parent.create(recursive: true);
+  await file.writeAsBytes(bytes);
+  return file;
 }
