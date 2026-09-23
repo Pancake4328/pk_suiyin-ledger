@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budget_progress_card.dart';
+import '../budgets/budget_transactions_screen.dart';
 import '../budgets/budgets_controller.dart';
 import '../budgets/budgets_management_screen.dart';
 import '../budgets/budgets_providers.dart';
@@ -432,10 +433,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             period: b.period,
             periodStart: b.periodStart,
           ),
-          builder: (context, snapshot) => BudgetCard(
-            budget: b,
-            spent: snapshot.data ?? 0,
-          ),
+          builder: (context, snapshot) {
+            final spent = snapshot.data ?? 0;
+            return BudgetCard(
+              budget: b,
+              spent: spent,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => BudgetTransactionsScreen(
+                    budget: b,
+                    spent: spent,
+                  ),
+                ),
+              ),
+            );
+          },
         ),
     ];
   }

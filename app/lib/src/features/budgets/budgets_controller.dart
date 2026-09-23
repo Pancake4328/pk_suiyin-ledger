@@ -450,13 +450,17 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
         BudgetPeriod.year => DateTime(start.year + 1, start.month, start.day),
       };
 
-  /// 当前周期内覆盖分类集合的支出 SUM。
+  /// 当前周期内覆盖分类集合的**支出流水**（时间倒序）。
   ///
-  /// 口径（二十五期 F1）：
-  /// - [categoryIds] 为空 = 整体预算（`categoryId` 为空的那行）= 该周期**全部支出**；
-  /// - [categoryIds] 非空 = 分类预算，统计**该分类 + 其全部后代（子 / 孙 / …）**的支出合计；
-  /// - 无分类归属（`categoryId == null`）的支出不计入任何分类预算，只计入整体预算。
-  static Future<int> spentThisPeriod(
+  /// 口径（二十五期 F1 / 二十六期 F3），与 [spentThisPeriod] 完全一致：
+  /// - [categoryIds] 为空 = 整体预算 = 该周期**全部支出**；
+  /// - [categoryIds] 非空 = 分类预算，含**该分类 + 其全部后代（子 / 孙 / …）**的支出；
+  /// - 无分类归属（`categoryId == null`）的支出不计入任何分类预算，只计入整体预算；
+  /// - 周期区间 `[periodStart, 下一期起点)`：**含起点、不含终点**（终点归属下一周期）；
+  /// - 仅统计 `expense`（收入/转账不计入预算消耗）。
+  ///
+  /// 「预算流水」页直接复用本函数渲染，保证**列表金额合计 == [spentThisPeriod]**。
+  static Future<List<Transaction>> transactionsThisPeriod(
     AppDatabase db, {
     required int journalId,
     required List<int> categoryIds,
@@ -476,17 +480,39 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     }
 
     final rows = await (db.select(db.transactions)
-          ..where((t) => t.journalId.equals(journalId)))
+          ..where((t) => t.journalId.equals(journalId))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.datetime),
+            (t) => OrderingTerm.desc(t.id),
+          ]))
         .get();
+    return [
+      for (final row in rows)
+        if (row.type == 'expense' &&
+            (scope == null || scope.contains(row.categoryId)) &&
+            !row.datetime.isBefore(periodStart) &&
+            row.datetime.isBefore(end))
+          row,
+    ];
+  }
+
+  /// 当前周期内覆盖分类集合的支出 SUM（口径见 [transactionsThisPeriod]）。
+  static Future<int> spentThisPeriod(
+    AppDatabase db, {
+    required int journalId,
+    required List<int> categoryIds,
+    required BudgetPeriod period,
+    required DateTime periodStart,
+  }) async {
+    final rows = await transactionsThisPeriod(
+      db,
+      journalId: journalId,
+      categoryIds: categoryIds,
+      period: period,
+      periodStart: periodStart,
+    );
     var sum = 0;
     for (final row in rows) {
-      if (row.type != 'expense') continue;
-      if (scope != null && !scope.contains(row.categoryId)) {
-        continue;
-      }
-      if (row.datetime.isBefore(periodStart) || !row.datetime.isBefore(end)) {
-        continue;
-      }
       sum += row.amount;
     }
     return sum;
