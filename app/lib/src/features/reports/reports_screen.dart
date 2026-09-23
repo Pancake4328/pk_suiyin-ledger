@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
 import '../accounts/accounts_providers.dart';
@@ -86,12 +87,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   }
 
   Future<void> _onExport(String format) async {
-    final messenger = ScaffoldMessenger.of(context);
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     if (journalId == null) {
-      messenger
-          .showSnackBar(const SnackBar(content: Text('未选择账本，无法导出')));
+      showAppToast(context, '未选择账本，无法导出');
       return;
     }
     final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
@@ -104,7 +103,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           : await service.exportCsv(journalId: journalId);
     } catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text('导出失败：$e')));
+      showAppToast(context, '导出失败：$e');
       return;
     }
     if (!mounted) return;
@@ -113,7 +112,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final message = kIsWeb
         ? '已开始下载'
         : (path != null ? '已导出到：$path' : '已取消导出');
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    showAppToast(context, message);
   }
 
   @override

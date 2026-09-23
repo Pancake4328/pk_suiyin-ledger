@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../shared/amount_format.dart';
@@ -65,8 +66,6 @@ class AccountsManagementScreen extends ConsumerWidget {
                                 ),
                                 PopupMenuButton<String>(
                                   onSelected: (action) async {
-                                    final messenger =
-                                        ScaffoldMessenger.of(context);
                                     try {
                                       switch (action) {
                                         case 'edit':
@@ -110,14 +109,11 @@ class AccountsManagementScreen extends ConsumerWidget {
                                                 .read(accountsControllerProvider
                                                     .notifier)
                                                 .delete(a.id);
-                                            messenger.showSnackBar(SnackBar(
-                                                content:
-                                                    Text('已删除「${a.name}」')));
+                                            if (context.mounted) { showAppToast(context, '已删除「${a.name}」'); }
                                           }
                                       }
                                     } on StateError catch (e) {
-                                      messenger.showSnackBar(
-                                          SnackBar(content: Text(e.message)));
+                                      if (context.mounted) { showAppToast(context, e.message); }
                                     }
                                   },
                                   itemBuilder: (_) => [

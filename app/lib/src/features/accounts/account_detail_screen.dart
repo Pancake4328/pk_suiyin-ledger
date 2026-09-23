@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../shared/amount_format.dart';
@@ -401,15 +402,12 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                         ),
                       );
                       if (ok == true && context.mounted) {
-                        final messenger = ScaffoldMessenger.of(context);
                         try {
                           await controller.delete(account.id);
                           if (context.mounted) Navigator.of(context).pop();
-                          messenger.showSnackBar(
-                              const SnackBar(content: Text('已删除')));
+                          if (context.mounted) { showAppToast(context, '已删除'); }
                         } on StateError catch (e) {
-                          messenger.showSnackBar(
-                              SnackBar(content: Text(e.message)));
+                          if (context.mounted) { showAppToast(context, e.message); }
                         }
                       }
                     },

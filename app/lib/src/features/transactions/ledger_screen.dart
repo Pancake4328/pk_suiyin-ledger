@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
@@ -331,7 +332,6 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
 
   /// 侧滑 Drawer 内新建账本（创建后自动切换）。
   Future<void> _createJournal() async {
-    final messenger = ScaffoldMessenger.of(context);
     final nameCtrl = TextEditingController();
     String? pickedIcon;
     final name = await showDialog<String>(
@@ -375,7 +375,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
           .create(name, icon: pickedIcon ?? 'material:category');
       if (!mounted) return;
       Navigator.pop(context); // 关 Drawer
-      messenger.showSnackBar(const SnackBar(content: Text('账本已创建')));
+      showAppToast(context, '账本已创建');
       final jn = ref.read(journalsControllerProvider.notifier);
       jn.setCurrentJournal(created.id); // 同步切换
       await ref.read(transactionsControllerProvider.notifier).load();
@@ -384,7 +384,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       await ref.read(goalsControllerProvider.notifier).load();
       await ref.read(categoriesControllerProvider.notifier).load();
     } on StateError catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) { showAppToast(context, e.message); }
     }
   }
 
@@ -524,13 +524,11 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                         ),
                         showChevron: false,
                         onTap: () async {
-                          final messenger = ScaffoldMessenger.of(context);
                           try {
                             journalCtrl
                                 .setCurrentJournal(j.id);
                           } on StateError catch (e) {
-                            messenger.showSnackBar(
-                                SnackBar(content: Text(e.message)));
+                            showAppToast(context, e.message);
                           }
                           if (!context.mounted) return;
                           Navigator.pop(context);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/balance_calculator.dart';
 import '../../data/database_provider.dart';
@@ -45,8 +46,7 @@ class _BalanceCheckScreenState extends ConsumerState<BalanceCheckScreen> {
       _problems = problems;
       _running = false;
     });
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已按流水重算全部账户余额')));
+    showAppToast(context, '已按流水重算全部账户余额');
   }
 
   @override
