@@ -35,6 +35,26 @@ class RecurrenceFreq {
         _ => '每天都生成一笔',
       };
 
+  static const List<String> _weekdayLabels = [
+    '',
+    '周一',
+    '周二',
+    '周三',
+    '周四',
+    '周五',
+    '周六',
+    '周日',
+  ];
+
+  /// 单行摘要，如「每月第 5 天」「每周周三」「每年 8 月 15 日」。
+  static String summary(String freq, int day) => switch (freq) {
+        'daily' => '每天',
+        'weekly' => '每周${day >= 1 && day <= 7 ? _weekdayLabels[day] : '周$day'}',
+        'monthly' => '每月第 $day 天',
+        'yearly' => '每年 ${day ~/ 100} 月 ${day % 100} 日',
+        _ => label(freq),
+      };
+
   /// 与 [Recurrence.fromJson] 内部校验保持一致（daily 固定 0）。
   static bool dayValid(String freq, int day) => switch (freq) {
         'daily' => true,
