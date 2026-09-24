@@ -17,6 +17,7 @@ import '../../shared/ui/tag_pill.dart';
 import '../accounts/accounts_providers.dart';
 import '../journals/journals_providers.dart';
 import '../transactions/recurrence.dart';
+import '../transactions/recurrence_editor.dart';
 import '../transactions/recurrence_service.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
@@ -458,93 +459,23 @@ class _RecurrenceManagementScreenState
   }
 
   Future<void> _editRule(RecurrenceRuleView r) async {
-    var freq = r.rule.freq;
-    var day = r.rule.day;
-    var auto = r.rule.auto;
-    final dayCtrl = TextEditingController(text: freq == 'daily' ? '' : '$day');
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) {
-          final isDaily = freq == 'daily';
-          return AlertDialog(
-            title: const Text('修改周期'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final f in const [
-                      'daily',
-                      'weekly',
-                      'monthly',
-                      'yearly',
-                    ])
-                      ChoiceChip(
-                        label: Text(_freqLabel(f)),
-                        selected: freq == f,
-                        onSelected: (_) => setLocal(() {
-                          freq = f;
-                          day = _defaultDay(f);
-                          dayCtrl.text = f == 'daily' ? '' : '$day';
-                        }),
-                      ),
-                  ],
-                ),
-                if (!isDaily) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: dayCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: _dayHint(freq)),
-                  ),
-                ],
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('自动生成'),
-                  subtitle: const Text('每次进入 App 自动补齐到期记录'),
-                  value: auto,
-                  onChanged: (v) => setLocal(() => auto = v),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final newDay =
-                      isDaily ? 0 : int.tryParse(dayCtrl.text) ?? -1;
-                  if (!_dayValid(freq, newDay)) {
-                    showAppToast(ctx, '请输入有效的日期');
-                    return;
-                  }
-                  day = newDay;
-                  Navigator.of(ctx).pop(true);
-                },
-                child: const Text('保存'),
-              ),
-            ],
-          );
-        },
-      ),
+    final draft = await showRecurrenceEditor(
+      context,
+      title: '修改周期',
+      freq: r.rule.freq,
+      day: r.rule.day,
+      auto: r.rule.auto,
     );
-    dayCtrl.dispose();
-    if (result != true) return;
+    if (draft == null) return;
     if (!mounted) return;
     try {
       await _service.setRecurrence(
         r.source.id,
         Recurrence(
-          freq: freq,
-          day: day,
+          freq: draft.freq,
+          day: draft.day,
           enabled: r.rule.enabled,
-          auto: auto,
+          auto: draft.auto,
           sid: r.rule.sid,
         ),
       );
@@ -579,25 +510,4 @@ class _RecurrenceManagementScreenState
     );
   }
 
-  int _defaultDay(String freq) => switch (freq) {
-        'weekly' => 1,
-        'monthly' => 1,
-        'yearly' => 101,
-        _ => 0,
-      };
-
-  String _dayHint(String freq) => switch (freq) {
-        'weekly' => '星期几（1-7，周一=1）',
-        'monthly' => '每月第几天（1-31）',
-        'yearly' => '月日（如 815）',
-        _ => '',
-      };
-
-  bool _dayValid(String freq, int day) => switch (freq) {
-        'daily' => true,
-        'weekly' => day >= 1 && day <= 7,
-        'monthly' => day >= 1 && day <= 31,
-        'yearly' => day >= 101 && day <= 1231,
-        _ => false,
-      };
 }
