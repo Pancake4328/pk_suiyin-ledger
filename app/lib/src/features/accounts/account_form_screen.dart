@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
@@ -12,7 +15,9 @@ import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../journals/journals_providers.dart';
+import 'account_balance_card.dart' show bankCardAspectRatio;
 import 'accounts_providers.dart';
+import 'card_face_crop_screen.dart';
 
 const _accountTypes = {
   '现金': 'cash',
@@ -38,10 +43,22 @@ String _defaultIconForType(String type) =>
 
 /// 账户表单（新建 / 编辑共用，全屏页）。
 class AccountFormScreen extends ConsumerStatefulWidget {
-  const AccountFormScreen({super.key, this.account});
+  const AccountFormScreen({
+    super.key,
+    this.account,
+    @visibleForTesting this.pickCardFaceBytes,
+    @visibleForTesting this.cropCardFace,
+  });
 
   /// 为空表示新建；非空表示编辑该账户。
   final Account? account;
+
+  /// 测试注入：选图（真实实现用 `image_picker`）。
+  final Future<Uint8List?> Function()? pickCardFaceBytes;
+
+  /// 测试注入：进入裁剪并返回结果（真实实现推 [CardFaceCropScreen]）。
+  final Future<Uint8List?> Function(BuildContext context, Uint8List bytes)?
+      cropCardFace;
 
   @override
   ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
@@ -55,6 +72,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   late String _type;
   late String _icon;
+
+  /// 待保存的卡面字节（编辑时初值为原卡面；`null` = 无卡面）。
+  Uint8List? _cardFace;
 
   /// 用户是否手动选过图标：一旦选过，名称/类型变化不再自动覆盖。
   bool _iconTouched = false;
@@ -74,6 +94,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     _noteCtrl = TextEditingController(text: account?.note ?? '');
     _type = account?.type ?? 'cash';
     _icon = account?.icon ?? _defaultIconForType(_type);
+    _cardFace = account?.cardFace;
     // 编辑已有账户时视为已选定图标，避免名称/类型变化覆盖存量图标。
     _iconTouched = account != null;
   }
@@ -142,6 +163,41 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     }
   }
 
+  /// 用 `image_picker` 从相册选图（Web 端同样可用）。
+  Future<Uint8List?> _pickFromGallery() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 90,
+    );
+    if (file == null) return null;
+    return file.readAsBytes();
+  }
+
+  /// 进入裁剪页（确认返回裁剪后的 PNG；取消返回 null = 不改变原卡面）。
+  Future<Uint8List?> _pushCropScreen(
+    BuildContext context,
+    Uint8List bytes,
+  ) {
+    return Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(
+        builder: (_) => CardFaceCropScreen(sourceBytes: bytes),
+      ),
+    );
+  }
+
+  /// 选择卡面：选图 → **必须进裁剪页** → 确认才写入待保存状态；取消则不动。
+  Future<void> _pickCardFace() async {
+    final pick = widget.pickCardFaceBytes ?? _pickFromGallery;
+    final bytes = await pick();
+    if (bytes == null || !mounted) return;
+    final crop = widget.cropCardFace ?? _pushCropScreen;
+    final cropped = await crop(context, bytes);
+    if (cropped == null || !mounted) return; // 取消：不改动
+    setState(() => _cardFace = cropped);
+    if (mounted) showAppToast(context, '已选择卡面，保存后生效');
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final notifier = ref.read(accountsControllerProvider.notifier);
@@ -158,6 +214,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           icon: _icon,
           initialBalance: initialBalance,
           note: note,
+          cardFace: _cardFace,
+          clearCardFace: _cardFace == null,
         );
       } else {
         final journalId =
@@ -173,6 +231,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           icon: _icon,
           initialBalance: initialBalance,
           note: note,
+          cardFace: _cardFace,
         );
       }
       if (mounted) Navigator.of(context).pop(true);
@@ -199,6 +258,41 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       border: border(AppTokens.hairline),
       enabledBorder: border(AppTokens.hairline),
       focusedBorder: border(primary.withValues(alpha: 0.5)),
+    );
+  }
+
+  /// 「卡面图片」项：选择 / 预览 / 移除（二十八期 F2）。
+  Widget _buildCardFaceField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PickerRow(
+          label: '卡面图片',
+          value: _cardFace == null ? '未设置' : '已设置',
+          boxed: true,
+          onTap: _submitting ? null : _pickCardFace,
+        ),
+        if (_cardFace != null) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: AspectRatio(
+              aspectRatio: bankCardAspectRatio,
+              child: Image.memory(_cardFace!, fit: BoxFit.cover),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _submitting
+                  ? null
+                  : () => setState(() => _cardFace = null),
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('移除卡面图片'),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -252,6 +346,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                     onChanged: _onIconChanged,
                   ),
                 ),
+                const SizedBox(height: 18),
+                _buildCardFaceField(),
                 const SizedBox(height: 18),
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _balanceCtrl,

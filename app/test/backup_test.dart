@@ -207,6 +207,41 @@ void main() {
       }
     });
 
+    test('卡面：导出/恢复后 cardFace 字节保留（随备份走）', () async {
+      final container = makeContainer();
+      final auth = container.read(authControllerProvider.notifier);
+      await auth.register('face-backup', 'pw123');
+      final journals = container.read(journalsControllerProvider.notifier);
+      await journals.load();
+      final journalId = journals.currentJournalId!;
+      final face = Uint8List.fromList([1, 3, 5, 7, 9, 11, 13]);
+      await container.read(accountsControllerProvider.notifier).create(
+            journalId: journalId,
+            name: '卡面账户',
+            type: 'savings',
+            cardFace: face,
+          );
+      container.dispose();
+
+      final bytes = await BackupService(db).exportBackup();
+
+      final db2 = AppDatabase.forTesting();
+      final restoreDir =
+          await Directory.systemTemp.createTemp('backup_face_');
+      try {
+        await BackupService(db2, dirProvider: () async => restoreDir.path)
+            .restoreBackup(bytes);
+        final account = await db2.select(db2.accounts).getSingle();
+        expect(account.name, '卡面账户');
+        expect(account.cardFace, face);
+      } finally {
+        await db2.close();
+        try {
+          await restoreDir.delete(recursive: true);
+        } catch (_) {}
+      }
+    });
+
     test('防穿越：恶意条目只取 basename，不写出目录外', () async {
       final db2 = AppDatabase.forTesting();
       final restoreDir =
