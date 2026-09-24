@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/category_seeds.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
+import '../../shared/category_depth.dart';
+import '../../shared/category_descendants.dart';
 import '../journals/journals_providers.dart';
 
 /// 分类树节点：顶级节点 children 非空表示存在子分类。
@@ -139,6 +141,61 @@ class CategoriesController extends Notifier<List<CategoryNode>> {
         .getSingle());
   }
 
+  /// 把分类 [id] 移动到父级 [newParentId]（`null` = 顶级分类）。
+  ///
+  /// 二十八期 F1：**只改父子关系**，分类本身与全部后代（子 / 孙 / …）id 不变、
+  /// 流水数据不动。失败时抛 [StateError]（带用户可读文案），调用方用统一提示告知：
+  /// - 父分类不存在 / 与自身**类型不一致**；
+  /// - 目标是**自身或其后代** → 禁止成环；
+  /// - 移动后**自身及全部后代**最大深度 > [maxCategoryDepth] → 禁止保存。
+  ///
+  /// 成功后同级排序按既有 `sort` 规则**落在同级末尾**（复用 [_nextSort]）。
+  Future<void> moveToParent(int id, int? newParentId) async {
+    final category = await (_db.select(_db.categories)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (category == null) {
+      throw StateError('分类不存在');
+    }
+    if (newParentId != null) {
+      final parent = await _requireParent(newParentId);
+      if (parent.type != category.type) {
+        throw StateError('子分类类型必须与父分类一致');
+      }
+      if (newParentId == id || await _formsCycle(id, newParentId)) {
+        throw StateError('不能把分类移动到它自己或它的子分类下');
+      }
+    }
+    final parentOf = await _parentMap();
+    final idDepth = categoryDepthOf(id, parentOf);
+    final newIdDepth =
+        (newParentId == null ? 0 : categoryDepthOf(newParentId, parentOf)) + 1;
+    // 子树高度（相对移动节点，含自身）：移动不改相对结构，故可直接平移。
+    var subtreeHeight = 1;
+    for (final descendantId in descendantCategoryIds([id], parentOf)) {
+      final relative = categoryDepthOf(descendantId, parentOf) - idDepth + 1;
+      if (relative > subtreeHeight) subtreeHeight = relative;
+    }
+    if (newIdDepth + subtreeHeight - 1 > maxCategoryDepth) {
+      throw StateError('移动到该父级后会超过三级分类');
+    }
+    final newSort = await _nextSort(category.journalId, newParentId);
+    await (_db.update(_db.categories)..where((t) => t.id.equals(id)))
+        .write(CategoriesCompanion(
+      parentId: Value(newParentId),
+      sort: Value(newSort),
+    ));
+    await load();
+  }
+
+  /// 分类 [parentId] 下能否再新建子分类（按**实际深度**判断，含历史超限数据）。
+  ///
+  /// 复用 [category_depth] 的判定，供新建入口在选择父级后先行校验。
+  Future<bool> canAddChildTo(int parentId) async {
+    final parentOf = await _parentMap();
+    return canCreateChildOf(parentId, parentOf);
+  }
+
   /// 删除分类。
   ///
   /// 决策 D2=C：**分类下仍有子分类时禁止删除**（须先删除或移走子分类），
@@ -183,6 +240,12 @@ class CategoriesController extends Notifier<List<CategoryNode>> {
       throw StateError('父分类不存在');
     }
     return parent;
+  }
+
+  /// 「分类 id → 父 id」全量映射（父为 null = 顶级），供深度 / 后代 / 成环判定。
+  Future<Map<int, int?>> _parentMap() async {
+    final rows = await _db.select(_db.categories).get();
+    return {for (final row in rows) row.id: row.parentId};
   }
 
   /// 从 newParentId 沿父链向上遍历；若中途命中 selfId 则形成循环。
