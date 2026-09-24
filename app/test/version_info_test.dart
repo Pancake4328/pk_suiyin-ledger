@@ -13,8 +13,8 @@ void main() {
   testWidgets('版本信息页：按版本倒序渲染全部更新条目（新增/修复）',
       (tester) async {
     // 视口需高于全部渠道日志的总高度，保证懒加载 ListView 会构建到最后一张卡
-    // （二十七期新增 1.5.2 后总高约 4600，故抬高到 5200）。
-    tester.view.physicalSize = const Size(400, 5200);
+    // （二十七期补齐 1.5.2 三渠道后总高约 5400，故抬高到 5600）。
+    tester.view.physicalSize = const Size(400, 5600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -41,7 +41,8 @@ void main() {
   });
 
   testWidgets('更新日志条目无空文本且全部渲染出来', (tester) async {
-    tester.view.physicalSize = const Size(400, 4000);
+    // 视口需覆盖全部渠道日志总高（约 5400），否则懒加载不会构建末尾条目。
+    tester.view.physicalSize = const Size(400, 5600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
