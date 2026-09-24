@@ -141,4 +141,20 @@ void main() {
     expect(find.text('最多支持三级分类'), findsOneWidget);
     expect(find.text('新建子分类'), findsNothing);
   });
+
+  testWidgets('响应式：别处新增分类后，停留在分类步也自动出现（无需重进）', (tester) async {
+    await pumpCategoryStep(tester);
+    expect(find.text('购物'), findsNothing);
+
+    // 模拟用户切到设置页新增了一个分类（走同一 controller 变更数据）。
+    final journalId =
+        container.read(journalsControllerProvider.notifier).currentJournalId!;
+    await container
+        .read(categoriesControllerProvider.notifier)
+        .create(journalId: journalId, name: '购物', type: 'expense');
+
+    // 回到本页（无需重新 push / 重进）：新分类应立即可见。
+    await tester.pumpAndSettle();
+    expect(find.text('购物'), findsOneWidget);
+  });
 }

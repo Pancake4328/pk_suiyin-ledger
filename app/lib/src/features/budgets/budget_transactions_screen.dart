@@ -43,19 +43,42 @@ class BudgetTransactionsScreen extends ConsumerStatefulWidget {
 
 class _BudgetTransactionsScreenState
     extends ConsumerState<BudgetTransactionsScreen> {
-  late final Future<List<Transaction>> _future;
+  late Future<List<Transaction>> _future;
+  late int _spent;
 
   @override
   void initState() {
     super.initState();
+    _spent = widget.spent;
+    _future = _compute();
+  }
+
+  Future<List<Transaction>> _compute() {
     final b = widget.budget;
-    _future = BudgetsController.transactionsThisPeriod(
+    return BudgetsController.transactionsThisPeriod(
       ref.read(databaseProvider),
       journalId: b.journalId,
       categoryIds: b.categoryIds,
       period: b.period,
       periodStart: b.periodStart,
     );
+  }
+
+  /// 从详情页返回后刷新：流水可能被编辑/删除，重算列表与已用额度。
+  Future<void> _reload() async {
+    final b = widget.budget;
+    final spent = await BudgetsController.spentThisPeriod(
+      ref.read(databaseProvider),
+      journalId: b.journalId,
+      categoryIds: b.categoryIds,
+      period: b.period,
+      periodStart: b.periodStart,
+    );
+    if (!mounted) return;
+    setState(() {
+      _spent = spent;
+      _future = _compute();
+    });
   }
 
   @override
@@ -109,7 +132,7 @@ class _BudgetTransactionsScreenState
   }
 
   Widget _header(BuildContext context, BudgetBrief b) {
-    final remaining = b.amount - widget.spent;
+    final remaining = b.amount - _spent;
     return SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,7 +180,7 @@ class _BudgetTransactionsScreenState
               ),
               MetricItem(
                 label: '已用',
-                value: formatFen(widget.spent),
+                value: formatFen(_spent),
                 valueColor: AppTokens.colorForTxType(
                   'expense',
                   amountSign: -1,
@@ -197,11 +220,15 @@ class _BudgetTransactionsScreenState
         subText: '$accountName ${_balanceText(t.balanceAfter)}',
         amountColor: AppTokens.colorForTxType(t.type, amountSign: t.amount.sign),
       ),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => TxDetailScreen(brief: TransactionBrief.fromTransaction(t)),
-        ),
-      ),
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                TxDetailScreen(brief: TransactionBrief.fromTransaction(t)),
+          ),
+        );
+        if (mounted) await _reload();
+      },
     );
   }
 

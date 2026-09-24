@@ -195,6 +195,23 @@ void main() {
           reason: '预算卡应随流水一起上移，而非固定');
     });
 
+    testWidgets('账户改名：账单页账户名即时更新（响应式，无需重进）', (tester) async {
+      await register();
+      await addExpense(100);
+      await pumpLedger(tester);
+
+      expect(find.textContaining('现金'), findsWidgets);
+
+      // 模拟在设置页改了账户名（走同一 controller 变更数据）。
+      await container
+          .read(accountsControllerProvider.notifier)
+          .update(accountId, name: '招行');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('招行'), findsWidgets);
+      expect(find.textContaining('现金'), findsNothing);
+    });
+
     testWidgets('下拉刷新重新载入新增流水', (tester) async {
       await register();
       await addExpense(100);

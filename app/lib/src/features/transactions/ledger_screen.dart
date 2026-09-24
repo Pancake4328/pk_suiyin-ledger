@@ -782,9 +782,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     );
   }
 
+  /// 交易行显示账户名：用 `ref.watch` 订阅，账户在别处改名后本页自动刷新。
   String _accountNameOf(int accountId) {
     return ref
-            .read(accountsControllerProvider)
+            .watch(accountsControllerProvider)
             .where((a) => a.id == accountId)
             .firstOrNull
             ?.name ??
