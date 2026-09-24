@@ -14,6 +14,7 @@ import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tx_list_tile.dart';
+import 'account_balance_card.dart';
 import '../transactions/tx_detail_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 import '../transactions/transactions_providers.dart';
@@ -152,39 +153,15 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
       appBar: AppBar(title: Text(account.name)),
       body: Column(
         children: [
-          // 余额大卡
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(
+          // 余额大卡（银行卡比例，二十八期 F2）
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
               AppTokens.gapPage,
               12,
               AppTokens.gapPage,
               12,
             ),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(account.name + (account.active ? '' : '（停用）'),
-                    style: const TextStyle(fontSize: 12)),
-                const SizedBox(height: 4),
-                Text(
-                  (account.balance < 0 ? '-' : '') +
-                      formatFen(account.balance.abs()),
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: account.balance < 0
-                        ? Colors.red
-                        : Colors.black87,
-                  ),
-                ),
-              ],
-            ),
+            child: AccountBalanceCard(account: account),
           ),
           // 范围选择（周 / 月 / 年 / 自定义）
           Padding(
@@ -462,4 +439,5 @@ Account _accountOf(AccountBrief a) => Account(
       color: a.color,
       active: a.active,
       note: a.note,
+      cardFace: a.cardFace,
     );

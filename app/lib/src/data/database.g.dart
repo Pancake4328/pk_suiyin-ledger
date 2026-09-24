@@ -1342,6 +1342,17 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _cardFaceMeta = const VerificationMeta(
+    'cardFace',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> cardFace = GeneratedColumn<Uint8List>(
+    'card_face',
+    aliasedName,
+    true,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1355,6 +1366,7 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
     active,
     note,
     cardNoEnc,
+    cardFace,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1440,6 +1452,12 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         cardNoEnc.isAcceptableOrUnknown(data['card_no_enc']!, _cardNoEncMeta),
       );
     }
+    if (data.containsKey('card_face')) {
+      context.handle(
+        _cardFaceMeta,
+        cardFace.isAcceptableOrUnknown(data['card_face']!, _cardFaceMeta),
+      );
+    }
     return context;
   }
 
@@ -1493,6 +1511,10 @@ class $AccountsTable extends Accounts with TableInfo<$AccountsTable, Account> {
         DriftSqlType.string,
         data['${effectivePrefix}card_no_enc'],
       ),
+      cardFace: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}card_face'],
+      ),
     );
   }
 
@@ -1514,6 +1536,9 @@ class Account extends DataClass implements Insertable<Account> {
   final bool active;
   final String? note;
   final String? cardNoEnc;
+
+  /// 银行卡卡面（二十八期 F2）：裁剪后的图片字节（PNG）。null = 无卡面（默认样式）。
+  final Uint8List? cardFace;
   const Account({
     required this.id,
     required this.journalId,
@@ -1526,6 +1551,7 @@ class Account extends DataClass implements Insertable<Account> {
     required this.active,
     this.note,
     this.cardNoEnc,
+    this.cardFace,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1547,6 +1573,9 @@ class Account extends DataClass implements Insertable<Account> {
     if (!nullToAbsent || cardNoEnc != null) {
       map['card_no_enc'] = Variable<String>(cardNoEnc);
     }
+    if (!nullToAbsent || cardFace != null) {
+      map['card_face'] = Variable<Uint8List>(cardFace);
+    }
     return map;
   }
 
@@ -1567,6 +1596,9 @@ class Account extends DataClass implements Insertable<Account> {
       cardNoEnc: cardNoEnc == null && nullToAbsent
           ? const Value.absent()
           : Value(cardNoEnc),
+      cardFace: cardFace == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cardFace),
     );
   }
 
@@ -1587,6 +1619,7 @@ class Account extends DataClass implements Insertable<Account> {
       active: serializer.fromJson<bool>(json['active']),
       note: serializer.fromJson<String?>(json['note']),
       cardNoEnc: serializer.fromJson<String?>(json['cardNoEnc']),
+      cardFace: serializer.fromJson<Uint8List?>(json['cardFace']),
     );
   }
   @override
@@ -1604,6 +1637,7 @@ class Account extends DataClass implements Insertable<Account> {
       'active': serializer.toJson<bool>(active),
       'note': serializer.toJson<String?>(note),
       'cardNoEnc': serializer.toJson<String?>(cardNoEnc),
+      'cardFace': serializer.toJson<Uint8List?>(cardFace),
     };
   }
 
@@ -1619,6 +1653,7 @@ class Account extends DataClass implements Insertable<Account> {
     bool? active,
     Value<String?> note = const Value.absent(),
     Value<String?> cardNoEnc = const Value.absent(),
+    Value<Uint8List?> cardFace = const Value.absent(),
   }) => Account(
     id: id ?? this.id,
     journalId: journalId ?? this.journalId,
@@ -1631,6 +1666,7 @@ class Account extends DataClass implements Insertable<Account> {
     active: active ?? this.active,
     note: note.present ? note.value : this.note,
     cardNoEnc: cardNoEnc.present ? cardNoEnc.value : this.cardNoEnc,
+    cardFace: cardFace.present ? cardFace.value : this.cardFace,
   );
   Account copyWithCompanion(AccountsCompanion data) {
     return Account(
@@ -1647,6 +1683,7 @@ class Account extends DataClass implements Insertable<Account> {
       active: data.active.present ? data.active.value : this.active,
       note: data.note.present ? data.note.value : this.note,
       cardNoEnc: data.cardNoEnc.present ? data.cardNoEnc.value : this.cardNoEnc,
+      cardFace: data.cardFace.present ? data.cardFace.value : this.cardFace,
     );
   }
 
@@ -1663,7 +1700,8 @@ class Account extends DataClass implements Insertable<Account> {
           ..write('color: $color, ')
           ..write('active: $active, ')
           ..write('note: $note, ')
-          ..write('cardNoEnc: $cardNoEnc')
+          ..write('cardNoEnc: $cardNoEnc, ')
+          ..write('cardFace: $cardFace')
           ..write(')'))
         .toString();
   }
@@ -1681,6 +1719,7 @@ class Account extends DataClass implements Insertable<Account> {
     active,
     note,
     cardNoEnc,
+    $driftBlobEquality.hash(cardFace),
   );
   @override
   bool operator ==(Object other) =>
@@ -1696,7 +1735,8 @@ class Account extends DataClass implements Insertable<Account> {
           other.color == this.color &&
           other.active == this.active &&
           other.note == this.note &&
-          other.cardNoEnc == this.cardNoEnc);
+          other.cardNoEnc == this.cardNoEnc &&
+          $driftBlobEquality.equals(other.cardFace, this.cardFace));
 }
 
 class AccountsCompanion extends UpdateCompanion<Account> {
@@ -1711,6 +1751,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
   final Value<bool> active;
   final Value<String?> note;
   final Value<String?> cardNoEnc;
+  final Value<Uint8List?> cardFace;
   const AccountsCompanion({
     this.id = const Value.absent(),
     this.journalId = const Value.absent(),
@@ -1723,6 +1764,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.active = const Value.absent(),
     this.note = const Value.absent(),
     this.cardNoEnc = const Value.absent(),
+    this.cardFace = const Value.absent(),
   });
   AccountsCompanion.insert({
     this.id = const Value.absent(),
@@ -1736,6 +1778,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     this.active = const Value.absent(),
     this.note = const Value.absent(),
     this.cardNoEnc = const Value.absent(),
+    this.cardFace = const Value.absent(),
   }) : journalId = Value(journalId),
        name = Value(name),
        type = Value(type);
@@ -1751,6 +1794,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Expression<bool>? active,
     Expression<String>? note,
     Expression<String>? cardNoEnc,
+    Expression<Uint8List>? cardFace,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1764,6 +1808,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       if (active != null) 'active': active,
       if (note != null) 'note': note,
       if (cardNoEnc != null) 'card_no_enc': cardNoEnc,
+      if (cardFace != null) 'card_face': cardFace,
     });
   }
 
@@ -1779,6 +1824,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     Value<bool>? active,
     Value<String?>? note,
     Value<String?>? cardNoEnc,
+    Value<Uint8List?>? cardFace,
   }) {
     return AccountsCompanion(
       id: id ?? this.id,
@@ -1792,6 +1838,7 @@ class AccountsCompanion extends UpdateCompanion<Account> {
       active: active ?? this.active,
       note: note ?? this.note,
       cardNoEnc: cardNoEnc ?? this.cardNoEnc,
+      cardFace: cardFace ?? this.cardFace,
     );
   }
 
@@ -1831,6 +1878,9 @@ class AccountsCompanion extends UpdateCompanion<Account> {
     if (cardNoEnc.present) {
       map['card_no_enc'] = Variable<String>(cardNoEnc.value);
     }
+    if (cardFace.present) {
+      map['card_face'] = Variable<Uint8List>(cardFace.value);
+    }
     return map;
   }
 
@@ -1847,7 +1897,8 @@ class AccountsCompanion extends UpdateCompanion<Account> {
           ..write('color: $color, ')
           ..write('active: $active, ')
           ..write('note: $note, ')
-          ..write('cardNoEnc: $cardNoEnc')
+          ..write('cardNoEnc: $cardNoEnc, ')
+          ..write('cardFace: $cardFace')
           ..write(')'))
         .toString();
   }
@@ -7264,6 +7315,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<bool> active,
   Value<String?> note,
   Value<String?> cardNoEnc,
+  Value<Uint8List?> cardFace,
 });
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<int> id,
@@ -7277,6 +7329,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<bool> active,
   Value<String?> note,
   Value<String?> cardNoEnc,
+  Value<Uint8List?> cardFace,
 });
 
 final class $$AccountsTableReferences
@@ -7394,6 +7447,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<String> get cardNoEnc => $composableBuilder(
     column: $table.cardNoEnc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get cardFace => $composableBuilder(
+    column: $table.cardFace,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7530,6 +7588,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<Uint8List> get cardFace => $composableBuilder(
+    column: $table.cardFace,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$JournalsTableOrderingComposer get journalId {
     final $$JournalsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -7594,6 +7657,9 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<String> get cardNoEnc =>
       $composableBuilder(column: $table.cardNoEnc, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get cardFace =>
+      $composableBuilder(column: $table.cardFace, builder: (column) => column);
 
   $$JournalsTableAnnotationComposer get journalId {
     final $$JournalsTableAnnotationComposer composer = $composerBuilder(
@@ -7712,6 +7778,7 @@ class $$AccountsTableTableManager
                 Value<bool> active = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> cardNoEnc = const Value.absent(),
+                Value<Uint8List?> cardFace = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
                 journalId: journalId,
@@ -7724,6 +7791,7 @@ class $$AccountsTableTableManager
                 active: active,
                 note: note,
                 cardNoEnc: cardNoEnc,
+                cardFace: cardFace,
               ),
           createCompanionCallback:
               ({
@@ -7738,6 +7806,7 @@ class $$AccountsTableTableManager
                 Value<bool> active = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> cardNoEnc = const Value.absent(),
+                Value<Uint8List?> cardFace = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
                 journalId: journalId,
@@ -7750,6 +7819,7 @@ class $$AccountsTableTableManager
                 active: active,
                 note: note,
                 cardNoEnc: cardNoEnc,
+                cardFace: cardFace,
               ),
           withReferenceMapper: (p0) => p0
               .map(

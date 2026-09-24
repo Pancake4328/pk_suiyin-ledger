@@ -237,6 +237,9 @@ class BackupService {
             active: Value(r['active'] as bool? ?? true),
             note: Value(r['note'] as String?),
             cardNoEnc: Value(r['cardNoEnc'] as String?),
+            cardFace: Value(r['cardFace'] == null
+                ? null
+                : base64Decode(r['cardFace'] as String)),
           ));
     }
   }

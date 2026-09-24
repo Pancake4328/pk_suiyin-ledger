@@ -19,6 +19,7 @@ class AccountBrief {
     required this.color,
     required this.active,
     required this.note,
+    this.cardFace,
   });
 
   factory AccountBrief.fromAccount(Account account) => AccountBrief(
@@ -32,6 +33,7 @@ class AccountBrief {
         color: account.color,
         active: account.active,
         note: account.note,
+        cardFace: account.cardFace,
       );
 
   final int id;
@@ -44,6 +46,9 @@ class AccountBrief {
   final String? color;
   final bool active;
   final String? note;
+
+  /// 卡面图片字节（二十八期 F2）；null = 无卡面。
+  final Uint8List? cardFace;
 }
 
 class AccountsController extends Notifier<List<AccountBrief>> {
@@ -78,6 +83,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
     String? color,
     String? note,
     String? cardNo,
+    Uint8List? cardFace,
   }) async {
     final cardNoEnc = cardNo == null || cardNo.isEmpty
         ? null
@@ -93,6 +99,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
             color: Value(color),
             note: Value(note),
             cardNoEnc: Value(cardNoEnc),
+            cardFace: Value(cardFace),
             active: const Value(true),
           ),
         );
@@ -114,6 +121,8 @@ class AccountsController extends Notifier<List<AccountBrief>> {
     String? note,
     bool? active,
     String? cardNo,
+    Uint8List? cardFace,
+    bool clearCardFace = false,
   }) async {
     final account = await (_db.select(_db.accounts)
           ..where((t) => t.id.equals(id)))
@@ -150,6 +159,12 @@ class AccountsController extends Notifier<List<AccountBrief>> {
         note: note == null ? const Value.absent() : Value(note),
         active: active == null ? const Value.absent() : Value(active),
         cardNoEnc: cardNoEnc == null ? const Value.absent() : Value(cardNoEnc),
+        // 卡面：clearCardFace 优先（移除）；否则有新字节则写；否则不动。
+        cardFace: clearCardFace
+            ? const Value<Uint8List?>(null)
+            : (cardFace == null
+                ? const Value.absent()
+                : Value<Uint8List?>(cardFace)),
       );
       await (_db.update(_db.accounts)..where((t) => t.id.equals(id)))
           .write(companion);

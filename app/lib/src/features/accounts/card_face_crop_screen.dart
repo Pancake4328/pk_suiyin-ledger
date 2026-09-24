@@ -1,0 +1,287 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../../shared/app_theme.dart';
+import '../../shared/ui/app_scaffold.dart';
+import '../../shared/ui/app_toast.dart';
+import 'account_balance_card.dart' show bankCardAspectRatio;
+
+/// 裁剪输出上限高度（D9=A：1080×680，此处按高度 680、宽度 ≈ 680×1.586 ≈ 1078）。
+const int cardFaceOutputHeight = 680;
+
+/// 裁剪页解码时限制的最大宽度（大图先降采样再解码，防内存尖峰）。
+const int cardFaceDecodeWidthCap = 1440;
+
+/// 把 [source] 中「取景框可见区域」裁成 [outHeight] 高、银行卡比例的 PNG 字节。
+///
+/// 坐标换算：取景框（viewport）坐标 `[0,0,frameSize]` 经 [transform] 的**逆矩阵**
+/// 映射回图片像素坐标，得到源矩形 `srcRect`；因 [transform] 仅含等比缩放 + 平移，
+/// `srcRect` 与取景框保持同一比例（不拉伸、无变形）。再 `drawImageRect` 到固定
+/// 输出尺寸，**只取框内像素**（框外不参与）。
+Future<Uint8List> cropViewportToPng({
+  required ui.Image source,
+  required Size frameSize,
+  required Matrix4 transform,
+  int outHeight = cardFaceOutputHeight,
+}) async {
+  final inverse = Matrix4.inverted(transform);
+  final topLeft = MatrixUtils.transformPoint(inverse, Offset.zero);
+  final bottomRight = MatrixUtils.transformPoint(
+    inverse,
+    Offset(frameSize.width, frameSize.height),
+  );
+  final imageRect = Rect.fromLTWH(
+    0,
+    0,
+    source.width.toDouble(),
+    source.height.toDouble(),
+  );
+  final srcRect = _clampPreserveAspect(
+    Rect.fromPoints(topLeft, bottomRight),
+    imageRect,
+  );
+
+  final outWidth = (outHeight * bankCardAspectRatio).round();
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  canvas.drawImageRect(
+    source,
+    srcRect,
+    Rect.fromLTWH(0, 0, outWidth.toDouble(), outHeight.toDouble()),
+    Paint()..filterQuality = FilterQuality.high,
+  );
+  final picture = recorder.endRecording();
+  try {
+    final image = await picture.toImage(outWidth, outHeight);
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) throw StateError('裁剪编码失败');
+      return data.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
+/// 把 [r] 限制在 [bounds] 内，且保持银行卡比例（避免边缘出现透明/黑边、拉伸）。
+Rect _clampPreserveAspect(Rect r, Rect bounds) {
+  var w = r.width;
+  var h = r.height;
+  if (w / h > bankCardAspectRatio) {
+    w = h * bankCardAspectRatio;
+  } else {
+    h = w / bankCardAspectRatio;
+  }
+  if (w > bounds.width) {
+    w = bounds.width;
+    h = w / bankCardAspectRatio;
+  }
+  if (h > bounds.height) {
+    h = bounds.height;
+    w = h * bankCardAspectRatio;
+  }
+  final center = r.center;
+  var left = center.dx - w / 2;
+  var top = center.dy - h / 2;
+  left = left.clamp(bounds.left, bounds.right - w).toDouble();
+  top = top.clamp(bounds.top, bounds.bottom - h).toDouble();
+  return Rect.fromLTWH(left, top, w, h);
+}
+
+/// 卡面裁剪页（二十八期 F2）：固定**银行卡比例**取景框 + 图片**拖动 / 双指缩放**
+/// （本期不做旋转/翻转，D10=A），确认后返回**框内像素**的 PNG 字节；取消返回 null。
+class CardFaceCropScreen extends StatefulWidget {
+  const CardFaceCropScreen({
+    super.key,
+    required this.sourceBytes,
+    @visibleForTesting this.cropOverride,
+    @visibleForTesting this.decodedOverride,
+  });
+
+  final Uint8List sourceBytes;
+
+  /// 测试注入：替换真实裁剪实现（真实实现见 [cropViewportToPng]）。
+  final Future<Uint8List> Function(
+    ui.Image source,
+    Size frameSize,
+    Matrix4 transform,
+  )? cropOverride;
+
+  /// 测试注入：跳过解码直接使用已解码图片。
+  final ui.Image? decodedOverride;
+
+  @override
+  State<CardFaceCropScreen> createState() => _CardFaceCropScreenState();
+}
+
+class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
+  final TransformationController _tc = TransformationController();
+  ui.Image? _image;
+  Size _frameSize = Size.zero;
+  bool _ready = false;
+  bool _initialized = false;
+  bool _busy = false;
+  bool _ownsImage = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final injected = widget.decodedOverride;
+    if (injected != null) {
+      _image = injected;
+      _ownsImage = false;
+      _ready = true;
+    } else {
+      _decode();
+    }
+  }
+
+  @override
+  void dispose() {
+    _tc.dispose();
+    if (_ownsImage) _image?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _decode() async {
+    try {
+      final codec = await ui.instantiateImageCodec(
+        widget.sourceBytes,
+        targetWidth: cardFaceDecodeWidthCap,
+      );
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      if (!mounted) {
+        frame.image.dispose();
+        return;
+      }
+      setState(() {
+        _image = frame.image;
+        _ready = true;
+      });
+    } catch (e) {
+      if (mounted) {
+        showAppToast(context, '图片无法读取：$e');
+        Navigator.of(context).pop();
+      }
+    }
+  }
+
+  Widget _buildViewport() {
+    final image = _image!;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final frameW = constraints.maxWidth;
+        final frameH = frameW / bankCardAspectRatio;
+        _frameSize = Size(frameW, frameH);
+        final coverScale = math.max(
+          frameW / image.width,
+          frameH / image.height,
+        );
+        if (!_initialized) {
+          // 初始：等比缩放到「铺满取景框」并居中（post-frame 设置，避免 build 期通知）。
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _initialized) return;
+            final tx = frameW / 2 - coverScale * image.width / 2;
+            final ty = frameH / 2 - coverScale * image.height / 2;
+            _tc.value = Matrix4.identity()
+              ..translateByDouble(tx, ty, 0, 1)
+              ..scaleByDouble(coverScale, coverScale, 1, 1);
+            setState(() => _initialized = true);
+          });
+        }
+        return SizedBox(
+          width: frameW,
+          height: frameH,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: InteractiveViewer(
+              transformationController: _tc,
+              constrained: false,
+              minScale: _initialized ? coverScale : 0.01,
+              maxScale: coverScale * 8,
+              boundaryMargin: EdgeInsets.zero,
+              clipBehavior: Clip.hardEdge,
+              child: RawImage(
+                image: image,
+                width: image.width.toDouble(),
+                height: image.height.toDouble(),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _confirm() async {
+    if (!_ready || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final override = widget.cropOverride;
+      final bytes = override != null
+          ? await override(_image!, _frameSize, _tc.value)
+          : await cropViewportToPng(
+              source: _image!,
+              frameSize: _frameSize,
+              transform: _tc.value,
+            );
+      if (mounted) Navigator.of(context).pop(bytes);
+    } catch (e) {
+      if (mounted) showAppToast(context, '裁剪失败：$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppScaffold(
+      title: '裁剪卡面',
+      bottom: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              child: const Text('取消'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton(
+              onPressed: (_ready && !_busy) ? _confirm : null,
+              child: _busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('确认'),
+            ),
+          ),
+        ],
+      ),
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 8, bottom: 12),
+          child: Text(
+            '拖动 / 双指缩放，把要用的部分放进银行卡比例取景框',
+            style: TextStyle(color: AppTokens.textTertiary, fontSize: 12),
+          ),
+        ),
+        if (!_ready)
+          const AspectRatio(
+            aspectRatio: bankCardAspectRatio,
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else
+          _buildViewport(),
+      ],
+    );
+  }
+}
