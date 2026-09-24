@@ -89,8 +89,10 @@ void main() {
           expect(e.channel, isIn(allowed), reason: '$name 文件混入了 ${e.channel}');
           expect(datePattern.hasMatch(e.date), isTrue,
               reason: '${e.version} 日期格式应为 yyyy-MM-dd');
+          // 上限由 6 放宽到 24：用户要求「更新日志写全上一个版本到本版本的全部变化」
+          // （如正式版 1.5.2 对比 1.0.0），压缩到 6 条会丢失内容。下限仍保留 3。
           final total = e.added.length + e.fixed.length;
-          expect(total, inInclusiveRange(3, 6),
+          expect(total, inInclusiveRange(3, 24),
               reason: '${e.version}（${e.channel}）要点数 $total');
           for (final s in [...e.added, ...e.fixed]) {
             expect(s.trim(), isNotEmpty);
