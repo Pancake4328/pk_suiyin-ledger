@@ -41,6 +41,8 @@ class _RecurrenceManagementScreenState
   };
 
   bool _loading = true;
+  bool _generatingAll = false;
+  final Set<int> _generatingRules = {};
   List<RecurrenceRuleView> _rules = const [];
   final Map<int, List<Transaction>> _generated = {};
   final Set<int> _expanded = {};
@@ -88,9 +90,13 @@ class _RecurrenceManagementScreenState
   }
 
   /// 行内「立即生成」：只补到期未生成的期次（幂等不重复），并即时刷新。
+  /// 生成期间该规则按钮进入 loading 且禁止重复点击。
   Future<void> _generateOne(RecurrenceRuleView r) async {
+    final id = r.source.id;
+    if (_generatingRules.contains(id)) return;
+    setState(() => _generatingRules.add(id));
     try {
-      final outcome = await _service.generateForRule(r.source.id);
+      final outcome = await _service.generateForRule(id);
       if (outcome.disabled) {
         if (mounted) { showAppToast(context, '规则已停用，未生成'); }
         return;
@@ -107,34 +113,38 @@ class _RecurrenceManagementScreenState
       }
     } on StateError catch (e) {
       if (mounted) { showAppToast(context, e.message); }
+    } finally {
+      if (mounted) setState(() => _generatingRules.remove(id));
     }
   }
 
   /// 顶部「全部生成到期的规则」：对当前账本全部规则跑同一逻辑，给出摘要。
+  /// 生成期间按钮进入 loading 且禁止重复点击。
   Future<void> _generateAll() async {
-    final journalId =
-        ref.read(journalsControllerProvider.notifier).currentJournalId;
-    final BatchGenerateSummary summary;
+    if (_generatingAll) return;
+    setState(() => _generatingAll = true);
     try {
-      summary = await _service.generateAllDue(journalId: journalId);
+      final journalId =
+          ref.read(journalsControllerProvider.notifier).currentJournalId;
+      final summary = await _service.generateAllDue(journalId: journalId);
+      if (summary.created > 0) {
+        await _refresh();
+      }
+      if (!mounted) return;
+      final parts = <String>['共生成 ${summary.created} 条'];
+      if (summary.unchanged > 0) parts.add('${summary.unchanged} 条已最新');
+      if (summary.disabled > 0) parts.add('${summary.disabled} 条已停用');
+      if (summary.errors.isNotEmpty) parts.add('${summary.errors.length} 条失败');
+      var text = parts.join('，');
+      if (summary.errors.isNotEmpty) {
+        text += '：${summary.errors.join('；')}';
+      }
+      showAppToast(context, text);
     } on StateError catch (e) {
       if (mounted) { showAppToast(context, e.message); }
-      return;
+    } finally {
+      if (mounted) setState(() => _generatingAll = false);
     }
-    if (!mounted) return;
-    if (summary.created > 0) {
-      await _refresh();
-    }
-    if (!mounted) return;
-    final parts = <String>['共生成 ${summary.created} 条'];
-    if (summary.unchanged > 0) parts.add('${summary.unchanged} 条已最新');
-    if (summary.disabled > 0) parts.add('${summary.disabled} 条已停用');
-    if (summary.errors.isNotEmpty) parts.add('${summary.errors.length} 条失败');
-    var text = parts.join('，');
-    if (summary.errors.isNotEmpty) {
-      text += '：${summary.errors.join('；')}';
-    }
-    showAppToast(context, text);
   }
 
   String _freqLabel(String freq) => _freqLabels[freq] ?? freq;
@@ -186,9 +196,16 @@ class _RecurrenceManagementScreenState
             SizedBox(
               width: double.infinity,
               child: FilledButton.tonalIcon(
-                onPressed: _rules.isEmpty ? null : _generateAll,
-                icon: const Icon(Icons.playlist_play),
-                label: const Text('全部生成到期的规则'),
+                onPressed:
+                    (_rules.isEmpty || _generatingAll) ? null : _generateAll,
+                icon: _generatingAll
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.playlist_play),
+                label: Text(_generatingAll ? '生成中…' : '全部生成到期的规则'),
               ),
             ),
             const SizedBox(height: 10),
@@ -221,6 +238,7 @@ class _RecurrenceManagementScreenState
 
   Widget _ruleCard(RecurrenceRuleView r) {
     final t = r.source;
+    final generating = _generatingRules.contains(t.id);
     final cat = _categories[t.categoryId];
     final generated = _generated[t.id] ?? const <Transaction>[];
     final expanded = _expanded.contains(t.id);
@@ -286,9 +304,17 @@ class _RecurrenceManagementScreenState
           Row(
             children: [
               FilledButton.tonalIcon(
-                onPressed: r.rule.enabled ? () => _generateOne(r) : null,
-                icon: const Icon(Icons.play_arrow, size: 18),
-                label: const Text('立即生成'),
+                onPressed: (r.rule.enabled && !generating)
+                    ? () => _generateOne(r)
+                    : null,
+                icon: generating
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.play_arrow, size: 18),
+                label: Text(generating ? '生成中…' : '立即生成'),
               ),
               const SizedBox(width: 8),
               Expanded(

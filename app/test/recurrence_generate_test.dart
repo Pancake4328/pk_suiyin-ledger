@@ -236,6 +236,39 @@ void main() {
         0,
       );
     });
+
+    test('大批量：单次生成 1300 期不被 120 截断，余额一次性重算正确', () async {
+      final now = DateTime(2026, 3, 10, 8);
+      final source = await seedRule(
+        datetime: now.subtract(const Duration(days: 1300)),
+        rec: const Recurrence(freq: 'daily', day: 0, auto: true),
+      );
+
+      final outcome = await service.generateForRule(source.id, now: now);
+      expect(outcome.generated, 1300, reason: '不应再有 120 条上限');
+      expect(await allTx(), hasLength(1301));
+
+      // 再次调用幂等：不重复生成。
+      final again = await service.generateForRule(source.id, now: now);
+      expect(again.generated, 0);
+      expect(await allTx(), hasLength(1301));
+
+      // 余额 = 源 1 条 + 生成 1300 条，共 1301 笔支出 × 2000 分。
+      final account = await (db.select(db.accounts)
+            ..where((a) => a.id.equals(accountId)))
+          .getSingle();
+      expect(account.balance, -2602000);
+    });
+
+    test('启动生成：1000+ 期同样不被 120 截断（与手动共用实现）', () async {
+      final now = DateTime(2026, 3, 10, 8);
+      await seedRule(
+        datetime: now.subtract(const Duration(days: 1000)),
+        rec: const Recurrence(freq: 'daily', day: 0, auto: true),
+      );
+      expect(await service.generateDueOnLaunch(now: now), 1000);
+      expect(await allTx(), hasLength(1001));
+    });
   });
 
   group('全部规则生成（二十六期 F5）', () {
@@ -296,6 +329,41 @@ void main() {
             ..where((t) => t.journalId.equals(otherJournal)))
           .get();
       expect(others, hasLength(1));
+    });
+
+    test('摘要：created/unchanged/disabled/errors 统计正确', () async {
+      final now = DateTime(2026, 3, 10, 8);
+      // 到期 5 期
+      await seedRule(
+        datetime: DateTime(2026, 3, 5, 8),
+        rec: const Recurrence(freq: 'daily', day: 0, auto: true),
+      );
+      // 未到期 → unchanged
+      await seedRule(
+        datetime: DateTime(2026, 3, 10, 8),
+        rec: const Recurrence(freq: 'daily', day: 0, auto: true),
+        amount: 3000,
+      );
+      // 已停用 → disabled
+      await seedRule(
+        datetime: DateTime(2026, 3, 1, 8),
+        rec: const Recurrence(freq: 'daily', day: 0, enabled: false, auto: true),
+        amount: 4000,
+      );
+      // 分类缺失 → errors
+      await seedRule(
+        datetime: DateTime(2026, 3, 5, 8),
+        rec: const Recurrence(freq: 'daily', day: 0, auto: true),
+        categoryIdOverride: 999999,
+        amount: 5000,
+      );
+
+      final summary = await service.generateAllDue(now: now);
+      expect(summary.created, 5);
+      expect(summary.unchanged, 1);
+      expect(summary.disabled, 1);
+      expect(summary.errors, hasLength(1));
+      expect(summary.errors.single, contains('分类已删除'));
     });
   });
 
@@ -391,6 +459,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('分类已删除，无法生成'), findsOneWidget);
       expect(await allTx(), hasLength(1));
+    });
+
+    testWidgets('大批量生成：按钮 loading、连点不重复', (tester) async {
+      final now = DateTime.now();
+      await seedRule(
+        datetime: DateTime(now.year, now.month, now.day - 1300, 8),
+        rec: const Recurrence(freq: 'daily', day: 0, auto: true),
+      );
+      await pumpScreen(tester);
+
+      await tester.tap(find.text('立即生成'));
+      await tester.pump(); // 进入「生成中」帧
+
+      expect(find.text('生成中…'), findsWidgets, reason: '生成期间应显示 loading');
+      final loadingBtn = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('生成中…'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(loadingBtn.onPressed, isNull, reason: '生成期间按钮应禁用');
+
+      // 生成途中再次点击（此时按钮已禁用，且内部 guard 兜底）。
+      await tester.tap(find.text('生成中…'), warnIfMissed: false);
+
+      await tester.pumpAndSettle();
+      expect(find.textContaining('已生成 1300 条'), findsWidgets);
+      expect(await allTx(), hasLength(1301), reason: '连点不得产生重复流水');
     });
   });
 }
