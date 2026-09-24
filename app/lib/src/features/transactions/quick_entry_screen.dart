@@ -309,8 +309,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   }
 
   /// 该类型的顶级分类节点（已按 sort 排序，供 DFS 平铺使用）。
+  ///
+  /// 必须用 `ref.watch`：分类步在 build 中消费它，别处（如设置页）新增分类后
+  /// 需要本页自动重建，否则会一直停留在旧分类列表（需重进才可见）。
   List<CategoryNode> _treeOf(String type) {
-    final nodes = ref.read(categoriesControllerProvider);
+    final nodes = ref.watch(categoriesControllerProvider);
     return [
       for (final node in nodes)
         if (node.category.type == type) node,

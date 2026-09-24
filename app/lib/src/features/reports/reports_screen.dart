@@ -118,6 +118,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     _ensureJournalsLoaded();
+    // 订阅流水变更：新增/编辑/删除后图表需重算。
+    // `listen` 只清缓存、不会触发重建；必须再 `watch` 才会重建并重算（否则切回洞察页仍是旧图）。
+    ref.watch(transactionsControllerProvider);
     ref.listen(transactionsControllerProvider, (prev, next) {
       reportCache.clear();
     });
