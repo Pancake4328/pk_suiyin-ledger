@@ -362,4 +362,34 @@ void main() {
       expect(find.byType(BudgetTransactionsScreen), findsOneWidget);
     });
   });
+
+  group('洞察页响应式刷新（二十七期 F3）', () {
+    testWidgets('新增流水后总览即时刷新（无需切页/重进）', (tester) async {
+      await register();
+
+      tester.view.physicalSize = const Size(1000, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: ReportsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 初始无收支：总览「支出」不是 ¥1.00。
+      expect(find.text('¥1.00'), findsNothing);
+
+      // 模拟在记账页新增一笔 ¥1.00 支出。
+      final now = DateTime.now();
+      await addExpense(100, datetime: DateTime(now.year, now.month, 5, 12));
+      await tester.pumpAndSettle();
+
+      // 停留在洞察页，图表/总览应随流水变更即时重算。
+      expect(find.text('¥1.00'), findsWidgets);
+    });
+  });
 }
