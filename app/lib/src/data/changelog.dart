@@ -12,6 +12,17 @@ export 'release_note.dart';
 /// 全量更新日志（版本倒序；同版本按 alpha → beta → prod 排列）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
+    version: '1.5.3',
+    channel: 'alpha',
+    date: '2026-09-25',
+    added: <String>[
+      '编辑分类时可以选择父级分类：分类可在层级之间移动（同级 / 跨级 / 升到顶级均可），其全部子分类一并跟随',
+      '移动分类时自动校验并提示：类型必须一致、层级不超过三级、不能移到自己或自己的子分类之下',
+      '账户详情页的余额卡片改为真实的银行卡比例，账户名与余额等信息直接叠在卡面上',
+      '账户编辑里可导入图片作为卡面：选图后进入裁剪界面（可拖动缩放、固定银行卡比例），确认后才应用；也可移除卡面恢复默认',
+    ],
+  ),
+  ReleaseNote(
     version: '1.5.2',
     channel: 'alpha',
     date: '2026-09-24',
