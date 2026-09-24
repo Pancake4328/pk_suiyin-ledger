@@ -75,6 +75,7 @@ Future<File> renderToPng(
   String outPath, {
   Size size = const Size(480, 320),
   double dpr = 1.0,
+  Future<void> Function()? afterPump,
 }) async {
   await loadChineseFont();
   await loadLatinFont();
@@ -101,6 +102,9 @@ Future<File> renderToPng(
       ),
     );
     await tester.pumpAndSettle();
+
+    // 可选：首帧后允许测试预加载资源（如内存图片）再截图。
+    if (afterPump != null) await afterPump();
 
     final boundary = boundaryKey.currentContext!.findRenderObject()!
         as RenderRepaintBoundary;
