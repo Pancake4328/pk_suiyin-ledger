@@ -12,6 +12,20 @@ export 'release_note.dart';
 /// 全量更新日志（版本倒序；同版本按 alpha → beta → prod 排列）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
+    version: '1.5.2',
+    channel: 'alpha',
+    date: '2026-09-24',
+    added: <String>[
+      '记一笔时可选择「设为周期记账」并设置周期：该笔照常保存，规则从下一期开始自动生成',
+    ],
+    fixed: <String>[
+      '周期生成不再受 120 条上限限制、速度更快，生成期间按钮显示加载中且不会重复触发',
+      '提示条改为返回或切换页面即消失，有新提示立即替换旧的，不再排队堆积',
+      '多处页面数据实时刷新：例如在别处新增分类后，回到记一笔即可直接看到新分类',
+      '洞察页预算改为一张整体大卡片（含「预算设置」入口，子卡片更紧凑）',
+    ],
+  ),
+  ReleaseNote(
     version: '1.5.1',
     channel: 'alpha',
     date: '2026-09-23',
