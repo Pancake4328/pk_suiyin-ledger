@@ -31,7 +31,6 @@ import 'monthly_overview_card.dart';
 import 'trend_chart.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/section_card.dart';
-import '../../shared/ui/soft_button.dart';
 
 /// 简易报表页：当前只展示月度收支总览卡片，后续 M2.2-M2.6 逐步加卡片。
 class ReportsScreen extends ConsumerStatefulWidget {
@@ -42,6 +41,9 @@ class ReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
+  /// 预算大卡片内各子卡之间的紧凑间距（原为各自 SectionCard 的 14 边距）。
+  static const double _budgetTileGap = 6;
+
   bool _journalsLoaded = false;
   DateTime _month = DateTime.now();
   String _granularity = 'month'; // week / month / year / custom
@@ -382,27 +384,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           const SizedBox(height: 8),
           if (_granularity == 'month') BudgetVsActualChart(journalId: journalId),
           const SizedBox(height: 8),
-          // 预算进度（并入：原主页「本月预算」区）
+          // 预算进度（二十七期 F5：整体为一张大卡片，设置入口在卡片标题右侧）
           ..._buildBudgetSection(context),
-          
-          const SizedBox(height: 8),
-          SoftButton(
-            label: '预算设置',
-            icon: Icons.tune,
-            variant: SoftButtonVariant.secondary,
-            expand: true,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const BudgetsManagementScreen(),
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  /// 预算卡片区（空态含去设置页引导）。
+  /// 预算区（二十七期 F5）：**一张大卡片**承载全部预算子卡与「预算设置」入口，
+  /// 与上方「一级分类统计」同款 [SectionCard] 形态，视觉成组。
   ///
   /// 展示顺序（二十五期 F3）：复用 [BudgetsController.orderedForDisplay]，
   /// 与预算管理页/主页同一口径——有总预算则其固定第一，无总预算直接按 sort 列出分类预算。
@@ -410,47 +400,70 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   /// 消耗口径（二十五期 F1）：逐条按各自覆盖分类及其全部后代、各自周期汇总，
   /// 复用 [BudgetsController.spentThisPeriod]；整体预算（无分类）仍为该周期全部支出。
   ///
-  /// 卡片化（二十六期 F3）：每条预算用 [BudgetCard]（复用 shared/ui 卡片）承载，
-  /// 点击进入「预算流水」页。
+  /// 钻取（二十六期 F3）：子卡 [BudgetCard.embedded]，点击进入「预算流水」页。
   List<Widget> _buildBudgetSection(BuildContext context) {
     // 先排序（总预算置首、分类按 sort/id），此处无截断，全部展示。
     final budgets = BudgetsController.orderedForDisplay(
       ref.watch(budgetsControllerProvider),
     );
+    final settings = TextButton.icon(
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const BudgetsManagementScreen(),
+        ),
+      ),
+      icon: const Icon(Icons.tune, size: 18),
+      label: const Text('预算设置'),
+    );
     if (budgets.isEmpty) {
-      return const [
+      return [
         SectionCard(
-          child: Text('暂无预算，可在设置/洞察右上导入后前往预算设置创建'),
+          title: '预算',
+          action: settings,
+          child: const Text('暂无预算，可点右上「预算设置」创建'),
         ),
       ];
     }
     final db = ref.read(databaseProvider);
     return [
-      for (final b in budgets)
-        FutureBuilder<int>(
-          future: BudgetsController.spentThisPeriod(
-            db,
-            journalId: b.journalId,
-            categoryIds: b.categoryIds,
-            period: b.period,
-            periodStart: b.periodStart,
-          ),
-          builder: (context, snapshot) {
-            final spent = snapshot.data ?? 0;
-            return BudgetCard(
-              budget: b,
-              spent: spent,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => BudgetTransactionsScreen(
+      SectionCard(
+        title: '预算',
+        action: settings,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < budgets.length; i++) ...[
+              if (i > 0) const SizedBox(height: _budgetTileGap),
+              FutureBuilder<int>(
+                future: BudgetsController.spentThisPeriod(
+                  db,
+                  journalId: budgets[i].journalId,
+                  categoryIds: budgets[i].categoryIds,
+                  period: budgets[i].period,
+                  periodStart: budgets[i].periodStart,
+                ),
+                builder: (context, snapshot) {
+                  final b = budgets[i];
+                  final spent = snapshot.data ?? 0;
+                  return BudgetCard(
                     budget: b,
                     spent: spent,
-                  ),
-                ),
+                    embedded: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => BudgetTransactionsScreen(
+                          budget: b,
+                          spent: spent,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
-            );
-          },
+            ],
+          ],
         ),
+      ),
     ];
   }
 

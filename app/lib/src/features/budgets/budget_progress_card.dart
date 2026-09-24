@@ -7,39 +7,58 @@ import 'budgets_controller.dart';
 /// 预算卡片：与全站一致的卡片外观（复用 [SectionCard]），内嵌预算进度内容。
 ///
 /// [onTap] 非空时显示右侧箭头并整卡可点（洞察页 → 预算流水页）。
+/// [embedded] 为 true 时不再自带 [SectionCard]，改为「内嵌浅色小卡」形态，
+/// 供洞察页预算区放入一张大卡片内（子卡更紧凑、视觉成组）。
 class BudgetCard extends StatelessWidget {
   const BudgetCard({
     super.key,
     required this.budget,
     required this.spent,
     this.onTap,
+    this.embedded = false,
   });
 
   final BudgetBrief budget;
   final int spent;
   final VoidCallback? onTap;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
+    final row = Row(
+      children: [
+        Expanded(
+          child: BudgetProgressCard(budget: budget, spent: spent),
+        ),
+        if (onTap != null) ...[
+          const SizedBox(width: 4),
+          const Icon(
+            Icons.chevron_right,
+            size: 18,
+            color: AppTokens.textTertiary,
+          ),
+        ],
+      ],
+    );
+    if (embedded) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+          decoration: BoxDecoration(
+            color: AppTokens.surfaceSunk,
+            borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+          ),
+          child: row,
+        ),
+      );
+    }
     return SectionCard(
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppTokens.radiusCard),
-        child: Row(
-          children: [
-            Expanded(
-              child: BudgetProgressCard(budget: budget, spent: spent),
-            ),
-            if (onTap != null) ...[
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: AppTokens.textTertiary,
-              ),
-            ],
-          ],
-        ),
+        child: row,
       ),
     );
   }
