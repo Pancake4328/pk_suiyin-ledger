@@ -27,6 +27,9 @@ import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
 import 'attachment_store.dart';
+import 'recurrence.dart';
+import 'recurrence_editor.dart';
+import 'recurrence_service.dart';
 import 'transactions_providers.dart';
 
 const _boxedOutlineBorder = OutlineInputBorder(
@@ -75,6 +78,10 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
   final _pendingAttachments = <AttachmentData>[];
   AttachmentStore? _attachmentStore;
   bool _picking = false;
+
+  /// 「设为周期记账」开关与已选周期（关闭/未选时为 null → 零影响）。
+  bool _recurEnabled = false;
+  RecurrenceDraft? _recurrence;
 
   /// 向导步骤：0=类型选择，1=分类选择，2=填单保存。
   int _step = 0;
@@ -137,6 +144,32 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     _selectedTagIds.clear();
     _selectedDate = DateTime.now();
     _pendingAttachments.clear();
+    _recurEnabled = false;
+    _recurrence = null;
+  }
+
+  /// 打开共享周期编辑器（与设置页同一实现/校验）；返回后仅更新本地草稿。
+  Future<void> _editRecurrence() async {
+    final draft = await showRecurrenceEditor(
+      context,
+      title: '周期设置',
+      freq: _recurrence?.freq ?? 'monthly',
+      day: _recurrence?.day ?? _selectedDate.day,
+      auto: _recurrence?.auto ?? true,
+      confirmLabel: '确定',
+    );
+    if (draft == null || !mounted) return;
+    setState(() => _recurrence = draft);
+  }
+
+  /// 当前周期的「下一期」日期：由所选日期按规则推算（本笔不算已生成）。
+  DateTime? get _recurrenceNextDate {
+    final r = _recurrence;
+    if (r == null) return null;
+    return RecurrenceService.nextDate(
+      Recurrence(freq: r.freq, day: r.day, auto: r.auto),
+      _selectedDate,
+    );
   }
 
   Future<void> _submit() async {
@@ -188,6 +221,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     }
     final accountId = _accountId;
     if (accountId == null) return;
+    final recurrence = _recurrence;
+    if (_recurEnabled && recurrence == null) {
+      showAppToast(context, '请先设置周期');
+      return;
+    }
     setState(() => _submitting = true);
     try {
       final tx = await ref
@@ -202,6 +240,18 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             note: _noteCtrl.text.trim(),
             tagIds: _selectedTagIds.isEmpty ? null : _selectedTagIds.toList(),
           );
+      // 该笔本身成为「源规则」：从下一期开始生成（不会把本笔当作已生成的第一期）。
+      // 复用设置页同一创建路径 RecurrenceService.setRecurrence。
+      if (_recurEnabled && recurrence != null) {
+        await RecurrenceService(ref.read(databaseProvider)).setRecurrence(
+          tx.id,
+          Recurrence(
+            freq: recurrence.freq,
+            day: recurrence.day,
+            auto: recurrence.auto,
+          ),
+        );
+      }
       for (final att in _pendingAttachments) {
         await _attachmentStore!.attachToTx(att.id, tx.id);
       }
@@ -807,6 +857,53 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               ),
             ],
           ),
+          // 「设为周期记账」：转账为双行流水，规则表既有约束不支持（与详情页一致），故不提供。
+          if (!isTransfer) ...[
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('设为周期记账'),
+              subtitle: const Text('保存后按周期自动生成下一期，本笔不计入已生成'),
+              value: _recurEnabled,
+              onChanged: (v) => setState(() {
+                _recurEnabled = v;
+                if (!v) _recurrence = null;
+              }),
+            ),
+            if (_recurEnabled) ...[
+              InkWell(
+                onTap: _editRecurrence,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: '周期',
+                    border: _boxedOutlineBorder,
+                    enabledBorder: _boxedOutlineBorder,
+                  ),
+                  child: Text(
+                    _recurrence == null
+                        ? '未设置（点此选择）'
+                        : RecurrenceFreq.summary(
+                            _recurrence!.freq,
+                            _recurrence!.day,
+                          ),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+              ),
+              if (_recurrenceNextDate != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 2),
+                  child: Text(
+                    '下次生成：'
+                    '${DateFormat('yyyy-MM-dd').format(_recurrenceNextDate!)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTokens.textTertiary,
+                    ),
+                  ),
+                ),
+            ],
+          ],
           const SizedBox(height: 16),
           if (isTransfer) ...[
             _buildAccountPicker(
