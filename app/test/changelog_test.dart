@@ -62,10 +62,10 @@ void main() {
           isTrue);
       expect(keysOf(alpha.kChangelog).containsAll(keysOf(beta.kChangelog)),
           isTrue);
-      // beta 相对 prod 多出的正是两条 beta 记录。
+      // beta 相对 prod 多出的正是各期 beta 记录（1.5.2 起同时发 beta + prod）。
       expect(
         keysOf(beta.kChangelog).difference(keysOf(prod.kChangelog)),
-        {'1.0.0#beta', '1.4.0#beta'},
+        {'1.0.0#beta', '1.4.0#beta', '1.5.2#beta'},
       );
     });
   });
@@ -106,7 +106,8 @@ void main() {
       });
     }
 
-    test('版本覆盖：alpha 含 v1.0.0 起各期；beta 含两期 beta；prod 仅 1.0.0', () {
+    test('版本覆盖：alpha 含 v1.0.0 起各期；beta 含各期 beta；prod 含 1.0.0 与 1.5.2',
+        () {
       final alphaVersions = alpha.kChangelog.map((e) => e.version).toSet();
       for (final v in [
         '1.0.0',
@@ -123,7 +124,7 @@ void main() {
       expect(beta.kChangelog.where((e) => e.version == '1.4.0').length, 1);
       expect(beta.kChangelog.where((e) => e.version == '1.0.0').length, 2,
           reason: '1.0.0 含 beta + prod 两条');
-      expect(prod.kChangelog.map((e) => e.version).toSet(), {'1.0.0'});
+      expect(prod.kChangelog.map((e) => e.version).toSet(), {'1.0.0', '1.5.2'});
     });
 
     test('v1.0.0 为正式版且为最早版本（prod 与 alpha 文件末条）', () {
