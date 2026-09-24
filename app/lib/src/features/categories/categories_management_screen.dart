@@ -5,6 +5,7 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 import '../../data/database.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_depth.dart';
+import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/empty_state.dart';
@@ -13,6 +14,7 @@ import '../../shared/ui/soft_list_tile.dart';
 import '../journals/journals_providers.dart';
 import 'categories_controller.dart';
 import 'categories_providers.dart';
+import 'category_parent_picker_screen.dart';
 
 /// 分类管理页：两级分类树（顶级/子级），新建（顶级/子级）、编辑（名称/图标）、删除（子级自动上移）。
 ///
@@ -354,6 +356,9 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
   late final TextEditingController _nameCtrl;
   String? _pickedIcon;
   late String _type;
+
+  /// 当前选定的父分类 id；`null` = 无（顶级分类）。
+  int? _parentId;
   bool _submitting = false;
 
   @override
@@ -366,12 +371,29 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
       category: widget.category,
       initialType: widget.initialType,
     );
+    // 编辑 → 原父级；长按新建子分类 → 预置父级；普通新建 → 顶级。
+    _parentId = widget.category?.parentId ?? widget.parent?.id;
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     super.dispose();
+  }
+
+  /// 打开平铺全层级父级选择页（只列同类型 + 「无（顶级分类）」）。
+  Future<void> _pickParent() async {
+    final result = await Navigator.of(context).push<ParentSelection>(
+      MaterialPageRoute(
+        builder: (_) => CategoryParentPickerScreen(
+          type: _type,
+          selectedId: _parentId,
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => _parentId = result.parentId);
+    }
   }
 
   Future<void> _submit() async {
@@ -393,10 +415,22 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
           name: _nameCtrl.text.trim(),
           icon: _pickedIcon,
         );
+        if (_parentId != widget.category!.parentId) {
+          await widget.controller.moveToParent(widget.category!.id, _parentId);
+        }
       } else {
+        // 新建时先按实际深度校验所选父级（第 3 级下不可再建）。
+        final parentId = _parentId;
+        final canAdd = parentId == null ||
+            await widget.controller.canAddChildTo(parentId);
+        if (!mounted) return;
+        if (!canAdd) {
+          showAppToast(context, maxCategoryDepthMessage);
+          return;
+        }
         await widget.controller.create(
           journalId: journalId,
-          parentId: widget.parent?.id,
+          parentId: _parentId,
           name: _nameCtrl.text.trim(),
           icon: _pickedIcon ?? 'material:category',
           type: _type,
@@ -413,8 +447,32 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
     }
   }
 
+  /// 「父级分类」选择行：显示当前父级完整路径名或「无（顶级分类）」。
+  Widget _buildParentField(String parentLabel) {
+    return InkWell(
+      onTap: _submitting ? null : _pickParent,
+      borderRadius: BorderRadius.circular(10),
+      child: InputDecorator(
+        decoration: const InputDecoration(
+          labelText: '父级分类',
+          suffixIcon: Icon(Icons.chevron_right, size: 20),
+        ),
+        child: Text(
+          parentLabel,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final pathNames =
+        buildCategoryPathNames(ref.watch(categoriesControllerProvider));
+    final parentLabel = _parentId == null
+        ? '无（顶级分类）'
+        : (categoryPathNameOf(pathNames, _parentId) ?? '未知分类');
     return AlertDialog(
       title: Text(_isEdit ? '编辑分类' : '新建分类'),
       content: Form(
@@ -433,21 +491,20 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
                 fallback: AppIcons.fallbackCategory,
                 onChanged: (v) => setState(() => _pickedIcon = v),
               ),
+              const SizedBox(height: 16),
+              _buildParentField(parentLabel),
               if (!_isEdit && widget.parent == null) ...[
                 const SizedBox(height: 16),
                 PillTabs(
                   items: const ['支出', '收入'],
                   selectedIndex: _type == 'expense' ? 0 : 1,
-                  onChanged: (i) => setState(
-                      () => _type = i == 0 ? 'expense' : 'income'),
+                  onChanged: (i) => setState(() {
+                    _type = i == 0 ? 'expense' : 'income';
+                    // 类型一变，已选父级可能异类型，清空重选。
+                    _parentId = null;
+                  }),
                 ),
               ],
-              if (widget.parent != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text('父分类：${widget.parent!.name}',
-                      style: const TextStyle(color: Colors.grey)),
-                ),
             ],
           ),
         ),

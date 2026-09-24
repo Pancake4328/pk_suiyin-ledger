@@ -77,6 +77,7 @@ class CategoryPickerGrid extends StatelessWidget {
     required this.selectedId,
     required this.onPick,
     this.onLongPress,
+    this.leadingTileBuilder,
     this.newTileBuilder,
   });
 
@@ -84,6 +85,9 @@ class CategoryPickerGrid extends StatelessWidget {
   final int? selectedId;
   final ValueChanged<FlatCategoryItem> onPick;
   final ValueChanged<FlatCategoryItem>? onLongPress;
+
+  /// 开头附加格子（如选父级时的「无（顶级分类）」），宽度与分类格子一致。
+  final Widget Function(double tileWidth)? leadingTileBuilder;
 
   /// 末尾附加格子（如「新建分类」），宽度与分类格子一致。
   final Widget Function(double tileWidth)? newTileBuilder;
@@ -100,6 +104,7 @@ class CategoryPickerGrid extends StatelessWidget {
           spacing: spacing,
           runSpacing: spacing,
           children: [
+            if (leadingTileBuilder != null) leadingTileBuilder!(tileWidth),
             for (final item in items)
               SizedBox(
                 width: tileWidth,
