@@ -39,6 +39,9 @@ class Accounts extends Table {
   BoolColumn get active => boolean().withDefault(const Constant(true))();
   TextColumn get note => text().nullable()();
   TextColumn get cardNoEnc => text().nullable()();
+
+  /// 银行卡卡面（二十八期 F2）：裁剪后的图片字节（PNG）。null = 无卡面（默认样式）。
+  BlobColumn get cardFace => blob().nullable()();
 }
 
 class Categories extends Table {

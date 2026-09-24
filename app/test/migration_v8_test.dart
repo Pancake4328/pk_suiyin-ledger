@@ -9,7 +9,10 @@ import 'package:suiyin_ledger/src/data/database.dart';
 /// 二十五期 F2：Budgets.sort 列 schema v8 迁移。
 ///
 /// 预置 v7 结构的 budgets 表（无 sort 列）+ 两行数据，user_version=7，
-/// 打开 AppDatabase 后验证：自动升级到 v8、按 id 回填 sort、重开幂等。
+/// 打开 AppDatabase 后验证：自动升级（当前 schema 为 v9）、按 id 回填 sort、重开幂等。
+///
+/// 注：二十八期 F2 把 schema 升到 v9（accounts.card_face），故本用例的期望
+/// user_version 同步为 9，并补 accounts 表以走通 v8→v9 加列迁移。
 void main() {
   late Directory dir;
   late File file;
@@ -49,10 +52,27 @@ CREATE TABLE transactions (
   balance_after INTEGER
 );''';
 
-  test('v7 → v8：新增 sort 列并按 id 回填，user_version 升到 8', () async {
+  /// v8 结构 accounts（无 card_face），供 v8→v9 加列迁移执行。
+  String accountsV8Ddl() => '''
+CREATE TABLE accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  journal_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  initial_balance INTEGER NOT NULL DEFAULT 0,
+  balance INTEGER NOT NULL DEFAULT 0,
+  icon TEXT NOT NULL DEFAULT '💳',
+  color TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  note TEXT,
+  card_no_enc TEXT
+);''';
+
+  test('v7 → 当前：新增 sort 列并按 id 回填，user_version 升到 9', () async {
     final db = AppDatabase.forTestingWith(NativeDatabase(file, setup: (raw) {
       raw.execute(budgetsV7Ddl());
       raw.execute(transactionsDdl());
+      raw.execute(accountsV8Ddl());
       raw.execute(
           "INSERT INTO budgets (id, journal_id, category_id, period, amount, recurring, period_start) VALUES (7, 1, 100, 'month', 5000, 1, 0);");
       raw.execute(
@@ -67,16 +87,17 @@ CREATE TABLE transactions (
     expect(rows.map((r) => r.id).toList(), [3, 7]);
     // 旧数据按 id 回填 sort，顺序不变。
     expect(rows.map((r) => r.sort).toList(), [3, 7]);
-    expect(await userVersion(db), 8);
+    expect(await userVersion(db), 9);
 
     await db.close();
   });
 
   test('迁移幂等：已升级库重开不重复执行迁移、数据完整', () async {
-    // 第一次打开：执行 v7 → v8 迁移。
+    // 第一次打开：执行 v7 → 当前迁移。
     final first = AppDatabase.forTestingWith(NativeDatabase(file, setup: (raw) {
       raw.execute(budgetsV7Ddl());
       raw.execute(transactionsDdl());
+      raw.execute(accountsV8Ddl());
       raw.execute(
           "INSERT INTO budgets (id, journal_id, category_id, period, amount, recurring, period_start) VALUES (5, 1, 100, 'month', 5000, 1, 0);");
       raw.execute('PRAGMA user_version = 7;');
@@ -84,12 +105,12 @@ CREATE TABLE transactions (
     expect((await first.select(first.budgets).getSingle()).sort, 5);
     await first.close();
 
-    // 第二次打开：user_version 已是 8，迁移被 `from < 8` 守卫跳过，不报重复加列。
+    // 第二次打开：user_version 已是 9，迁移被 `from < 9` 守卫跳过，不报重复加列。
     final second = AppDatabase.forTestingWith(NativeDatabase(file));
     final row = await second.select(second.budgets).getSingle();
     expect(row.id, 5);
     expect(row.sort, 5);
-    expect(await userVersion(second), 8);
+    expect(await userVersion(second), 9);
     await second.close();
   });
 }

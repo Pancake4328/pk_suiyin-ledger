@@ -248,6 +248,8 @@ class ExportService {
         'active': a.active,
         'note': a.note,
         'cardNoEnc': a.cardNoEnc,
+        // 二十八期 F2：卡面图片以 base64 随备份走（null = 无卡面）。
+        'cardFace': a.cardFace == null ? null : base64Encode(a.cardFace!),
       };
 
   Map<String, dynamic> _categoryToJson(Category c) => {

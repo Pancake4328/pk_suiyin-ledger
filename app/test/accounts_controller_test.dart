@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -205,6 +206,50 @@ void main() {
             ..where((t) => t.journalId.equals(journalId)))
           .get();
       expect(rows, isEmpty);
+    });
+  });
+
+  group('账户卡面（二十八期 F2）', () {
+    test('create 带 cardFace → 落库且 AccountBrief 读出', () async {
+      await register();
+      final face = Uint8List.fromList([1, 2, 3, 4, 5]);
+
+      final account = await accounts.create(
+        journalId: journalId,
+        name: '卡面账户',
+        type: 'savings',
+        cardFace: face,
+      );
+
+      final row = await (db.select(db.accounts)
+            ..where((t) => t.id.equals(account.id)))
+          .getSingle();
+      expect(row.cardFace, face);
+      expect(accounts.state.firstWhere((a) => a.id == account.id).cardFace, face);
+    });
+
+    test('update 换卡面 / 移除卡面 / 不传则保持原值', () async {
+      await register();
+      final faceA = Uint8List.fromList([10, 20, 30]);
+      final faceB = Uint8List.fromList([40, 50, 60]);
+      final a = await accounts.create(
+          journalId: journalId, name: 'A', type: 'cash', cardFace: faceA);
+
+      // 不传 cardFace（且 clear=false）：保持原值。
+      await accounts.update(a.id, name: 'A2');
+      expect((accounts.state.firstWhere((x) => x.id == a.id)).cardFace,
+          faceA);
+
+      // 换新卡面。
+      await accounts.update(a.id, cardFace: faceB);
+      expect((accounts.state.firstWhere((x) => x.id == a.id)).cardFace,
+          faceB);
+
+      // 移除卡面。
+      await accounts.update(a.id, clearCardFace: true);
+      expect(
+          (accounts.state.firstWhere((x) => x.id == a.id)).cardFace,
+          isNull);
     });
   });
 }
