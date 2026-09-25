@@ -22,9 +22,10 @@ String dayGroupTotalText(Iterable<({String type, int amount})> txs) {
 
 /// 按天分组的日头（账单页 / 账户二级页 / 分类流水页 / 预算流水页共用）。
 ///
-/// 二十九期 F1（I7/D9）：原为满宽「日期靠左 + 合计靠右」，留白过大；
-/// 现收窄为**内容自适应的居中窄条**，日期与当日合计在条内居中，
-/// 字号（titleSmall / 12）与文本色沿用原口径不变。
+/// 三十期 F2（I5/D3）：二十九期把它做成了「内容居中的窄药丸条」，把日期与
+/// 金额整体挪到了屏幕**水平居中** —— 用户澄清这是理解错了。现恢复为：
+/// **横向铺满整行**，日期靠左、合计靠右（与更早版本一致），两行文字在行内
+/// **上下居中**；字号（titleSmall / 12）与文本色沿用原口径不变。
 class DayGroupHeader extends StatelessWidget {
   const DayGroupHeader({
     super.key,
@@ -41,29 +42,22 @@ class DayGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 4),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-          decoration: BoxDecoration(
-            color: AppTokens.surfaceSunk,
-            borderRadius: BorderRadius.circular(999),
+      // 三十期 F2（I5/D4）：压缩隔断自身上下留白（10/4 → 6/2），缩短
+      // 与前后两条流水之间的纵向距离；日期与合计在行内上下居中。
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(day, style: Theme.of(context).textTheme.titleSmall),
+          const Spacer(),
+          Text(
+            totalText,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppTokens.textTertiary,
+            ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(day, style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(width: 12),
-              Text(
-                totalText,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTokens.textTertiary,
-                ),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
