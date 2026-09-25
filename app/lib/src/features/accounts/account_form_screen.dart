@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
-import '../../data/database.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
@@ -22,6 +21,7 @@ import 'account_balance_card.dart'
         darkFaceLuminanceThreshold,
         faceMaskGradient,
         suggestedFaceMaskOpacity;
+import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 import 'card_face_crop_screen.dart'
     show
@@ -55,14 +55,19 @@ String _defaultIconForType(String type) =>
 class AccountFormScreen extends ConsumerStatefulWidget {
   const AccountFormScreen({
     super.key,
-    this.account,
+    this.accountId,
     @visibleForTesting this.pickCardFaceBytes,
     @visibleForTesting this.cropCardFace,
     @visibleForTesting this.cropCardFaceStrip,
   });
 
   /// 为空表示新建；非空表示编辑该账户。
-  final Account? account;
+  ///
+  /// 三十期 F4（I3/D9=B）：编辑时**只收 accountId**，进页后按 id 从
+  /// [accountsControllerProvider] 取**全量**账户（含 `cardFace` /
+  /// `cardFaceOpacity` / `cardFaceStrip`）。此前各入口手写
+  /// `AccountBrief → Account` 映射分别漏字段，导致保存时卡面/横条被清空。
+  final int? accountId;
 
   /// 测试注入：选图（真实实现用 `image_picker`）。
   final Future<Uint8List?> Function()? pickCardFaceBytes;
@@ -104,12 +109,28 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   bool _iconTouched = false;
   bool _submitting = false;
 
-  bool get _isEdit => widget.account != null;
+  /// 本次是否改动过卡面/横条（选新图、移除）——未触碰则保存时整组不写。
+  bool _faceTouched = false;
+
+  /// 本次是否改动过遮罩不透明度（拖动滑块）——未触碰则保存时不写。
+  bool _opacityTouched = false;
+
+  bool get _isEdit => widget.accountId != null;
+
+  /// 按 [AccountFormScreen.accountId] 从账户状态取全量账户（避免手写映射漏字段）。
+  AccountBrief? _findAccount() {
+    final id = widget.accountId;
+    if (id == null) return null;
+    for (final a in ref.read(accountsControllerProvider)) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
 
   @override
   void initState() {
     super.initState();
-    final account = widget.account;
+    final account = _findAccount();
     _nameCtrl = TextEditingController(text: account?.name ?? '')
       ..addListener(_onNameChanged);
     _balanceCtrl = TextEditingController(
@@ -272,6 +293,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       _cardFaceStrip = strip; // 未裁横条则为 null（保持默认底色）
       _maskOpacity = null; // 新卡面：回到按亮度建议
       _faceLuminance = null;
+      _faceTouched = true;
     });
     _recomputeLuminance();
     if (mounted) showAppToast(context, '已选择卡面，保存后生效');
@@ -285,20 +307,25 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final initialBalance = _parseYuanToFen(_balanceCtrl.text) ?? 0;
     final faceOpacity = _cardFace == null ? null : _effectiveMaskOpacity;
     final faceStrip = _cardFace == null ? null : _cardFaceStrip;
+    // 三十期 F4 / D9=B：字段级「未触碰不写」——只把本次确实改过的卡面相关
+    // 字段提交给控制器，避免只调遮罩时误清空卡面/横条。
+    final faceTouched = _faceTouched;
+    final opacityTouched = _faceTouched || _opacityTouched;
     setState(() => _submitting = true);
     try {
       if (_isEdit) {
         await notifier.update(
-          widget.account!.id,
+          widget.accountId!,
           name: name,
           type: _type,
           icon: _icon,
           initialBalance: initialBalance,
           note: note,
-          cardFace: _cardFace,
-          cardFaceOpacity: faceOpacity,
+          cardFace: faceTouched ? _cardFace : null,
+          cardFaceOpacity: opacityTouched ? faceOpacity : null,
           cardFaceStrip: faceStrip,
-          clearCardFace: _cardFace == null,
+          writeCardFaceStrip: faceTouched,
+          clearCardFace: faceTouched && _cardFace == null,
         );
       } else {
         final journalId =
@@ -400,7 +427,10 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   max: 100,
                   onChanged: _submitting
                       ? null
-                      : (v) => setState(() => _maskOpacity = v.round()),
+                      : (v) => setState(() {
+                            _maskOpacity = v.round();
+                            _opacityTouched = true;
+                          }),
                 ),
               ),
               SizedBox(
@@ -427,6 +457,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                           _cardFaceStrip = null;
                           _maskOpacity = null;
                           _faceLuminance = null;
+                          _faceTouched = true;
                         }),
                 icon: const Icon(Icons.delete_outline, size: 18),
                 label: const Text('移除卡面图片'),
