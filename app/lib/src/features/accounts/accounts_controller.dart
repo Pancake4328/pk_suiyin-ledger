@@ -139,6 +139,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
     int? cardFaceOpacity,
     Uint8List? cardFaceStrip,
     bool clearCardFace = false,
+    bool writeCardFaceStrip = false,
   }) async {
     final account = await (_db.select(_db.accounts)
           ..where((t) => t.id.equals(id)))
@@ -175,7 +176,9 @@ class AccountsController extends Notifier<List<AccountBrief>> {
         note: note == null ? const Value.absent() : Value(note),
         active: active == null ? const Value.absent() : Value(active),
         cardNoEnc: cardNoEnc == null ? const Value.absent() : Value(cardNoEnc),
-        // 卡面：clearCardFace 优先（移除）；否则有新字节则写；否则不动。
+        // 卡面 / 遮罩 / 横条三个字段**各自独立**判定（三十期 F4 / D9=B）：
+        // 本次改动涉及哪个字段就写哪个，其余一律 `Value.absent()`（不改动）；
+        // 废掉旧的「cardFace 非空就连带写横条」耦合，避免只调遮罩时把横条清空。
         cardFace: clearCardFace
             ? const Value<Uint8List?>(null)
             : (cardFace == null
@@ -185,12 +188,13 @@ class AccountsController extends Notifier<List<AccountBrief>> {
         cardFaceOpacity: cardFaceOpacity == null
             ? const Value.absent()
             : Value<int?>(cardFaceOpacity),
-        // 横条图：移除卡面或换新卡面时一并写入（可为 null，避免与新卡面不匹配）。
+        // 横条：显式声明本次要写才写（可为 null，用于「换新卡面但未裁横条」）；
+        // clearCardFace 时一并清空。
         cardFaceStrip: clearCardFace
             ? const Value<Uint8List?>(null)
-            : (cardFace == null
-                ? const Value.absent()
-                : Value<Uint8List?>(cardFaceStrip)),
+            : (writeCardFaceStrip
+                ? Value<Uint8List?>(cardFaceStrip)
+                : const Value.absent()),
       );
       await (_db.update(_db.accounts)..where((t) => t.id.equals(id)))
           .write(companion);
