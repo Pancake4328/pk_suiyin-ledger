@@ -7,6 +7,7 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
+import '../accounts/account_picker_sheet.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budgets_providers.dart';
 import '../categories/categories_controller.dart';
@@ -676,18 +677,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               placeholder: '请选择',
               boxed: true,
               onTap: () async {
-                final picked = await showSoftPickerSheet<int>(
-                  context: context,
+                final picked = await showAccountPickerSheet(
+                  context,
                   title: label,
+                  accounts: accounts,
                   current: field.value,
-                  options: [
-                    for (final a in accounts)
-                      SoftPickerOption(
-                        value: a.id,
-                        label: a.name,
-                        icon: Icons.account_balance_wallet_outlined,
-                      ),
-                  ],
                 );
                 _dismissKeyboard();
                 if (picked == null) return;
