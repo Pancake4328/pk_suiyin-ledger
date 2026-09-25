@@ -207,17 +207,26 @@ void main() {
     expect(accounts.state.firstWhere((x) => x.id == a.id).cardFaceOpacity, 100);
   });
 
-  testWidgets('F6：遮罩不透明度滑块可无极调节并实时预览', (tester) async {
+  testWidgets('F5：遮罩不透明度滑块在裁剪页可无极调节（建议值 → 0）', (tester) async {
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final face = await pngBytes(tester); // 深蓝 → 建议 55
-    final existing = await accounts.create(
-        journalId: journalId, name: '滑块卡', type: 'savings', cardFace: face);
+    final png = await pngBytes(tester); // 深蓝 → 建议 55
+    late ui.Image image;
+    await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(png);
+      image = (await codec.getNextFrame()).image;
+      codec.dispose();
+    });
 
-    await tester.pumpWidget(wrap(AccountFormScreen(accountId: existing.id)));
+    await tester.pumpWidget(wrap(CardFaceCropScreen(
+      sourceBytes: png,
+      decodedOverride: image,
+      cropOverride: (source, frame, transform) async =>
+          Uint8List.fromList([1, 2, 3]),
+    )));
     await tester.pumpAndSettle();
 
     // 未设置遮罩 → 显示按亮度建议值（深色 55）。
@@ -232,12 +241,6 @@ void main() {
     expect(tester.widget<Slider>(find.byType(Slider)).value, 0.0);
     expect(find.text('0%'), findsOneWidget);
 
-    // 保存后持久化到该账户。
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    final row = await (db.select(db.accounts)
-          ..where((t) => t.id.equals(existing.id)))
-        .getSingle();
-    expect(row.cardFaceOpacity, 0);
+    image.dispose();
   });
 }

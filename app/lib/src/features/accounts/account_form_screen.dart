@@ -108,9 +108,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   /// 本次是否改动过卡面/横条（选新图、移除）——未触碰则保存时整组不写。
   bool _faceTouched = false;
 
-  /// 本次是否改动过遮罩不透明度（拖动滑块）——未触碰则保存时不写。
-  bool _opacityTouched = false;
-
   bool get _isEdit => widget.accountId != null;
 
   /// 按 [AccountFormScreen.accountId] 从账户状态取全量账户（避免手写映射漏字段）。
@@ -271,7 +268,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       _maskOpacity = result.cardFaceOpacity; // 遮罩在裁剪页内设定（F5 / D8=A）
       _faceLuminance = null;
       _faceTouched = true;
-      _opacityTouched = true;
     });
     _recomputeLuminance();
     if (mounted) showAppToast(context, '已选择卡面，保存后生效');
@@ -287,8 +283,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final faceStrip = _cardFace == null ? null : _cardFaceStrip;
     // 三十期 F4 / D9=B：字段级「未触碰不写」——只把本次确实改过的卡面相关
     // 字段提交给控制器，避免只调遮罩时误清空卡面/横条。
+    // 三十期 F5 / D8=A：遮罩随卡面一起在裁剪页设定，故触碰卡面即视为同时提交遮罩。
     final faceTouched = _faceTouched;
-    final opacityTouched = _faceTouched || _opacityTouched;
+    final opacityTouched = _faceTouched;
     setState(() => _submitting = true);
     try {
       if (_isEdit) {
@@ -353,11 +350,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   /// 「卡面图片」项：选择 / 预览（含遮罩实时预览）/ 不透明度滑块 / 移除。
   ///
-  /// 二十八期 F2 选择卡面；二十九期 F6 追加遮罩不透明度无极调节。
+  /// 二十八期 F2 选择卡面；二十九期 F6 遮罩不透明度。
+  ///
+  /// 三十期 F5 / D8=A：遮罩滑块已**迁到一体化裁剪页**（选图时设定），
+  /// 编辑页只保留「预览（按已存遮罩渲染）/ 重新裁剪 / 移除」。
   Widget _buildCardFaceField() {
     final hasFace = _cardFace != null;
     final opacity = _effectiveMaskOpacity;
-    final suggested = suggestedFaceMaskOpacity(_faceLuminance);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -377,7 +376,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 fit: StackFit.expand,
                 children: [
                   Image.memory(_cardFace!, fit: BoxFit.cover),
-                  // 实时预览：与详情页卡面同一遮罩渐变（F6）。
+                  // 预览：与详情页卡面同一遮罩渐变（按裁剪页设定值渲染）。
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: faceMaskGradient(
@@ -391,68 +390,26 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              const Icon(
-                Icons.opacity,
-                size: 18,
-                color: AppTokens.textSecondary,
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
               ),
-              Expanded(
-                child: Slider(
-                  value: opacity.toDouble(),
-                  min: 0,
-                  max: 100,
-                  onChanged: _submitting
-                      ? null
-                      : (v) => setState(() {
-                            _maskOpacity = v.round();
-                            _opacityTouched = true;
-                          }),
-                ),
-              ),
-              SizedBox(
-                width: 42,
-                child: Text(
-                  '$opacity%',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTokens.textSecondary,
-                  ),
-                ),
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: _submitting
-                    ? null
-                    : () => setState(() {
-                          _cardFace = null;
-                          _cardFaceStrip = null;
-                          _maskOpacity = null;
-                          _faceLuminance = null;
-                          _faceTouched = true;
-                        }),
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('移除卡面图片'),
-              ),
-            ],
-          ),
-          if (_faceLuminance != null && opacity < suggested)
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 2),
-              child: Text(
-                '建议不低于 $suggested%（保证卡面文字可读）',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: AppTokens.textTertiary,
-                ),
-              ),
+              onPressed: _submitting
+                  ? null
+                  : () => setState(() {
+                        _cardFace = null;
+                        _cardFaceStrip = null;
+                        _maskOpacity = null;
+                        _faceLuminance = null;
+                        _faceTouched = true;
+                      }),
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('移除卡面图片'),
             ),
+          ),
         ],
       ],
     );
