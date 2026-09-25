@@ -78,6 +78,10 @@ class AppTokens {
   /// 条目尾部数值（SoftListTile.trailingText，w600）
   static const double fontTrailingValue = 14;
 
+  /// 账户卡面余额主数字（二十九期 F3 / D4）：在既有 28 档之上再升一档 → 34。
+  /// 卡片不再显示账户名后，余额作为唯一主信息需要更醒目。
+  static const double fontBalanceHero = 34;
+
   /// 轻量阴影：一层大范围柔光 + 一层贴边细影
   static const List<BoxShadow> cardShadow = <BoxShadow>[
     BoxShadow(color: Color(0x0D1B1F27), blurRadius: 22, offset: Offset(0, 8)),
