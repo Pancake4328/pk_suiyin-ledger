@@ -178,6 +178,23 @@ void main() {
     expect(brief.cardFace, face);
   });
 
+  test('F6：遮罩不透明度持久化（重进 load 仍在）与 0/100 边界', () async {
+    final face = Uint8List.fromList([9, 9, 9]);
+    final a = await accounts.create(
+      journalId: journalId,
+      name: '遮罩卡',
+      type: 'savings',
+      cardFace: face,
+      cardFaceOpacity: 0,
+    );
+    await accounts.load();
+    expect(accounts.state.firstWhere((x) => x.id == a.id).cardFaceOpacity, 0,
+        reason: '0% 是合法值，重进应仍在');
+    await accounts.update(a.id, cardFaceOpacity: 100);
+    await accounts.load();
+    expect(accounts.state.firstWhere((x) => x.id == a.id).cardFaceOpacity, 100);
+  });
+
   testWidgets('F6：遮罩不透明度滑块可无极调节并实时预览', (tester) async {
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1.0;
