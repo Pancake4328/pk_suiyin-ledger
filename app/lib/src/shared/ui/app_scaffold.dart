@@ -136,25 +136,49 @@ class IconBubbleButton extends StatelessWidget {
     this.tooltip,
   });
 
+  /// 可见圆角方底的边长（横纵一致）。
+  ///
+  /// 三十期 F1（I4 / D5）：42 → 34。二十九期把顶栏压到 `toolbarHeight: 44`
+  /// 后，42 的按钮几乎顶满、与上下边框挨得很近；缩小一号后上下各留 5 的呼吸感。
+  static const double size = 34;
+
+  /// 气泡内图标字号；随底收缩：21 → 18。
+  static const double iconSize = 18;
+
+  /// 最小点击区域（无障碍规范 40）；可见气泡 34 居中于其中，保证可点性。
+  static const double minTapSize = 40;
+
   final IconData icon;
   final VoidCallback? onTap;
   final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppTokens.radiusControl);
     final btn = Material(
-      color: AppTokens.surface,
-      borderRadius: BorderRadius.circular(14),
+      color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: radius,
         onTap: onTap,
         child: SizedBox(
-          width: 42,
-          height: 42,
-          child: Icon(
-            icon,
-            size: 21,
-            color: AppTokens.textSecondary,
+          width: minTapSize,
+          height: minTapSize,
+          child: Center(
+            child: Ink(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: AppTokens.surface,
+                borderRadius: radius,
+              ),
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: iconSize,
+                  color: AppTokens.textSecondary,
+                ),
+              ),
+            ),
           ),
         ),
       ),
