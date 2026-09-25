@@ -13,8 +13,8 @@ void main() {
   testWidgets('版本信息页：按版本倒序渲染全部更新条目（新增/修复）',
       (tester) async {
     // 视口需高于全部渠道日志的总高度，保证懒加载 ListView 会构建到最后一张卡
-    // （二十七期 1.5.2 完整列举后总高约 6900，故抬高到 7200）。
-    tester.view.physicalSize = const Size(400, 7200);
+    // （三十期 1.5.5 完整列举后总高进一步增加，故抬高到 9200）。
+    tester.view.physicalSize = const Size(400, 9200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -41,8 +41,8 @@ void main() {
   });
 
   testWidgets('更新日志条目无空文本且全部渲染出来', (tester) async {
-    // 视口需覆盖全部渠道日志总高（约 6900），否则懒加载不会构建末尾条目。
-    tester.view.physicalSize = const Size(400, 7200);
+    // 视口需覆盖全部渠道日志总高，否则懒加载不会构建末尾条目。
+    tester.view.physicalSize = const Size(400, 9200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -62,8 +62,8 @@ void main() {
   });
 
   testWidgets('当前版本存在时高亮「当前版本」', (tester) async {
-    // 1.3.0 卡片位于 1.5.2 完整日志之后，视口需足够大才会被构建。
-    tester.view.physicalSize = const Size(400, 7200);
+    // 1.3.0 卡片位于 1.5.5 完整日志之后，视口需足够大才会被构建。
+    tester.view.physicalSize = const Size(400, 9200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
