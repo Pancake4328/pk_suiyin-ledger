@@ -779,20 +779,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   String _balanceAfterText(int? balanceAfter) =>
       balanceAfter == null ? '余额待重算' : formatFen(balanceAfter);
 
-  String _dayTotal(List<TransactionBrief> list) {
-    var income = 0;
-    var expense = 0;
-    for (final t in list) {
-      if (t.type == 'income') {
-        income += t.amount;
-      } else if (t.type == 'expense') {
-        expense += t.amount;
-      }
-    }
-    final v = income - expense;
-    final sign = v >= 0 ? '+' : '-';
-    return '$sign${formatFen(v.abs())}';
-  }
+  /// 当日合计（收入 - 支出）：复用共享口径 [dayGroupTotalText]。
+  String _dayTotal(List<TransactionBrief> list) =>
+      dayGroupTotalText(list.map((t) => (type: t.type, amount: t.amount)));
 
   static List<dynamic> _flattenAll(List<dynamic> nodes) {
     final result = <dynamic>[];

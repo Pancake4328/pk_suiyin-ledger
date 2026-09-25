@@ -7,6 +7,8 @@ import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
+import '../../shared/day_group_header.dart';
+import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
@@ -85,15 +87,26 @@ class _BudgetTransactionsScreenState
   Widget build(BuildContext context) {
     final b = widget.budget;
     final accounts = ref.watch(accountsControllerProvider);
-    final categoryPathNames = buildCategoryPathNames(
-      ref.watch(categoriesControllerProvider),
-    );
+    final categoryNodes = ref.watch(categoriesControllerProvider);
+    final categoryPathNames = buildCategoryPathNames(categoryNodes);
+    // 分类 id → 图标：复用共享平铺，行内显示该笔实际分类的图标。
+    final categoryIcons = <int, String>{
+      for (final item in flattenCategoryTree(categoryNodes))
+        item.node.category.id: item.node.category.icon,
+    };
     return Scaffold(
       appBar: AppBar(title: const Text('预算流水')),
       body: FutureBuilder<List<Transaction>>(
         future: _future,
         builder: (context, snapshot) {
           final rows = snapshot.data ?? const <Transaction>[];
+          // 与账单页一致：按天分组（倒序），日头复用共享 DayGroupHeader。
+          final byDay = <String, List<Transaction>>{};
+          for (final t in rows) {
+            byDay
+                .putIfAbsent(DateFormat('yyyy-MM-dd').format(t.datetime), () => [])
+                .add(t);
+          }
           return ListView(
             padding: const EdgeInsets.fromLTRB(
               AppTokens.gapPage,
@@ -117,13 +130,24 @@ class _BudgetTransactionsScreenState
                     message: '该预算周期内没有匹配的支出',
                   ),
                 )
-              else
-                SoftGroupCard(
-                  children: [
-                    for (final t in rows)
-                      _tile(context, t, accounts, categoryPathNames),
-                  ],
-                ),
+              else ...[
+                for (final day in byDay.keys) ...[
+                  DayGroupHeader(
+                    day: day,
+                    totalText: dayGroupTotalText(
+                      byDay[day]!.map((t) => (type: t.type, amount: t.amount)),
+                    ),
+                  ),
+                  SoftGroupCard(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    children: [
+                      for (final t in byDay[day]!)
+                        _tile(context, t, accounts, categoryPathNames,
+                            categoryIcons),
+                    ],
+                  ),
+                ],
+              ],
             ],
           );
         },
@@ -205,16 +229,40 @@ class _BudgetTransactionsScreenState
     Transaction t,
     List<AccountBrief> accounts,
     Map<int, String> categoryPathNames,
+    Map<int, String> categoryIcons,
   ) {
     final accountName = accounts
             .where((a) => a.id == t.accountId)
             .firstOrNull
             ?.name ??
         '';
+    final categoryIcon = categoryIcons[t.categoryId];
     return TxListTile(
       fallbackTitle: categoryPathNames[t.categoryId] ??
           (t.categoryId == null ? '未分类' : '已删分类'),
       timeText: DateFormat('MM-dd HH:mm').format(t.datetime),
+      // 行内显示该笔实际分类的图标（与账单页同款圆底图标；无分类时回退支出箭头）。
+      leading: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color:
+              Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: categoryIcon != null
+            ? StoredIcon(
+                categoryIcon,
+                size: 20,
+                fallback: AppIcons.fallbackCategory,
+              )
+            : Icon(
+                Icons.north_east,
+                size: 20,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+      ),
       trailing: TxTrailingAmount(
         amountText: _amountText(t.type, t.amount),
         subText: '$accountName ${_balanceText(t.balanceAfter)}',
