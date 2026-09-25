@@ -42,7 +42,9 @@ class DayGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 10, bottom: 4),
+      // 三十期 F2（I5/D4）：压缩隔断自身上下留白（10/4 → 6/2），缩短
+      // 与前后两条流水之间的纵向距离；日期与合计在行内上下居中。
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
