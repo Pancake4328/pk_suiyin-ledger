@@ -13,8 +13,27 @@ import 'package:suiyin_ledger/src/features/categories/categories_controller.dart
 import 'package:suiyin_ledger/src/features/categories/categories_management_screen.dart';
 import 'package:suiyin_ledger/src/features/categories/categories_providers.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
+import 'package:suiyin_ledger/src/shared/app_theme.dart';
 import 'package:suiyin_ledger/src/shared/ui/section_card.dart';
 import 'package:suiyin_ledger/src/shared/ui/soft_list_tile.dart';
+
+import 'support/render_helper.dart';
+
+/// 三十期 F10 渲染核验输出目录（刻意不用 /tmp）。
+const String _outDir = '/home/pancake/p30_render';
+
+ThemeData _cjkTheme(ThemeData base) => base.copyWith(
+      textTheme: base.textTheme.apply(
+        fontFamily: cjkFontFamily,
+        fontFamilyFallback: const [latinFontFamily],
+      ),
+      appBarTheme: base.appBarTheme.copyWith(
+        titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
+          fontFamily: cjkFontFamily,
+          fontFamilyFallback: const [latinFontFamily],
+        ),
+      ),
+    );
 
 class FakePathProvider extends PathProviderPlatform {
   @override
@@ -107,5 +126,24 @@ void main() {
 
     expect(find.text('新建分类'), findsOneWidget);
     expect(find.text('暂无分类'), findsOneWidget);
+  });
+
+  testWidgets('F10 渲染核验：新建入口紧邻首条分类（中文可读）', (tester) async {
+    final file = await renderToPng(
+      tester,
+      UncontrolledProviderScope(
+        container: container,
+        child: Theme(
+          data: _cjkTheme(AppTheme.light(Colors.teal)),
+          child: const Scaffold(
+            body: SafeArea(child: CategoriesManagementScreen()),
+          ),
+        ),
+      ),
+      '$_outDir/p30_f10_category_new_spacing.png',
+      size: const Size(420, 420),
+    );
+    expect(file.existsSync(), isTrue);
+    expect(file.lengthSync(), greaterThan(1000));
   });
 }
