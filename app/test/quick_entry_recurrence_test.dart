@@ -14,6 +14,7 @@ import 'package:suiyin_ledger/src/features/categories/categories_providers.dart'
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 import 'package:suiyin_ledger/src/features/transactions/quick_entry_screen.dart';
 import 'package:suiyin_ledger/src/features/transactions/recurrence.dart';
+import 'package:suiyin_ledger/src/features/transactions/recurrence_editor.dart';
 import 'package:suiyin_ledger/src/features/transactions/recurrence_service.dart';
 
 /// 二十七期 F4：记一笔可「设为周期记账」（默认关；开启则本笔照常保存并建源规则，
@@ -106,9 +107,9 @@ void main() {
     await fillForm(tester);
 
     await tapVisible(tester, find.text('设为周期记账'));
-    await tapVisible(tester, find.text('未设置（点此选择）'));
-    expect(find.text('周期设置'), findsOneWidget);
-    await tapVisible(tester, find.text('确定'));
+    // 二十九期 F7：不再弹独立弹层，周期编辑器内嵌为子卡片。
+    expect(find.text('周期设置'), findsNothing, reason: '不再是独立弹层');
+    expect(find.byType(RecurrenceEditorForm), findsOneWidget);
 
     expect(find.textContaining('下次生成：'), findsOneWidget);
 
@@ -151,14 +152,24 @@ void main() {
     expect(await RecurrenceService(db).listRules(), isEmpty);
   });
 
-  testWidgets('开启但未选周期：明确提示且不保存', (tester) async {
+  testWidgets('开启后周期字段非法：明确提示且不保存（校验与设置页一致）', (tester) async {
     await pumpEntry(tester);
     await fillForm(tester);
 
     await tapVisible(tester, find.text('设为周期记账'));
+
+    // 清空「每月第几天」→ 非法，保存被拦截（复用共享编辑器校验）。
+    final dayField = find.descendant(
+      of: find.byType(RecurrenceEditorForm),
+      matching: find.byType(TextField),
+    );
+    expect(dayField, findsOneWidget);
+    await tester.enterText(dayField, '');
+    await tester.pump();
+
     await tapVisible(tester, find.text('保存'));
 
-    expect(find.text('请先设置周期'), findsOneWidget);
+    expect(find.text('请输入有效的日期'), findsOneWidget);
     expect(await db.select(db.transactions).get(), isEmpty);
   });
 }
