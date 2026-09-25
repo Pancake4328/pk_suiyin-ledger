@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -7,6 +8,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:suiyin_ledger/src/features/accounts/account_picker_sheet.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_controller.dart';
 import 'package:suiyin_ledger/src/shared/app_theme.dart';
+
+import 'support/render_helper.dart';
+
+/// 三十期 F8 渲染核验输出目录（刻意不用 /tmp）。
+const String _outDir = '/home/pancake/p30_render';
+
+ThemeData _cjkTheme(ThemeData base) => base.copyWith(
+      textTheme: base.textTheme.apply(
+        fontFamily: cjkFontFamily,
+        fontFamilyFallback: const [latinFontFamily],
+      ),
+    );
 
 AccountBrief _brief({
   required int id,
@@ -123,5 +136,72 @@ void main() {
       inner.padding,
       const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
     );
+  });
+
+  group('F8 渲染核验 PNG（中文可读）', () {
+    Future<File> render(
+      WidgetTester tester,
+      String name,
+      List<AccountBrief> accounts, {
+      Uint8List? strip,
+    }) async {
+      final file = await renderToPng(
+        tester,
+        Theme(
+          data: _cjkTheme(AppTheme.light(Colors.teal)),
+          child: sheetHost(accounts),
+        ),
+        '$_outDir/$name',
+        size: const Size(420, 560),
+        afterPump: () async {
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
+          if (strip != null) {
+            // 让横条内存图完成解码后再截图。
+            await tester.runAsync(() async {
+              await precacheImage(
+                MemoryImage(strip),
+                tester.element(find.byType(AccountPickerRow).first),
+              );
+            });
+            await tester.pump();
+          }
+        },
+      );
+      expect(file.existsSync(), isTrue);
+      expect(file.lengthSync(), greaterThan(1000));
+      expect(tester.takeException(), isNull);
+      return file;
+    }
+
+    testWidgets('有卡面横条背景 + 收紧间距出图', (tester) async {
+      final strip = await stripPng(tester);
+      await render(
+        tester,
+        'p30_f8_picker_with_strip.png',
+        [
+          _brief(
+              id: 1,
+              name: '招商银行储蓄卡',
+              icon: 'custom:card_savings',
+              strip: strip),
+          _brief(id: 2, name: '微信零钱', icon: 'brand:wechat'),
+          _brief(id: 3, name: '现金', icon: 'custom:cash'),
+        ],
+        strip: strip,
+      );
+    });
+
+    testWidgets('无卡面默认底色 + 收紧间距出图', (tester) async {
+      await render(
+        tester,
+        'p30_f8_picker_no_strip.png',
+        [
+          _brief(id: 1, name: '招商银行储蓄卡', icon: 'custom:card_savings'),
+          _brief(id: 2, name: '微信零钱', icon: 'brand:wechat'),
+          _brief(id: 3, name: '现金', icon: 'custom:cash'),
+        ],
+      );
+    });
   });
 }
