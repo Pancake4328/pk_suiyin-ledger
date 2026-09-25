@@ -32,9 +32,12 @@ const int cardFaceDecodeWidthCap = 1440;
 const Color _frameOuterColor = Color(0xFF1B1F27);
 const Color _frameInnerColor = Color(0xFFFFFFFF);
 
+/// 取景框描边 Key（供测试断言高对比描边确实渲染）。
+const Key cropFrameBorderKey = Key('p30-crop-frame-border');
+
 /// 取景框描边（外 2px 深色 + 内 1px 浅色），不拦截手势。
 class _FrameBorder extends StatelessWidget {
-  const _FrameBorder();
+  const _FrameBorder({super.key});
 
   static const double _radius = 12;
 
@@ -385,7 +388,9 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
                   ),
                 // 三十期 F5 / I10：高对比描边（不拦截拖动 / 缩放手势）。
                 const Positioned.fill(
-                  child: IgnorePointer(child: _FrameBorder()),
+                  child: IgnorePointer(
+                    child: _FrameBorder(key: cropFrameBorderKey),
+                  ),
                 ),
               ],
             ),
