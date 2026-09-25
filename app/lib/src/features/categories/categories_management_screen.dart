@@ -356,6 +356,9 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
   String? _pickedIcon;
   late String _type;
 
+  /// 用户是否手动选过图标：一旦选过，父级变化不再自动覆盖（F9/D11）。
+  bool _iconTouched = false;
+
   /// 当前选定的父分类 id；`null` = 无（顶级分类）。
   int? _parentId;
   bool _submitting = false;
@@ -372,6 +375,30 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
     );
     // 编辑 → 原父级；长按新建子分类 → 预置父级；普通新建 → 顶级。
     _parentId = widget.category?.parentId ?? widget.parent?.id;
+    // 新建子分类：图标默认跟随父分类（用户手动改过则以手动为准）；
+    // 编辑已有分类**不**自动改图标（F9/D11）。
+    if (_isEdit) {
+      _iconTouched = true;
+    } else if (widget.parent != null) {
+      _pickedIcon = widget.parent!.icon;
+    }
+  }
+
+  /// 按 id 在分类树中查图标（用于父级变化时跟随）。
+  String? _iconOf(int? categoryId) {
+    if (categoryId == null) return null;
+    final nodes = ref.read(categoriesControllerProvider);
+    for (final node in _flattenNodes(nodes)) {
+      if (node.category.id == categoryId) return node.category.icon;
+    }
+    return null;
+  }
+
+  Iterable<CategoryNode> _flattenNodes(List<CategoryNode> nodes) sync* {
+    for (final n in nodes) {
+      yield n;
+      yield* _flattenNodes(n.children);
+    }
   }
 
   @override
@@ -391,7 +418,13 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
       ),
     );
     if (result != null && mounted) {
-      setState(() => _parentId = result.parentId);
+      setState(() {
+        _parentId = result.parentId;
+        // 新建且用户未手动改图标 → 跟随所选父级图标（顶级则回默认）。
+        if (!_isEdit && !_iconTouched) {
+          _pickedIcon = _iconOf(result.parentId);
+        }
+      });
     }
   }
 
@@ -488,7 +521,10 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
               IconPickerField(
                 value: _pickedIcon,
                 fallback: AppIcons.fallbackCategory,
-                onChanged: (v) => setState(() => _pickedIcon = v),
+                onChanged: (v) => setState(() {
+                  _pickedIcon = v;
+                  _iconTouched = true;
+                }),
               ),
               const SizedBox(height: 16),
               _buildParentField(parentLabel),
@@ -501,6 +537,8 @@ class _CategoryEditDialogState extends ConsumerState<CategoryEditDialog> {
                     _type = i == 0 ? 'expense' : 'income';
                     // 类型一变，已选父级可能异类型，清空重选。
                     _parentId = null;
+                    // 顶级新建：回到默认分类图标（用户手动改过则保留）。
+                    if (!_iconTouched) _pickedIcon = null;
                   }),
                 ),
               ],
