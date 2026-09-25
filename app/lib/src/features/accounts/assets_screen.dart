@@ -181,6 +181,12 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                       children: [
                         for (final a in accounts.where((a) => a.type == type))
                           SoftListTile(
+                            // 三十期 F9 / I11（D11=A）：**纵向加高**（条目上下留白
+                            // 11 → 16）；横向内边距保持 16 不动（不得靠收窄横向冒充）。
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 16,
+                            ),
                             leading: StoredIcon(a.icon,
                                 size: 22, fallback: AppIcons.fallbackAccount),
                             title: a.name + (a.active ? '' : '（停用）'),
