@@ -44,13 +44,6 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
   // 默认「本月」。
   DateRange _range = resolveRange(RangePreset.month, DateTime.now());
 
-  String get _rangeLabel => switch (_range.preset) {
-    RangePreset.week => '本周',
-    RangePreset.month => '本月',
-    RangePreset.year => '今年',
-    RangePreset.custom => '所选区间',
-  };
-
   /// 当前方向（收入/支出）下该条流水计入的金额（分）。
   int _amountOf(TransactionBrief t) {
     if (_showIncome) {
@@ -179,18 +172,8 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                         ),
                         child: AccountBalanceCard(account: account),
                       ),
-                      // 范围选择（周 / 月 / 年 / 自定义）
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppTokens.gapPage,
-                        ),
-                        child: RangePresetSelector(
-                          range: _range,
-                          onChanged: (r) => setState(() => _range = r),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      // 收支折线（切换）
+                      // 收支折线（切换）+ 右侧周期下拉
+                      // （二十九期 F5 / D5：原「本月支出」文案位置换成周/月/年/自定义下拉）
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppTokens.gapPage,
@@ -206,9 +189,9 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            Text(
-                              _showIncome ? '$_rangeLabel收入' : '$_rangeLabel支出',
-                              style: Theme.of(context).textTheme.bodySmall,
+                            RangePresetDropdown(
+                              range: _range,
+                              onChanged: (r) => setState(() => _range = r),
                             ),
                           ],
                         ),
