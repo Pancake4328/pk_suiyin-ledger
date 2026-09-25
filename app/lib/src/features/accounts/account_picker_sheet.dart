@@ -37,7 +37,10 @@ Future<int?> showAccountPickerSheet(
                 alignment: Alignment.centerLeft,
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  // 以主题样式为基底（保留字体族），避免裸 TextStyle 丢字体。
+                  style: (Theme.of(ctx).textTheme.titleMedium ??
+                          const TextStyle())
+                      .copyWith(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: AppTokens.textPrimary,
@@ -140,7 +143,10 @@ class AccountPickerRow extends StatelessWidget {
                       account.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      // 以主题样式为基底（保留字体族），避免裸 TextStyle 丢字体。
+                      style: (Theme.of(context).textTheme.titleMedium ??
+                              const TextStyle())
+                          .copyWith(
                         fontSize: 15,
                         fontWeight:
                             selected ? FontWeight.w600 : FontWeight.w500,
