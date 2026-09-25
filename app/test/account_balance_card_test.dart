@@ -53,7 +53,7 @@ void main() {
     return bytes;
   }
 
-  testWidgets('无卡面：保持默认样式，卡片为 1.45 展示比例，余额+备注齐全', (tester) async {
+  testWidgets('无卡面：保持默认样式，卡片为 1.6 展示比例，余额+备注齐全', (tester) async {
     await tester.pumpWidget(wrap(AccountBalanceCard(
       account: brief(note: '工资卡'),
     )));
@@ -71,10 +71,10 @@ void main() {
     expect(AppTokens.fontBalanceHero, 34);
 
     final size = tester.getSize(find.byType(AccountBalanceCard));
-    expect(size.width / size.height, closeTo(accountCardAspectRatio, 0.01));
+    expect(size.width / size.height, closeTo(cardFaceAspectRatio, 0.01));
   });
 
-  testWidgets('有卡面：渲染图片铺满，卡片保持 1.45 展示比例，且不显示账户名', (tester) async {
+  testWidgets('有卡面：渲染图片铺满，卡片保持 1.6 展示比例，且不显示账户名', (tester) async {
     final face = await solidPng(tester, const Color(0xFF11324D));
     await tester.pumpWidget(wrap(AccountBalanceCard(account: brief(face: face))));
     await tester.pumpAndSettle();
@@ -82,7 +82,7 @@ void main() {
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('招商银行储蓄卡'), findsNothing);
     final size = tester.getSize(find.byType(AccountBalanceCard));
-    expect(size.width / size.height, closeTo(accountCardAspectRatio, 0.01));
+    expect(size.width / size.height, closeTo(cardFaceAspectRatio, 0.01));
   });
 
   test('遮罩渐变：0 = 全透明、100 = 最浓；建议值按亮度分档（二十九期 F6）', () {

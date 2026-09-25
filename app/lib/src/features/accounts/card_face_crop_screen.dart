@@ -7,9 +7,9 @@ import 'package:flutter/material.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/app_toast.dart';
-import 'account_balance_card.dart' show bankCardAspectRatio;
+import 'account_balance_card.dart' show cardFaceAspectRatio;
 
-/// 裁剪输出上限高度（D9=A：1080×680，此处按高度 680、宽度 ≈ 680×1.586 ≈ 1078）。
+/// 裁剪输出上限高度（卡面 680 高，宽度 = 680 × [cardFaceAspectRatio] = 1088）。
 const int cardFaceOutputHeight = 680;
 
 /// 「列表行背景横条」裁剪比例（二十九期 F8/D12=A：约 4:1）。
@@ -21,7 +21,7 @@ const int cardFaceStripOutputHeight = 200;
 /// 裁剪页解码时限制的最大宽度（大图先降采样再解码，防内存尖峰）。
 const int cardFaceDecodeWidthCap = 1440;
 
-/// 把 [source] 中「取景框可见区域」裁成 [outHeight] 高、银行卡比例的 PNG 字节。
+/// 把 [source] 中「取景框可见区域」裁成 [outHeight] 高、卡面统一比例的 PNG 字节。
 ///
 /// 坐标换算：取景框（viewport）坐标 `[0,0,frameSize]` 经 [transform] 的**逆矩阵**
 /// 映射回图片像素坐标，得到源矩形 `srcRect`；因 [transform] 仅含等比缩放 + 平移，
@@ -32,7 +32,7 @@ Future<Uint8List> cropViewportToPng({
   required Size frameSize,
   required Matrix4 transform,
   int outHeight = cardFaceOutputHeight,
-  double aspectRatio = bankCardAspectRatio,
+  double aspectRatio = cardFaceAspectRatio,
 }) async {
   final inverse = Matrix4.inverted(transform);
   final topLeft = MatrixUtils.transformPoint(inverse, Offset.zero);
@@ -101,22 +101,22 @@ Rect _clampPreserveAspect(Rect r, Rect bounds, double aspectRatio) {
   return Rect.fromLTWH(left, top, w, h);
 }
 
-/// 卡面裁剪页（二十八期 F2）：固定**银行卡比例**取景框 + 图片**拖动 / 双指缩放**
+/// 卡面裁剪页（二十八期 F2）：固定**卡面统一比例**取景框 + 图片**拖动 / 双指缩放**
 /// （本期不做旋转/翻转，D10=A），确认后返回**框内像素**的 PNG 字节；取消返回 null。
 class CardFaceCropScreen extends StatefulWidget {
   const CardFaceCropScreen({
     super.key,
     required this.sourceBytes,
-    this.aspectRatio = bankCardAspectRatio,
+    this.aspectRatio = cardFaceAspectRatio,
     this.outputHeight = cardFaceOutputHeight,
-    this.frameHint = '拖动 / 双指缩放，把要用的部分放进银行卡比例取景框',
+    this.frameHint = '拖动 / 双指缩放，把要用的部分放进卡面比例取景框',
     @visibleForTesting this.cropOverride,
     @visibleForTesting this.decodedOverride,
   });
 
   final Uint8List sourceBytes;
 
-  /// 取景框/输出比例（默认银行卡卡面比例；列表行横条传 4:1）。
+  /// 取景框/输出比例（默认统一卡面比例；列表行横条传 4:1）。
   final double aspectRatio;
 
   /// 裁剪输出高度（默认卡面 680；横条 200）。

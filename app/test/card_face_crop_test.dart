@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:suiyin_ledger/src/features/accounts/account_balance_card.dart'
-    show bankCardAspectRatio;
+    show cardFaceAspectRatio;
 import 'package:suiyin_ledger/src/features/accounts/card_face_crop_screen.dart';
 
 /// 二十八期 F2：自研裁剪——坐标换算 / 输出尺寸比例 / 无黑边 + 裁剪页交互。
@@ -46,10 +46,10 @@ void main() {
     return rgba;
   }
 
-  testWidgets('cropViewportToPng：输出 680 高、银行卡比例、无黑边、左右方向正确',
+  testWidgets('cropViewportToPng：输出 680 高、卡面统一比例、无黑边、左右方向正确',
       (tester) async {
     final source = await makeImage(tester, w: 400, h: 400);
-    final frame = Size(400, 400 / bankCardAspectRatio);
+    final frame = Size(400, 400 / cardFaceAspectRatio);
 
     late Uint8List out;
     await tester.runAsync(() async {
@@ -68,8 +68,11 @@ void main() {
     });
 
     expect(decoded.height, cardFaceOutputHeight);
-    expect(decoded.width / decoded.height, closeTo(bankCardAspectRatio, 0.01));
-    expect(decoded.width, lessThanOrEqualTo(1080));
+    expect(decoded.width / decoded.height, closeTo(cardFaceAspectRatio, 0.01));
+    expect(
+      decoded.width,
+      (cardFaceOutputHeight * cardFaceAspectRatio).round(),
+    );
 
     // 无变形：左半红、右半蓝（仅等比/平移，不旋转不拉伸）。
     final left = await pixelAt(tester, decoded, 5, decoded.height ~/ 2);

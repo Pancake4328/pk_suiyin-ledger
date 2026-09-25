@@ -162,7 +162,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // 余额大卡（银行卡比例，二十八期 F2）
+                      // 余额大卡（卡面统一比例，二十八期 F2）
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           AppTokens.gapPage,
