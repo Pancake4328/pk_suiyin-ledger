@@ -7,6 +7,7 @@ import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
+import '../../shared/day_group_header.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
@@ -94,6 +95,13 @@ class _BudgetTransactionsScreenState
         future: _future,
         builder: (context, snapshot) {
           final rows = snapshot.data ?? const <Transaction>[];
+          // 与账单页一致：按天分组（倒序），日头复用共享 DayGroupHeader。
+          final byDay = <String, List<Transaction>>{};
+          for (final t in rows) {
+            byDay
+                .putIfAbsent(DateFormat('yyyy-MM-dd').format(t.datetime), () => [])
+                .add(t);
+          }
           return ListView(
             padding: const EdgeInsets.fromLTRB(
               AppTokens.gapPage,
@@ -117,13 +125,23 @@ class _BudgetTransactionsScreenState
                     message: '该预算周期内没有匹配的支出',
                   ),
                 )
-              else
-                SoftGroupCard(
-                  children: [
-                    for (final t in rows)
-                      _tile(context, t, accounts, categoryPathNames),
-                  ],
-                ),
+              else ...[
+                for (final day in byDay.keys) ...[
+                  DayGroupHeader(
+                    day: day,
+                    totalText: dayGroupTotalText(
+                      byDay[day]!.map((t) => (type: t.type, amount: t.amount)),
+                    ),
+                  ),
+                  SoftGroupCard(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    children: [
+                      for (final t in byDay[day]!)
+                        _tile(context, t, accounts, categoryPathNames),
+                    ],
+                  ),
+                ],
+              ],
             ],
           );
         },
