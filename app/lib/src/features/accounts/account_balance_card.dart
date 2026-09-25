@@ -7,15 +7,13 @@ import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import 'accounts_controller.dart';
 
-/// 银行卡比例（真实卡 85.60 × 53.98 mm ≈ 1.586:1，二十八期 F2 D5=A）。
+/// 卡面**统一比例**（三十期 F3 / D1=A）：**裁剪取景框 / 裁剪输出 / 详情页卡片
+/// 展示 / 资产页与账户选择等所有用到卡面的地方共用这一唯一常量**。
 ///
-/// 用于**卡面裁剪取景框**与裁剪输出（见 `card_face_crop_screen.dart`），
-/// 二十九期 F3 刻意保持该裁剪比例不变。
-const double bankCardAspectRatio = 1.586;
-
-/// 账户**卡片展示**比例（二十九期 F3 / D2=A）：由银行卡 1.586 收窄至 1.45，
-/// 观感更协调。仅影响详情页卡片的显示宽高比，**不改裁剪与存储**。
-const double accountCardAspectRatio = 1.45;
+/// 由银行卡 1.586 调到更扁的 **1.6:1**：纵向下跨变小（用户「再调窄一点」），
+/// 同时消除二十九期并存的 1.586（裁剪）与 1.45（展示）两套比例 —— 那时
+/// 「裁剪框里看到的」与「展示出来的」不一致，且展示更「高」。
+const double cardFaceAspectRatio = 1.6;
 
 /// 亮度分界：平均亮度低于该值视为「深色卡面」，用白字 + 深色遮罩。
 const double darkFaceLuminanceThreshold = 0.55;
@@ -89,7 +87,7 @@ Future<double> averageImageLuminance(
   }
 }
 
-/// 账户余额卡（二十八期 F2）：**银行卡比例**，账户名 / 余额 / 备注叠在卡面上。
+/// 账户余额卡（二十八期 F2）：**卡面统一比例**，账户名 / 余额 / 备注叠在卡面上。
 ///
 /// - 有卡面：图片铺满 + 按图片**平均亮度自适应**的渐变遮罩（深色图 → 白字 +
 ///   深色遮罩；浅色图 → 深字 + 浅色遮罩），保证文字可读；
@@ -148,7 +146,7 @@ class _AccountBalanceCardState extends State<AccountBalanceCard> {
     final onFace = hasFace ? (isDark ? Colors.white : Colors.black87) : null;
 
     return AspectRatio(
-      aspectRatio: accountCardAspectRatio,
+      aspectRatio: cardFaceAspectRatio,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: Stack(

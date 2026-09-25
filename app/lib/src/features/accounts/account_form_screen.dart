@@ -18,7 +18,7 @@ import '../journals/journals_providers.dart';
 import 'account_balance_card.dart'
     show
         averageImageLuminance,
-        bankCardAspectRatio,
+        cardFaceAspectRatio,
         darkFaceLuminanceThreshold,
         faceMaskGradient,
         suggestedFaceMaskOpacity;
@@ -367,7 +367,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: AspectRatio(
-              aspectRatio: bankCardAspectRatio,
+              aspectRatio: cardFaceAspectRatio,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
