@@ -252,6 +252,9 @@ class ExportService {
         'cardFace': a.cardFace == null ? null : base64Encode(a.cardFace!),
         // 二十九期 F6：卡面遮罩不透明度随备份走（null = 未设置）。
         'cardFaceOpacity': a.cardFaceOpacity,
+        // 二十九期 F8：列表行背景横条图随备份走（null = 默认底色）。
+        'cardFaceStrip':
+            a.cardFaceStrip == null ? null : base64Encode(a.cardFaceStrip!),
       };
 
   Map<String, dynamic> _categoryToJson(Category c) => {

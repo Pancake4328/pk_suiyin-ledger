@@ -46,6 +46,10 @@ class Accounts extends Table {
   /// 卡面可读性遮罩不透明度（二十九期 F6）：0–100（0 = 不叠遮罩、100 = 最浓）。
   /// null = 未设置（按卡面亮度自动给建议值，兼容旧数据）。
   IntColumn get cardFaceOpacity => integer().nullable()();
+
+  /// 记一笔账户选择行的背景横条图（二十九期 F8/D12）：约 4:1 裁剪，独立于 cardFace。
+  /// null = 未设置（行保持默认底色）。
+  BlobColumn get cardFaceStrip => blob().nullable()();
 }
 
 class Categories extends Table {

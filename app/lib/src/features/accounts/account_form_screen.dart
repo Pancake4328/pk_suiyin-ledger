@@ -23,7 +23,11 @@ import 'account_balance_card.dart'
         faceMaskGradient,
         suggestedFaceMaskOpacity;
 import 'accounts_providers.dart';
-import 'card_face_crop_screen.dart';
+import 'card_face_crop_screen.dart'
+    show
+        CardFaceCropScreen,
+        cardFaceStripAspectRatio,
+        cardFaceStripOutputHeight;
 
 const _accountTypes = {
   '现金': 'cash',
@@ -54,6 +58,7 @@ class AccountFormScreen extends ConsumerStatefulWidget {
     this.account,
     @visibleForTesting this.pickCardFaceBytes,
     @visibleForTesting this.cropCardFace,
+    @visibleForTesting this.cropCardFaceStrip,
   });
 
   /// 为空表示新建；非空表示编辑该账户。
@@ -65,6 +70,10 @@ class AccountFormScreen extends ConsumerStatefulWidget {
   /// 测试注入：进入裁剪并返回结果（真实实现推 [CardFaceCropScreen]）。
   final Future<Uint8List?> Function(BuildContext context, Uint8List bytes)?
       cropCardFace;
+
+  /// 测试注入：额外裁剪「列表行背景横条」（4:1，D12）。
+  final Future<Uint8List?> Function(BuildContext context, Uint8List bytes)?
+      cropCardFaceStrip;
 
   @override
   ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
@@ -81,6 +90,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   /// 待保存的卡面字节（编辑时初值为原卡面；`null` = 无卡面）。
   Uint8List? _cardFace;
+
+  /// 待保存的「列表行背景横条」字节（F8/D12；`null` = 默认底色）。
+  Uint8List? _cardFaceStrip;
 
   /// 卡面平均亮度（用于遮罩建议与文字颜色）；null = 未计算。
   double? _faceLuminance;
@@ -107,6 +119,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     _type = account?.type ?? 'cash';
     _icon = account?.icon ?? _defaultIconForType(_type);
     _cardFace = account?.cardFace;
+    _cardFaceStrip = account?.cardFaceStrip;
     _maskOpacity = account?.cardFaceOpacity;
     if (_cardFace != null) _recomputeLuminance();
     // 编辑已有账户时视为已选定图标，避免名称/类型变化覆盖存量图标。
@@ -225,6 +238,23 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
   }
 
+  /// 进入「列表行背景横条」裁剪页（4:1，D12；独立于卡面裁剪）。
+  Future<Uint8List?> _pushStripCropScreen(
+    BuildContext context,
+    Uint8List bytes,
+  ) {
+    return Navigator.of(context).push<Uint8List>(
+      MaterialPageRoute(
+        builder: (_) => CardFaceCropScreen(
+          sourceBytes: bytes,
+          aspectRatio: cardFaceStripAspectRatio,
+          outputHeight: cardFaceStripOutputHeight,
+          frameHint: '再裁剪一条 4:1 横条，用作「选择账户」列表行的背景',
+        ),
+      ),
+    );
+  }
+
   /// 选择卡面：选图 → **必须进裁剪页** → 确认才写入待保存状态；取消则不动。
   Future<void> _pickCardFace() async {
     final pick = widget.pickCardFaceBytes ?? _pickFromGallery;
@@ -233,8 +263,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final crop = widget.cropCardFace ?? _pushCropScreen;
     final cropped = await crop(context, bytes);
     if (cropped == null || !mounted) return; // 取消：不改动
+    // D12：额外裁剪一条 4:1「列表行背景横条」（独立于卡面裁剪，用同一原图）。
+    final cropStrip = widget.cropCardFaceStrip ?? _pushStripCropScreen;
+    final strip = await cropStrip(context, bytes);
+    if (!mounted) return;
     setState(() {
       _cardFace = cropped;
+      _cardFaceStrip = strip; // 未裁横条则为 null（保持默认底色）
       _maskOpacity = null; // 新卡面：回到按亮度建议
       _faceLuminance = null;
     });
@@ -249,6 +284,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final note = _noteCtrl.text.trim();
     final initialBalance = _parseYuanToFen(_balanceCtrl.text) ?? 0;
     final faceOpacity = _cardFace == null ? null : _effectiveMaskOpacity;
+    final faceStrip = _cardFace == null ? null : _cardFaceStrip;
     setState(() => _submitting = true);
     try {
       if (_isEdit) {
@@ -261,6 +297,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           note: note,
           cardFace: _cardFace,
           cardFaceOpacity: faceOpacity,
+          cardFaceStrip: faceStrip,
           clearCardFace: _cardFace == null,
         );
       } else {
@@ -279,6 +316,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           note: note,
           cardFace: _cardFace,
           cardFaceOpacity: faceOpacity,
+          cardFaceStrip: faceStrip,
         );
       }
       if (mounted) Navigator.of(context).pop(true);
@@ -386,6 +424,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                     ? null
                     : () => setState(() {
                           _cardFace = null;
+                          _cardFaceStrip = null;
                           _maskOpacity = null;
                           _faceLuminance = null;
                         }),

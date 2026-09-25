@@ -20,7 +20,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTestingWith(super.executor);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -89,6 +89,11 @@ FROM attachments_old''');
             // 二十九期 F6：账户新增卡面遮罩不透明度（可空 INTEGER，null = 自动建议值）。
             await migrator.database.customStatement(
                 'ALTER TABLE accounts ADD COLUMN card_face_opacity INTEGER;');
+          }
+          if (from < 11) {
+            // 二十九期 F8：账户新增「列表行背景横条」图（可空 BLOB，null = 默认底色）。
+            await migrator.database.customStatement(
+                'ALTER TABLE accounts ADD COLUMN card_face_strip BLOB;');
           }
         },
         beforeOpen: (details) async {

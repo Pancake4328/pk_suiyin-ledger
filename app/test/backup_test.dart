@@ -215,12 +215,14 @@ void main() {
       await journals.load();
       final journalId = journals.currentJournalId!;
       final face = Uint8List.fromList([1, 3, 5, 7, 9, 11, 13]);
+      final strip = Uint8List.fromList([2, 4, 6, 8, 10]);
       await container.read(accountsControllerProvider.notifier).create(
             journalId: journalId,
             name: '卡面账户',
             type: 'savings',
             cardFace: face,
             cardFaceOpacity: 42,
+            cardFaceStrip: strip,
           );
       container.dispose();
 
@@ -236,6 +238,7 @@ void main() {
         expect(account.name, '卡面账户');
         expect(account.cardFace, face);
         expect(account.cardFaceOpacity, 42, reason: '遮罩不透明度随备份走');
+        expect(account.cardFaceStrip, strip, reason: '列表行背景横条随备份走');
       } finally {
         await db2.close();
         try {

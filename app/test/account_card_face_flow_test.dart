@@ -115,11 +115,17 @@ void main() {
     expect(find.byType(Image), findsNothing);
   });
 
-  testWidgets('确认裁剪 → 显示已设置；保存后落库为新卡面', (tester) async {
+  testWidgets('确认裁剪 → 显示已设置；保存后落库为新卡面 + 横条（D12）', (tester) async {
     final cropped = await pngBytes(tester);
+    final strip = Uint8List.fromList([7, 7, 7, 7, 7, 7]);
+    var stripCropCalled = 0;
     await tester.pumpWidget(wrap(AccountFormScreen(
       pickCardFaceBytes: () async => Uint8List.fromList([1, 2, 3]),
       cropCardFace: (context, bytes) async => cropped,
+      cropCardFaceStrip: (context, bytes) async {
+        stripCropCalled++;
+        return strip;
+      },
     )));
     await tester.pumpAndSettle();
 
@@ -138,6 +144,8 @@ void main() {
     final row = await db.select(db.accounts).getSingle();
     expect(row.name, '卡面卡');
     expect(row.cardFace, cropped);
+    expect(stripCropCalled, 1, reason: '设置卡面时额外裁剪一条列表行横条（D12）');
+    expect(row.cardFaceStrip, strip);
   });
 
   testWidgets('编辑：移除卡面 → 保存后 cardFace 置空（恢复默认）', (tester) async {
