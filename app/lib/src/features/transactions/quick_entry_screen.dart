@@ -910,11 +910,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               ),
             ],
           ),
-          // 「设为周期记账」：转账为双行流水，规则表既有约束不支持（与详情页一致），故不提供。
-          if (!isTransfer) ...[
-            const SizedBox(height: 8),
-            _buildRecurrenceCard(),
-          ],
           const SizedBox(height: 16),
           if (isTransfer) ...[
             _buildAccountPicker(
@@ -933,6 +928,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               onChanged: (v) => setState(() => _toAccountId = v),
             ),
           ] else ...[
+            // 三十期 F7 / I6：账户行在前，「设为周期记账」紧随其后。
+            // （转账为双行流水，规则表既有约束不支持，故仅在非转账分支提供。）
             _buildAccountPicker(
               label: '账户',
               errorText: '请选择账户',
@@ -940,6 +937,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               accounts: activeAccounts,
               onChanged: (v) => setState(() => _accountId = v),
             ),
+            const SizedBox(height: 16),
+            _buildRecurrenceCard(),
           ],
           if (!isTransfer) ...[
             const SizedBox(height: 16),
