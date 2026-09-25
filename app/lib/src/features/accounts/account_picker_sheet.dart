@@ -8,7 +8,7 @@ import 'accounts_controller.dart';
 ///
 /// - 每条显示该账户**自己的图标**（图标管理里的账户图标）；
 /// - D13 版式：**左右外侧边距保持 16 不收窄**，**条目内部左右内边距收紧**（10），
-///   **上下留白加大**（条目更高更舒展）；
+///   条目内部上下留白较大（16）；三十期 F8 仅把**相邻条目之间的纵向间隔**收到 6；
 /// - 有 [AccountBrief.cardFaceStrip] 的账户以横条图作背景并叠必要遮罩，无则默认底色。
 Future<int?> showAccountPickerSheet(
   BuildContext context, {
@@ -57,8 +57,9 @@ Future<int?> showAccountPickerSheet(
                 itemBuilder: (_, i) {
                   final a = accounts[i];
                   return Padding(
-                    // 行间留白加大，条目更舒展。
-                    padding: const EdgeInsets.only(bottom: 12),
+                    // 三十期 F8 / I7（D12=A）：相邻账户**纵向间隔** 12 → 6，
+                    // 收紧条目之间的距离；横向内边距与条目内边距不动。
+                    padding: const EdgeInsets.only(bottom: 6),
                     child: AccountPickerRow(
                       account: a,
                       selected: a.id == current,
