@@ -20,6 +20,44 @@ const double accountCardAspectRatio = 1.45;
 /// 亮度分界：平均亮度低于该值视为「深色卡面」，用白字 + 深色遮罩。
 const double darkFaceLuminanceThreshold = 0.55;
 
+/// 深色卡面的遮罩不透明度**建议下限**（二十九期 F6）：保证白字可读。
+const int darkFaceMinMaskOpacity = 55;
+
+/// 浅色卡面的遮罩不透明度**建议下限**（二十九期 F6）：保证深字可读。
+const int lightFaceMinMaskOpacity = 72;
+
+/// 按卡面平均亮度给出遮罩不透明度的建议值（0–100）。
+///
+/// [luminance] 为 null（未计算/无卡面）按深色处理。仅作建议，不强制覆盖用户选择。
+int suggestedFaceMaskOpacity(double? luminance) =>
+    (luminance == null || luminance < darkFaceLuminanceThreshold)
+        ? darkFaceMinMaskOpacity
+        : lightFaceMinMaskOpacity;
+
+/// 生成卡面可读性遮罩渐变（二十九期 F6）。
+///
+/// [opacity] 为 0–100：0 = 不叠遮罩、100 = 最浓；[isDark] 决定遮罩颜色
+/// （深色图用黑遮罩配白字、浅色图用白遮罩配深字）。
+LinearGradient faceMaskGradient({
+  required bool isDark,
+  required int opacity,
+}) {
+  final base = opacity.clamp(0, 100) / 100.0;
+  return LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: isDark
+        ? [
+            Colors.black.withValues(alpha: base),
+            Colors.black.withValues(alpha: base * 0.33),
+          ]
+        : [
+            Colors.white.withValues(alpha: base),
+            Colors.white.withValues(alpha: base * 0.42),
+          ],
+  );
+}
+
 /// 计算图片平均亮度（0=黑，1=白）。
 ///
 /// 先按 [targetWidth] 降采样解码（防大图内存尖峰），再逐像素取
@@ -129,18 +167,12 @@ class _AccountBalanceCardState extends State<AccountBalanceCard> {
             if (hasFace)
               DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isDark
-                        ? [
-                            Colors.black.withValues(alpha: 0.55),
-                            Colors.black.withValues(alpha: 0.18),
-                          ]
-                        : [
-                            Colors.white.withValues(alpha: 0.72),
-                            Colors.white.withValues(alpha: 0.30),
-                          ],
+                  // 二十九期 F6：用户设定值优先；未设置时按亮度自动建议。
+                  gradient: faceMaskGradient(
+                    isDark: isDark,
+                    opacity:
+                        a.cardFaceOpacity ??
+                        suggestedFaceMaskOpacity(_luminance),
                   ),
                 ),
               ),

@@ -85,6 +85,23 @@ void main() {
     expect(size.width / size.height, closeTo(accountCardAspectRatio, 0.01));
   });
 
+  test('遮罩渐变：0 = 全透明、100 = 最浓；建议值按亮度分档（二十九期 F6）', () {
+    final g0 = faceMaskGradient(isDark: true, opacity: 0);
+    expect(g0.colors.first.a, 0.0);
+    expect(g0.colors.last.a, 0.0);
+
+    final g100 = faceMaskGradient(isDark: true, opacity: 100);
+    expect(g100.colors.first.a, 1.0);
+
+    final light100 = faceMaskGradient(isDark: false, opacity: 100);
+    expect(light100.colors.first.a, 1.0);
+
+    // 按亮度给建议下限（深 55 / 浅 72），null 按深色。
+    expect(suggestedFaceMaskOpacity(0.1), darkFaceMinMaskOpacity);
+    expect(suggestedFaceMaskOpacity(0.9), lightFaceMinMaskOpacity);
+    expect(suggestedFaceMaskOpacity(null), darkFaceMinMaskOpacity);
+  });
+
   testWidgets('亮度判定：纯黑 ≈ 0、纯白 ≈ 1（用于遮罩自适应）', (tester) async {
     final black = await solidPng(tester, Colors.black);
     final white = await solidPng(tester, Colors.white);
