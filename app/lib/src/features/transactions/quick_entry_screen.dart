@@ -25,7 +25,6 @@ import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/category_picker_grid.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/picker_row.dart';
-import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
 import 'attachment_store.dart';
@@ -706,6 +705,69 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
     );
   }
 
+  /// 「设为周期记账」区块（三十期 F7 / I6）：与账户行等**同款 boxed 容器**
+  /// （`surfaceSunk` 底 + 细描边 + `radiusControl` 圆角），不再用突兀的白卡
+  /// 再套一层下沉子卡；内嵌共享 [RecurrenceEditorForm]，字段与校验不另起一套。
+  Widget _buildRecurrenceCard() {
+    return Material(
+      color: AppTokens.surfaceSunk,
+      borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppTokens.radiusControl),
+          border: Border.all(color: AppTokens.hairline),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('设为周期记账'),
+              subtitle: const Text('保存后按周期自动生成下一期，本笔不计入已生成'),
+              value: _recurEnabled,
+              onChanged: (v) => setState(() {
+                _recurEnabled = v;
+                if (v) {
+                  _recurrence ??= RecurrenceDraft(
+                    freq: 'monthly',
+                    day: _selectedDate.day,
+                    auto: true,
+                  );
+                } else {
+                  _recurrence = null;
+                }
+              }),
+            ),
+            // 打开开关后：共享周期编辑器**直接内嵌**（不再另起下沉子卡）。
+            if (_recurEnabled) ...[
+              const SizedBox(height: 4),
+              RecurrenceEditorForm(
+                key: _recurrenceFormKey,
+                freq: _recurrence?.freq ?? 'monthly',
+                day: _recurrence?.day ?? _selectedDate.day,
+                auto: _recurrence?.auto ?? true,
+                onChanged: (d) => setState(() => _recurrence = d),
+              ),
+              if (_recurrenceNextDate != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, left: 2),
+                  child: Text(
+                    '下次生成：'
+                    '${DateFormat('yyyy-MM-dd').format(_recurrenceNextDate!)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppTokens.textTertiary,
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildFormStep(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
     final activeAccounts = accounts.where((a) => a.active).toList();
@@ -848,70 +910,6 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               ),
             ],
           ),
-          // 「设为周期记账」：转账为双行流水，规则表既有约束不支持（与详情页一致），故不提供。
-          if (!isTransfer) ...[
-            SectionCard(
-              margin: const EdgeInsets.only(top: 8),
-              // SectionCard 为 DecoratedBox 底色，ListTile 需就近的 Material 承载墨水效果。
-              child: Material(
-                color: Colors.transparent,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('设为周期记账'),
-                      subtitle: const Text('保存后按周期自动生成下一期，本笔不计入已生成'),
-                      value: _recurEnabled,
-                      onChanged: (v) => setState(() {
-                        _recurEnabled = v;
-                        if (v) {
-                          _recurrence ??= RecurrenceDraft(
-                            freq: 'monthly',
-                            day: _selectedDate.day,
-                            auto: true,
-                          );
-                        } else {
-                          _recurrence = null;
-                        }
-                      }),
-                    ),
-                    // 打开开关后：共享周期编辑器作为**子卡片内嵌**（不再是独立弹层）。
-                    if (_recurEnabled) ...[
-                      const SizedBox(height: 4),
-                      Material(
-                        color: AppTokens.surfaceSunk,
-                        borderRadius:
-                            BorderRadius.circular(AppTokens.radiusControl),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                          child: RecurrenceEditorForm(
-                            key: _recurrenceFormKey,
-                            freq: _recurrence?.freq ?? 'monthly',
-                            day: _recurrence?.day ?? _selectedDate.day,
-                            auto: _recurrence?.auto ?? true,
-                            onChanged: (d) => setState(() => _recurrence = d),
-                          ),
-                        ),
-                      ),
-                      if (_recurrenceNextDate != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8, left: 2),
-                          child: Text(
-                            '下次生成：'
-                            '${DateFormat('yyyy-MM-dd').format(_recurrenceNextDate!)}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTokens.textTertiary,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           if (isTransfer) ...[
             _buildAccountPicker(
@@ -930,6 +928,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               onChanged: (v) => setState(() => _toAccountId = v),
             ),
           ] else ...[
+            // 三十期 F7 / I6：账户行在前，「设为周期记账」紧随其后。
+            // （转账为双行流水，规则表既有约束不支持，故仅在非转账分支提供。）
             _buildAccountPicker(
               label: '账户',
               errorText: '请选择账户',
@@ -937,6 +937,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               accounts: activeAccounts,
               onChanged: (v) => setState(() => _accountId = v),
             ),
+            const SizedBox(height: 16),
+            _buildRecurrenceCard(),
           ],
           if (!isTransfer) ...[
             const SizedBox(height: 16),
