@@ -12,6 +12,12 @@ import 'account_balance_card.dart' show bankCardAspectRatio;
 /// 裁剪输出上限高度（D9=A：1080×680，此处按高度 680、宽度 ≈ 680×1.586 ≈ 1078）。
 const int cardFaceOutputHeight = 680;
 
+/// 「列表行背景横条」裁剪比例（二十九期 F8/D12=A：约 4:1）。
+const double cardFaceStripAspectRatio = 4.0;
+
+/// 「列表行背景横条」裁剪输出高度（4:1 → 宽 800）。
+const int cardFaceStripOutputHeight = 200;
+
 /// 裁剪页解码时限制的最大宽度（大图先降采样再解码，防内存尖峰）。
 const int cardFaceDecodeWidthCap = 1440;
 
@@ -26,6 +32,7 @@ Future<Uint8List> cropViewportToPng({
   required Size frameSize,
   required Matrix4 transform,
   int outHeight = cardFaceOutputHeight,
+  double aspectRatio = bankCardAspectRatio,
 }) async {
   final inverse = Matrix4.inverted(transform);
   final topLeft = MatrixUtils.transformPoint(inverse, Offset.zero);
@@ -42,9 +49,10 @@ Future<Uint8List> cropViewportToPng({
   final srcRect = _clampPreserveAspect(
     Rect.fromPoints(topLeft, bottomRight),
     imageRect,
+    aspectRatio,
   );
 
-  final outWidth = (outHeight * bankCardAspectRatio).round();
+  final outWidth = (outHeight * aspectRatio).round();
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   canvas.drawImageRect(
@@ -68,22 +76,22 @@ Future<Uint8List> cropViewportToPng({
   }
 }
 
-/// 把 [r] 限制在 [bounds] 内，且保持银行卡比例（避免边缘出现透明/黑边、拉伸）。
-Rect _clampPreserveAspect(Rect r, Rect bounds) {
+/// 把 [r] 限制在 [bounds] 内，且保持 [aspectRatio]（避免边缘出现透明/黑边、拉伸）。
+Rect _clampPreserveAspect(Rect r, Rect bounds, double aspectRatio) {
   var w = r.width;
   var h = r.height;
-  if (w / h > bankCardAspectRatio) {
-    w = h * bankCardAspectRatio;
+  if (w / h > aspectRatio) {
+    w = h * aspectRatio;
   } else {
-    h = w / bankCardAspectRatio;
+    h = w / aspectRatio;
   }
   if (w > bounds.width) {
     w = bounds.width;
-    h = w / bankCardAspectRatio;
+    h = w / aspectRatio;
   }
   if (h > bounds.height) {
     h = bounds.height;
-    w = h * bankCardAspectRatio;
+    w = h * aspectRatio;
   }
   final center = r.center;
   var left = center.dx - w / 2;
@@ -99,11 +107,23 @@ class CardFaceCropScreen extends StatefulWidget {
   const CardFaceCropScreen({
     super.key,
     required this.sourceBytes,
+    this.aspectRatio = bankCardAspectRatio,
+    this.outputHeight = cardFaceOutputHeight,
+    this.frameHint = '拖动 / 双指缩放，把要用的部分放进银行卡比例取景框',
     @visibleForTesting this.cropOverride,
     @visibleForTesting this.decodedOverride,
   });
 
   final Uint8List sourceBytes;
+
+  /// 取景框/输出比例（默认银行卡卡面比例；列表行横条传 4:1）。
+  final double aspectRatio;
+
+  /// 裁剪输出高度（默认卡面 680；横条 200）。
+  final int outputHeight;
+
+  /// 取景框说明文案。
+  final String frameHint;
 
   /// 测试注入：替换真实裁剪实现（真实实现见 [cropViewportToPng]）。
   final Future<Uint8List> Function(
@@ -177,7 +197,7 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final frameW = constraints.maxWidth;
-        final frameH = frameW / bankCardAspectRatio;
+        final frameH = frameW / widget.aspectRatio;
         _frameSize = Size(frameW, frameH);
         final coverScale = math.max(
           frameW / image.width,
@@ -230,6 +250,8 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
               source: _image!,
               frameSize: _frameSize,
               transform: _tc.value,
+              outHeight: widget.outputHeight,
+              aspectRatio: widget.aspectRatio,
             );
       if (mounted) Navigator.of(context).pop(bytes);
     } catch (e) {
@@ -267,17 +289,17 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
         ],
       ),
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 8, bottom: 12),
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 12),
           child: Text(
-            '拖动 / 双指缩放，把要用的部分放进银行卡比例取景框',
-            style: TextStyle(color: AppTokens.textTertiary, fontSize: 12),
+            widget.frameHint,
+            style: const TextStyle(color: AppTokens.textTertiary, fontSize: 12),
           ),
         ),
         if (!_ready)
-          const AspectRatio(
-            aspectRatio: bankCardAspectRatio,
-            child: Center(child: CircularProgressIndicator()),
+          AspectRatio(
+            aspectRatio: widget.aspectRatio,
+            child: const Center(child: CircularProgressIndicator()),
           )
         else
           _buildViewport(),
