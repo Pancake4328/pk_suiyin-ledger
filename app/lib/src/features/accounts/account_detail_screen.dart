@@ -176,22 +176,29 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppTokens.gapPage,
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: PillTabs(
-                                items: const ['支出', '收入'],
-                                selectedIndex: _showIncome ? 1 : 0,
-                                onChanged: (i) =>
-                                    setState(() => _showIncome = i == 1),
+                        // 三十期 F6 / I2：档位按钮与周期下拉**纵向等高**。
+                        // 以左侧 PillTabs 的自然高度为基准，用 IntrinsicHeight +
+                        // CrossAxisAlignment.stretch 把右侧下拉补足到同高；
+                        // 不改 PillTabs 自身实现，其它页面不受影响。
+                        child: IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: PillTabs(
+                                  items: const ['支出', '收入'],
+                                  selectedIndex: _showIncome ? 1 : 0,
+                                  onChanged: (i) =>
+                                      setState(() => _showIncome = i == 1),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            RangePresetDropdown(
-                              range: _range,
-                              onChanged: (r) => setState(() => _range = r),
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              RangePresetDropdown(
+                                range: _range,
+                                onChanged: (r) => setState(() => _range = r),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
