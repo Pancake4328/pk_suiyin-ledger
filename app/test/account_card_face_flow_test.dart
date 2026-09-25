@@ -13,6 +13,7 @@ import 'package:suiyin_ledger/src/data/database_provider.dart';
 import 'package:suiyin_ledger/src/features/accounts/account_form_screen.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_controller.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_providers.dart';
+import 'package:suiyin_ledger/src/features/accounts/card_face_crop_screen.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_controller.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_controller.dart';
@@ -97,7 +98,7 @@ void main() {
         pickCalled++;
         return Uint8List.fromList([1, 2, 3]);
       },
-      cropCardFace: (context, bytes) async {
+      cropCardFaces: (context, bytes) async {
         cropCalled++;
         expect(bytes, Uint8List.fromList([1, 2, 3]));
         return null; // 取消裁剪
@@ -121,10 +122,13 @@ void main() {
     var stripCropCalled = 0;
     await tester.pumpWidget(wrap(AccountFormScreen(
       pickCardFaceBytes: () async => Uint8List.fromList([1, 2, 3]),
-      cropCardFace: (context, bytes) async => cropped,
-      cropCardFaceStrip: (context, bytes) async {
+      cropCardFaces: (context, bytes) async {
         stripCropCalled++;
-        return strip;
+        return CardFaceCropResult(
+          cardFace: cropped,
+          cardFaceStrip: strip,
+          cardFaceOpacity: 55,
+        );
       },
     )));
     await tester.pumpAndSettle();
@@ -144,7 +148,7 @@ void main() {
     final row = await db.select(db.accounts).getSingle();
     expect(row.name, '卡面卡');
     expect(row.cardFace, cropped);
-    expect(stripCropCalled, 1, reason: '设置卡面时额外裁剪一条列表行横条（D12）');
+    expect(stripCropCalled, 1, reason: '一体化裁剪页一次产出卡面 + 列表行横条（F5）');
     expect(row.cardFaceStrip, strip);
   });
 
@@ -203,17 +207,26 @@ void main() {
     expect(accounts.state.firstWhere((x) => x.id == a.id).cardFaceOpacity, 100);
   });
 
-  testWidgets('F6：遮罩不透明度滑块可无极调节并实时预览', (tester) async {
+  testWidgets('F5：遮罩不透明度滑块在裁剪页可无极调节（建议值 → 0）', (tester) async {
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final face = await pngBytes(tester); // 深蓝 → 建议 55
-    final existing = await accounts.create(
-        journalId: journalId, name: '滑块卡', type: 'savings', cardFace: face);
+    final png = await pngBytes(tester); // 深蓝 → 建议 55
+    late ui.Image image;
+    await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(png);
+      image = (await codec.getNextFrame()).image;
+      codec.dispose();
+    });
 
-    await tester.pumpWidget(wrap(AccountFormScreen(accountId: existing.id)));
+    await tester.pumpWidget(wrap(CardFaceCropScreen(
+      sourceBytes: png,
+      decodedOverride: image,
+      cropOverride: (source, frame, transform) async =>
+          Uint8List.fromList([1, 2, 3]),
+    )));
     await tester.pumpAndSettle();
 
     // 未设置遮罩 → 显示按亮度建议值（深色 55）。
@@ -228,12 +241,6 @@ void main() {
     expect(tester.widget<Slider>(find.byType(Slider)).value, 0.0);
     expect(find.text('0%'), findsOneWidget);
 
-    // 保存后持久化到该账户。
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-    final row = await (db.select(db.accounts)
-          ..where((t) => t.id.equals(existing.id)))
-        .getSingle();
-    expect(row.cardFaceOpacity, 0);
+    image.dispose();
   });
 }

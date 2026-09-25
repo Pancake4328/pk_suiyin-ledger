@@ -24,10 +24,7 @@ import 'account_balance_card.dart'
 import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 import 'card_face_crop_screen.dart'
-    show
-        CardFaceCropScreen,
-        cardFaceStripAspectRatio,
-        cardFaceStripOutputHeight;
+    show CardFaceCropResult, CardFaceCropScreen;
 
 const _accountTypes = {
   '现金': 'cash',
@@ -57,8 +54,7 @@ class AccountFormScreen extends ConsumerStatefulWidget {
     super.key,
     this.accountId,
     @visibleForTesting this.pickCardFaceBytes,
-    @visibleForTesting this.cropCardFace,
-    @visibleForTesting this.cropCardFaceStrip,
+    @visibleForTesting this.cropCardFaces,
   });
 
   /// 为空表示新建；非空表示编辑该账户。
@@ -72,13 +68,13 @@ class AccountFormScreen extends ConsumerStatefulWidget {
   /// 测试注入：选图（真实实现用 `image_picker`）。
   final Future<Uint8List?> Function()? pickCardFaceBytes;
 
-  /// 测试注入：进入裁剪并返回结果（真实实现推 [CardFaceCropScreen]）。
-  final Future<Uint8List?> Function(BuildContext context, Uint8List bytes)?
-      cropCardFace;
-
-  /// 测试注入：额外裁剪「列表行背景横条」（4:1，D12）。
-  final Future<Uint8List?> Function(BuildContext context, Uint8List bytes)?
-      cropCardFaceStrip;
+  /// 测试注入：进入**一体化裁剪页**并返回结果（真实实现推 [CardFaceCropScreen]）。
+  ///
+  /// 三十期 F5：一次进入完成「卡面 + 4:1 横条 + 遮罩」两段式，取消返回 null。
+  final Future<CardFaceCropResult?> Function(
+    BuildContext context,
+    Uint8List bytes,
+  )? cropCardFaces;
 
   @override
   ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
@@ -111,9 +107,6 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   /// 本次是否改动过卡面/横条（选新图、移除）——未触碰则保存时整组不写。
   bool _faceTouched = false;
-
-  /// 本次是否改动过遮罩不透明度（拖动滑块）——未触碰则保存时不写。
-  bool _opacityTouched = false;
 
   bool get _isEdit => widget.accountId != null;
 
@@ -247,51 +240,32 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     return file.readAsBytes();
   }
 
-  /// 进入裁剪页（确认返回裁剪后的 PNG；取消返回 null = 不改变原卡面）。
-  Future<Uint8List?> _pushCropScreen(
+  /// 进入**一体化裁剪页**（两段式：卡面 → 4:1 横条；确认返回 [CardFaceCropResult]，
+  /// 取消返回 null = 不改变原卡面）。
+  Future<CardFaceCropResult?> _pushCropScreen(
     BuildContext context,
     Uint8List bytes,
   ) {
-    return Navigator.of(context).push<Uint8List>(
+    return Navigator.of(context).push<CardFaceCropResult>(
       MaterialPageRoute(
         builder: (_) => CardFaceCropScreen(sourceBytes: bytes),
       ),
     );
   }
 
-  /// 进入「列表行背景横条」裁剪页（4:1，D12；独立于卡面裁剪）。
-  Future<Uint8List?> _pushStripCropScreen(
-    BuildContext context,
-    Uint8List bytes,
-  ) {
-    return Navigator.of(context).push<Uint8List>(
-      MaterialPageRoute(
-        builder: (_) => CardFaceCropScreen(
-          sourceBytes: bytes,
-          aspectRatio: cardFaceStripAspectRatio,
-          outputHeight: cardFaceStripOutputHeight,
-          frameHint: '再裁剪一条 4:1 横条，用作「选择账户」列表行的背景',
-        ),
-      ),
-    );
-  }
-
-  /// 选择卡面：选图 → **必须进裁剪页** → 确认才写入待保存状态；取消则不动。
+  /// 选择卡面：选图 → **必须进一体化裁剪页**（卡面 + 横条 + 遮罩）→
+  /// 确认才写入待保存状态；取消则不动。
   Future<void> _pickCardFace() async {
     final pick = widget.pickCardFaceBytes ?? _pickFromGallery;
     final bytes = await pick();
     if (bytes == null || !mounted) return;
-    final crop = widget.cropCardFace ?? _pushCropScreen;
-    final cropped = await crop(context, bytes);
-    if (cropped == null || !mounted) return; // 取消：不改动
-    // D12：额外裁剪一条 4:1「列表行背景横条」（独立于卡面裁剪，用同一原图）。
-    final cropStrip = widget.cropCardFaceStrip ?? _pushStripCropScreen;
-    final strip = await cropStrip(context, bytes);
-    if (!mounted) return;
+    final crop = widget.cropCardFaces ?? _pushCropScreen;
+    final result = await crop(context, bytes);
+    if (result == null || !mounted) return; // 取消：不改动
     setState(() {
-      _cardFace = cropped;
-      _cardFaceStrip = strip; // 未裁横条则为 null（保持默认底色）
-      _maskOpacity = null; // 新卡面：回到按亮度建议
+      _cardFace = result.cardFace;
+      _cardFaceStrip = result.cardFaceStrip;
+      _maskOpacity = result.cardFaceOpacity; // 遮罩在裁剪页内设定（F5 / D8=A）
       _faceLuminance = null;
       _faceTouched = true;
     });
@@ -309,8 +283,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final faceStrip = _cardFace == null ? null : _cardFaceStrip;
     // 三十期 F4 / D9=B：字段级「未触碰不写」——只把本次确实改过的卡面相关
     // 字段提交给控制器，避免只调遮罩时误清空卡面/横条。
+    // 三十期 F5 / D8=A：遮罩随卡面一起在裁剪页设定，故触碰卡面即视为同时提交遮罩。
     final faceTouched = _faceTouched;
-    final opacityTouched = _faceTouched || _opacityTouched;
+    final opacityTouched = _faceTouched;
     setState(() => _submitting = true);
     try {
       if (_isEdit) {
@@ -375,11 +350,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
 
   /// 「卡面图片」项：选择 / 预览（含遮罩实时预览）/ 不透明度滑块 / 移除。
   ///
-  /// 二十八期 F2 选择卡面；二十九期 F6 追加遮罩不透明度无极调节。
+  /// 二十八期 F2 选择卡面；二十九期 F6 遮罩不透明度。
+  ///
+  /// 三十期 F5 / D8=A：遮罩滑块已**迁到一体化裁剪页**（选图时设定），
+  /// 编辑页只保留「预览（按已存遮罩渲染）/ 重新裁剪 / 移除」。
   Widget _buildCardFaceField() {
     final hasFace = _cardFace != null;
     final opacity = _effectiveMaskOpacity;
-    final suggested = suggestedFaceMaskOpacity(_faceLuminance);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -399,7 +376,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 fit: StackFit.expand,
                 children: [
                   Image.memory(_cardFace!, fit: BoxFit.cover),
-                  // 实时预览：与详情页卡面同一遮罩渐变（F6）。
+                  // 预览：与详情页卡面同一遮罩渐变（按裁剪页设定值渲染）。
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: faceMaskGradient(
@@ -413,68 +390,26 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          Row(
-            children: [
-              const Icon(
-                Icons.opacity,
-                size: 18,
-                color: AppTokens.textSecondary,
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
               ),
-              Expanded(
-                child: Slider(
-                  value: opacity.toDouble(),
-                  min: 0,
-                  max: 100,
-                  onChanged: _submitting
-                      ? null
-                      : (v) => setState(() {
-                            _maskOpacity = v.round();
-                            _opacityTouched = true;
-                          }),
-                ),
-              ),
-              SizedBox(
-                width: 42,
-                child: Text(
-                  '$opacity%',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTokens.textSecondary,
-                  ),
-                ),
-              ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: _submitting
-                    ? null
-                    : () => setState(() {
-                          _cardFace = null;
-                          _cardFaceStrip = null;
-                          _maskOpacity = null;
-                          _faceLuminance = null;
-                          _faceTouched = true;
-                        }),
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('移除卡面图片'),
-              ),
-            ],
-          ),
-          if (_faceLuminance != null && opacity < suggested)
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 2),
-              child: Text(
-                '建议不低于 $suggested%（保证卡面文字可读）',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: AppTokens.textTertiary,
-                ),
-              ),
+              onPressed: _submitting
+                  ? null
+                  : () => setState(() {
+                        _cardFace = null;
+                        _cardFaceStrip = null;
+                        _maskOpacity = null;
+                        _faceLuminance = null;
+                        _faceTouched = true;
+                      }),
+              icon: const Icon(Icons.delete_outline, size: 18),
+              label: const Text('移除卡面图片'),
             ),
+          ),
         ],
       ],
     );

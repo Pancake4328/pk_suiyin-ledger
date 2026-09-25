@@ -132,26 +132,28 @@ void main() {
     source.dispose();
   });
 
-  Future<ParentBytes?> pushCropAndTap(
+  Future<CropResultHolder> openCrop(
     WidgetTester tester, {
     required ui.Image image,
-    required String button,
-    Future<Uint8List> Function(ui.Image, Size, Matrix4)? cropOverride,
+    required Future<Uint8List> Function(ui.Image, Size, Matrix4) cropOverride,
   }) async {
-    ParentBytes? result;
+    final holder = CropResultHolder();
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => ElevatedButton(
           onPressed: () {
             Navigator.of(context)
-                .push<Uint8List>(MaterialPageRoute(
+                .push<CardFaceCropResult>(MaterialPageRoute(
                   builder: (_) => CardFaceCropScreen(
                     sourceBytes: Uint8List(0),
                     decodedOverride: image,
                     cropOverride: cropOverride,
                   ),
                 ))
-                .then((v) => result = ParentBytes(v));
+                .then((v) {
+              holder.value = v;
+              holder.popped = true;
+            });
           },
           child: const Text('open'),
         ),
@@ -160,36 +162,87 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('裁剪卡面'), findsOneWidget);
-    await tester.tap(find.text(button));
-    await tester.pumpAndSettle();
-    return result;
+    return holder;
   }
 
-  testWidgets('裁剪页：取消返回 null（调用方据此不改动）', (tester) async {
+  testWidgets('一体化裁剪页：取消返回 null（不写库、无半成品）', (tester) async {
     final image = await makeImage(tester);
-    final result = await pushCropAndTap(tester, image: image, button: '取消');
-    expect(result, isNotNull);
-    expect(result!.bytes, isNull);
+    final holder = await openCrop(
+      tester,
+      image: image,
+      cropOverride: (source, frame, transform) async => Uint8List(0),
+    );
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(holder.popped, isTrue);
+    expect(holder.value, isNull);
     image.dispose();
   });
 
-  testWidgets('裁剪页：确认返回裁剪字节', (tester) async {
+  testWidgets('一体化裁剪页：两步式（卡面→横条）完成后回传两张图与遮罩',
+      (tester) async {
     final image = await makeImage(tester);
-    final expected = Uint8List.fromList([1, 2, 3, 4]);
-    final result = await pushCropAndTap(
+    final faceBytes = Uint8List.fromList([1, 2, 3, 4]);
+    final stripBytes = Uint8List.fromList([9, 8, 7]);
+    var calls = 0;
+    final holder = await openCrop(
       tester,
       image: image,
-      button: '确认',
-      cropOverride: (source, frame, transform) async => expected,
+      cropOverride: (source, frame, transform) async {
+        calls++;
+        return calls == 1 ? faceBytes : stripBytes;
+      },
     );
-    expect(result, isNotNull);
-    expect(result!.bytes, expected);
+
+    // 第 1 步：卡面。
+    expect(find.textContaining('第 1/2 步'), findsOneWidget);
+    expect(find.text('下一步'), findsOneWidget);
+    expect(find.byType(Slider), findsOneWidget, reason: '第 1 步页内可调遮罩');
+
+    await tester.tap(find.text('下一步'));
+    await tester.pumpAndSettle();
+
+    // 第 2 步：横条；可返回上一步。
+    expect(find.textContaining('第 2/2 步'), findsOneWidget);
+    expect(find.text('上一步'), findsOneWidget);
+    expect(find.text('完成'), findsOneWidget);
+    expect(calls, 1, reason: '进入第 2 步时先裁出卡面');
+    expect(holder.popped, isFalse);
+
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+
+    expect(calls, 2, reason: '完成后裁出横条');
+    expect(holder.popped, isTrue);
+    expect(holder.value!.cardFace, faceBytes);
+    expect(holder.value!.cardFaceStrip, stripBytes);
+    expect(holder.value!.cardFaceOpacity, inInclusiveRange(0, 100));
+    image.dispose();
+  });
+
+  testWidgets('一体化裁剪页：第 2 步「上一步」可回到第 1 步微调', (tester) async {
+    final image = await makeImage(tester);
+    final holder = await openCrop(
+      tester,
+      image: image,
+      cropOverride: (source, frame, transform) async =>
+          Uint8List.fromList([1]),
+    );
+    await tester.tap(find.text('下一步'));
+    await tester.pumpAndSettle();
+    expect(find.text('上一步'), findsOneWidget);
+
+    await tester.tap(find.text('上一步'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('第 1/2 步'), findsOneWidget);
+    expect(find.text('下一步'), findsOneWidget);
+    expect(holder.popped, isFalse);
     image.dispose();
   });
 }
 
-/// 包一层以区分「返回 null 结果」与「未返回」。
-class ParentBytes {
-  const ParentBytes(this.bytes);
-  final Uint8List? bytes;
+/// 捕获从裁剪页 pop 回来的结果 / 是否已 pop。
+class CropResultHolder {
+  CardFaceCropResult? value;
+  bool popped = false;
 }

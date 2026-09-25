@@ -71,10 +71,12 @@ void main() {
       expect(cardFaceAspectRatio, 1.6);
     });
 
-    test('裁剪页默认比例与输出高度均指向该常量', () {
-      final screen = CardFaceCropScreen(sourceBytes: Uint8List.fromList(const []));
-      expect(screen.aspectRatio, cardFaceAspectRatio);
-      expect(screen.outputHeight, cardFaceOutputHeight);
+    test('裁剪两级比例均为唯一常量（卡面 1.6 / 横条 4:1）', () {
+      // 三十期 F5：裁剪页改为两段式后不再接受自定义比例，卡面一律走
+      // cardFaceAspectRatio、横条一律走 cardFaceStripAspectRatio，杜绝第二套口径。
+      expect(cardFaceAspectRatio, 1.6);
+      expect(cardFaceStripAspectRatio, 4.0);
+      expect(cardFaceOutputHeight, 680);
     });
 
     test('裁剪输出宽度 = 高度 × 统一比例（680 × 1.6 = 1088）', () {
