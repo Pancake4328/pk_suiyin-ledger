@@ -39,6 +39,9 @@ class _CategoriesManagementScreenState
   Widget _buildNewCategory(
       BuildContext context, CategoriesController controller) {
     return SoftGroupCard(
+      // 三十期 F10 / I8（D13=A）：去掉默认底部外边距（14），
+      // 让「新建分类 ↔ 首条分类」的纵向间距由下方 SizedBox(4) 统一控制。
+      margin: EdgeInsets.zero,
       children: [
         SoftListTile(
           icon: Icons.add,
@@ -83,7 +86,8 @@ class _CategoriesManagementScreenState
           const SizedBox(height: 12),
           // 二十九期 F9 / I12：「新建分类」入口由底部 footer 上移到顶部操作区。
           _buildNewCategory(context, controller),
-          const SizedBox(height: 12),
+          // 三十期 F10 / I8（D13=A）：按钮与首条分类之间的纵向留白 12 → 4。
+          const SizedBox(height: 4),
           if (typed.isEmpty)
             const EmptyState(
               icon: Icons.category_outlined,
