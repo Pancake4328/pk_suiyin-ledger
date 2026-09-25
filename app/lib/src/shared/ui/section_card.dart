@@ -142,6 +142,8 @@ class SoftGroupCard extends StatelessWidget {
         Container(
           margin: margin,
           padding: padding,
+          // 三十期 F9：账户条目可用「卡面横条」作行背景，需裁到卡片圆角内。
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: AppTokens.surface,
             borderRadius: BorderRadius.circular(AppTokens.radiusCard),
