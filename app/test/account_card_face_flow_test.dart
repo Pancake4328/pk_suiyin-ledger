@@ -13,6 +13,7 @@ import 'package:suiyin_ledger/src/data/database_provider.dart';
 import 'package:suiyin_ledger/src/features/accounts/account_form_screen.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_controller.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_providers.dart';
+import 'package:suiyin_ledger/src/features/accounts/card_face_crop_screen.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_controller.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_controller.dart';
@@ -97,7 +98,7 @@ void main() {
         pickCalled++;
         return Uint8List.fromList([1, 2, 3]);
       },
-      cropCardFace: (context, bytes) async {
+      cropCardFaces: (context, bytes) async {
         cropCalled++;
         expect(bytes, Uint8List.fromList([1, 2, 3]));
         return null; // 取消裁剪
@@ -121,10 +122,13 @@ void main() {
     var stripCropCalled = 0;
     await tester.pumpWidget(wrap(AccountFormScreen(
       pickCardFaceBytes: () async => Uint8List.fromList([1, 2, 3]),
-      cropCardFace: (context, bytes) async => cropped,
-      cropCardFaceStrip: (context, bytes) async {
+      cropCardFaces: (context, bytes) async {
         stripCropCalled++;
-        return strip;
+        return CardFaceCropResult(
+          cardFace: cropped,
+          cardFaceStrip: strip,
+          cardFaceOpacity: 55,
+        );
       },
     )));
     await tester.pumpAndSettle();
@@ -144,7 +148,7 @@ void main() {
     final row = await db.select(db.accounts).getSingle();
     expect(row.name, '卡面卡');
     expect(row.cardFace, cropped);
-    expect(stripCropCalled, 1, reason: '设置卡面时额外裁剪一条列表行横条（D12）');
+    expect(stripCropCalled, 1, reason: '一体化裁剪页一次产出卡面 + 列表行横条（F5）');
     expect(row.cardFaceStrip, strip);
   });
 

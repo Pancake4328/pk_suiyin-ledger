@@ -16,6 +16,7 @@ import 'package:suiyin_ledger/src/features/accounts/accounts_controller.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_management_screen.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_providers.dart';
 import 'package:suiyin_ledger/src/features/accounts/assets_screen.dart';
+import 'package:suiyin_ledger/src/features/accounts/card_face_crop_screen.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 
@@ -182,8 +183,11 @@ void main() {
       await tester.pumpWidget(wrap(AccountFormScreen(
         accountId: a.id,
         pickCardFaceBytes: () async => Uint8List.fromList([1, 2, 3]),
-        cropCardFace: (context, bytes) async => newFace,
-        cropCardFaceStrip: (context, bytes) async => newStrip,
+        cropCardFaces: (context, bytes) async => CardFaceCropResult(
+          cardFace: newFace,
+          cardFaceStrip: newStrip,
+          cardFaceOpacity: 55,
+        ),
       )));
       await tester.pumpAndSettle();
       await tester.tap(find.text('卡面图片'));

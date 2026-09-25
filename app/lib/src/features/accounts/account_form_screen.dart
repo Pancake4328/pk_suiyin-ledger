@@ -24,10 +24,7 @@ import 'account_balance_card.dart'
 import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 import 'card_face_crop_screen.dart'
-    show
-        CardFaceCropScreen,
-        cardFaceStripAspectRatio,
-        cardFaceStripOutputHeight;
+    show CardFaceCropResult, CardFaceCropScreen;
 
 const _accountTypes = {
   '现金': 'cash',
@@ -57,8 +54,7 @@ class AccountFormScreen extends ConsumerStatefulWidget {
     super.key,
     this.accountId,
     @visibleForTesting this.pickCardFaceBytes,
-    @visibleForTesting this.cropCardFace,
-    @visibleForTesting this.cropCardFaceStrip,
+    @visibleForTesting this.cropCardFaces,
   });
 
   /// 为空表示新建；非空表示编辑该账户。
@@ -72,13 +68,13 @@ class AccountFormScreen extends ConsumerStatefulWidget {
   /// 测试注入：选图（真实实现用 `image_picker`）。
   final Future<Uint8List?> Function()? pickCardFaceBytes;
 
-  /// 测试注入：进入裁剪并返回结果（真实实现推 [CardFaceCropScreen]）。
-  final Future<Uint8List?> Function(BuildContext context, Uint8List bytes)?
-      cropCardFace;
-
-  /// 测试注入：额外裁剪「列表行背景横条」（4:1，D12）。
-  final Future<Uint8List?> Function(BuildContext context, Uint8List bytes)?
-      cropCardFaceStrip;
+  /// 测试注入：进入**一体化裁剪页**并返回结果（真实实现推 [CardFaceCropScreen]）。
+  ///
+  /// 三十期 F5：一次进入完成「卡面 + 4:1 横条 + 遮罩」两段式，取消返回 null。
+  final Future<CardFaceCropResult?> Function(
+    BuildContext context,
+    Uint8List bytes,
+  )? cropCardFaces;
 
   @override
   ConsumerState<AccountFormScreen> createState() => _AccountFormScreenState();
@@ -247,53 +243,35 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     return file.readAsBytes();
   }
 
-  /// 进入裁剪页（确认返回裁剪后的 PNG；取消返回 null = 不改变原卡面）。
-  Future<Uint8List?> _pushCropScreen(
+  /// 进入**一体化裁剪页**（两段式：卡面 → 4:1 横条；确认返回 [CardFaceCropResult]，
+  /// 取消返回 null = 不改变原卡面）。
+  Future<CardFaceCropResult?> _pushCropScreen(
     BuildContext context,
     Uint8List bytes,
   ) {
-    return Navigator.of(context).push<Uint8List>(
+    return Navigator.of(context).push<CardFaceCropResult>(
       MaterialPageRoute(
         builder: (_) => CardFaceCropScreen(sourceBytes: bytes),
       ),
     );
   }
 
-  /// 进入「列表行背景横条」裁剪页（4:1，D12；独立于卡面裁剪）。
-  Future<Uint8List?> _pushStripCropScreen(
-    BuildContext context,
-    Uint8List bytes,
-  ) {
-    return Navigator.of(context).push<Uint8List>(
-      MaterialPageRoute(
-        builder: (_) => CardFaceCropScreen(
-          sourceBytes: bytes,
-          aspectRatio: cardFaceStripAspectRatio,
-          outputHeight: cardFaceStripOutputHeight,
-          frameHint: '再裁剪一条 4:1 横条，用作「选择账户」列表行的背景',
-        ),
-      ),
-    );
-  }
-
-  /// 选择卡面：选图 → **必须进裁剪页** → 确认才写入待保存状态；取消则不动。
+  /// 选择卡面：选图 → **必须进一体化裁剪页**（卡面 + 横条 + 遮罩）→
+  /// 确认才写入待保存状态；取消则不动。
   Future<void> _pickCardFace() async {
     final pick = widget.pickCardFaceBytes ?? _pickFromGallery;
     final bytes = await pick();
     if (bytes == null || !mounted) return;
-    final crop = widget.cropCardFace ?? _pushCropScreen;
-    final cropped = await crop(context, bytes);
-    if (cropped == null || !mounted) return; // 取消：不改动
-    // D12：额外裁剪一条 4:1「列表行背景横条」（独立于卡面裁剪，用同一原图）。
-    final cropStrip = widget.cropCardFaceStrip ?? _pushStripCropScreen;
-    final strip = await cropStrip(context, bytes);
-    if (!mounted) return;
+    final crop = widget.cropCardFaces ?? _pushCropScreen;
+    final result = await crop(context, bytes);
+    if (result == null || !mounted) return; // 取消：不改动
     setState(() {
-      _cardFace = cropped;
-      _cardFaceStrip = strip; // 未裁横条则为 null（保持默认底色）
-      _maskOpacity = null; // 新卡面：回到按亮度建议
+      _cardFace = result.cardFace;
+      _cardFaceStrip = result.cardFaceStrip;
+      _maskOpacity = result.cardFaceOpacity; // 遮罩在裁剪页内设定（F5 / D8=A）
       _faceLuminance = null;
       _faceTouched = true;
+      _opacityTouched = true;
     });
     _recomputeLuminance();
     if (mounted) showAppToast(context, '已选择卡面，保存后生效');
