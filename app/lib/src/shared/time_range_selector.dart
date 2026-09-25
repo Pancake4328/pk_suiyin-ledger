@@ -186,7 +186,10 @@ class RangePresetDropdown extends StatelessWidget {
             size: 20,
             color: AppTokens.textSecondary,
           ),
-          style: const TextStyle(
+          // 以主题 bodyMedium 为基底（保留字体族/回退），避免裸 TextStyle
+          // 在离屏渲染或自定义字体下丢失 fontFamily。
+          style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
+              .copyWith(
             fontSize: 13.5,
             fontWeight: FontWeight.w600,
             color: AppTokens.textPrimary,
