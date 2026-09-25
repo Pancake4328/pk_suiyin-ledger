@@ -180,27 +180,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                     SoftGroupCard(
                       children: [
                         for (final a in accounts.where((a) => a.type == type))
-                          SoftListTile(
-                            // 三十期 F9 / I11（D11=A）：**纵向加高**（条目上下留白
-                            // 11 → 16）；横向内边距保持 16 不动（不得靠收窄横向冒充）。
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 16,
-                            ),
-                            leading: StoredIcon(a.icon,
-                                size: 22, fallback: AppIcons.fallbackAccount),
-                            title: a.name + (a.active ? '' : '（停用）'),
-                            trailingText: (a.balance < 0 ? '-' : '') +
-                                formatFen(a.balance.abs()),
-                            trailingTextColor:
-                                a.balance < 0 ? Colors.red : Colors.teal,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => AccountDetailScreen(
-                                    accountId: a.id),
-                              ),
-                            ),
-                          ),
+                          _buildAccountRow(context, a),
                       ],
                     ),
                   ],
@@ -214,6 +194,53 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                 ),
               ],
             ),
+    );
+  }
+
+  /// 资产页账户条目（三十期 F9 / I11，D10=A + D11=A）：
+  /// - **纵向加高**（条目上下留白 11 → 16）、横向内边距保持 16 不动；
+  /// - 有卡面横条 [AccountBrief.cardFaceStrip] 时作**行背景**并叠可读遮罩
+  ///   （口径与「记一笔」账户选择弹层一致）；无卡面保持默认底色。
+  Widget _buildAccountRow(BuildContext context, AccountBrief a) {
+    final strip = a.cardFaceStrip;
+    final hasStrip = strip != null;
+    return Stack(
+      children: [
+        if (hasStrip)
+          Positioned.fill(
+            child: Image.memory(
+              strip,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+            ),
+          ),
+        if (hasStrip)
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                // 可读性遮罩：与账户选择弹层同口径（浅色蒙层）。
+                color: AppTokens.surface.withValues(alpha: 0.72),
+              ),
+            ),
+          ),
+        SoftListTile(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          leading: StoredIcon(
+            a.icon,
+            size: 22,
+            fallback: AppIcons.fallbackAccount,
+          ),
+          title: a.name + (a.active ? '' : '（停用）'),
+          trailingText:
+              (a.balance < 0 ? '-' : '') + formatFen(a.balance.abs()),
+          trailingTextColor: a.balance < 0 ? Colors.red : Colors.teal,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => AccountDetailScreen(accountId: a.id),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
