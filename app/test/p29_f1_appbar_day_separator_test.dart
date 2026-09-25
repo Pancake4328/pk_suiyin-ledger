@@ -58,8 +58,11 @@ void main() {
     });
   });
 
-  group('F1-2/F1-3 日头收窄居中', () {
-    testWidgets('DayGroupHeader 收窄为内容宽度、水平居中、字号不变', (tester) async {
+  // 三十期 F2（I5/D3）推翻了 p29 的「窄药丸居中」：日头恢复横向铺满、
+  // 左日期右金额。此处断言随 F2 更新为新形态，字号口径不变。
+  group('F1-2/F1-3 → p30-F2 日头形态（横向铺满、左日期右金额）', () {
+    testWidgets('DayGroupHeader 铺满可用宽度、日期靠左、合计靠右、字号不变',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(Colors.teal),
@@ -69,21 +72,22 @@ void main() {
         ),
       );
 
-      final pill = find.descendant(
-        of: find.byType(DayGroupHeader),
-        matching: find.byType(Container),
+      final screenWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      final header = find.byType(DayGroupHeader);
+
+      // 横向铺满：日头占满可用宽度（旧「窄药丸」形态已被 F2 推翻）。
+      expect(tester.getSize(header).width, closeTo(screenWidth, 0.5));
+
+      // 日期靠左、合计靠右，且两行文字上下居中对齐。
+      final dayRect = tester.getRect(find.text('2026-09-24'));
+      final totalRect = tester.getRect(find.text('-¥35.50'));
+      expect(dayRect.left, closeTo(0, 0.5));
+      expect(totalRect.right, closeTo(screenWidth, 0.5));
+      expect(
+        dayRect.center.dy,
+        closeTo(totalRect.center.dy, 0.5),
       );
-      expect(pill, findsOneWidget);
-
-      final screenWidth = tester.view.physicalSize.width /
-          tester.view.devicePixelRatio;
-      final pillSize = tester.getSize(pill);
-      final pillCenter = tester.getCenter(pill);
-
-      // 收窄：明显窄于整屏（旧实现为满宽）。
-      expect(pillSize.width, lessThan(screenWidth * 0.6));
-      // 居中：窄条水平中心与屏幕中心一致。
-      expect(pillCenter.dx, closeTo(screenWidth / 2, 0.5));
 
       // 字号不变：日期 titleSmall(14) / 合计 12。
       final dayText = tester.widget<Text>(find.text('2026-09-24'));
