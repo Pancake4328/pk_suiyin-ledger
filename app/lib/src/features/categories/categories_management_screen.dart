@@ -81,16 +81,15 @@ class _CategoriesManagementScreenState
             }),
           ),
           const SizedBox(height: 12),
+          // 二十九期 F9 / I12：「新建分类」入口由底部 footer 上移到顶部操作区。
+          _buildNewCategory(context, controller),
+          const SizedBox(height: 12),
           if (typed.isEmpty)
             const EmptyState(
               icon: Icons.category_outlined,
               title: '暂无分类',
             ),
         ],
-      ),
-      footer: Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: _buildNewCategory(context, controller),
       ),
       itemCount: rows.length,
       itemBuilder: (context, index) {
