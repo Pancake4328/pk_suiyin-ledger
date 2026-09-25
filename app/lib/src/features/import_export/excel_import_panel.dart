@@ -5,6 +5,7 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/ui/app_scaffold.dart';
 import '../journals/journals_providers.dart';
 import 'csv_parser.dart';
 import 'excel_parser.dart';
@@ -122,10 +123,13 @@ class _ExcelImportPanelState extends ConsumerState<ExcelImportPanel> {
       appBar: AppBar(
         title: const Text('导入 Excel'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.upload_file),
-            tooltip: '选择文件',
-            onPressed: _pickFile,
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconBubbleButton(
+              icon: Icons.upload_file,
+              tooltip: '选择文件',
+              onTap: _pickFile,
+            ),
           ),
         ],
       ),
