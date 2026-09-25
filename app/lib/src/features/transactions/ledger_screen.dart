@@ -8,6 +8,7 @@ import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
+import '../../shared/day_group_header.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/app_scaffold.dart';
@@ -699,28 +700,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     for (final day in byDay.keys) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 12, 6, 8),
-                        child: Row(
-                          children: [
-                            Text(
-                              day,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppTokens.textSecondary,
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              _dayTotal(byDay[day]!),
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppTokens.textTertiary,
-                              ),
-                            ),
-                          ],
-                        ),
+                      DayGroupHeader(
+                        day: day,
+                        totalText: _dayTotal(byDay[day]!),
                       ),
                       SoftGroupCard(
                         margin: const EdgeInsets.only(bottom: 12),
