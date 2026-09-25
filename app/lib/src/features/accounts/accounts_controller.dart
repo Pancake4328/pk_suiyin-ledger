@@ -20,6 +20,7 @@ class AccountBrief {
     required this.active,
     required this.note,
     this.cardFace,
+    this.cardFaceOpacity,
   });
 
   factory AccountBrief.fromAccount(Account account) => AccountBrief(
@@ -34,6 +35,7 @@ class AccountBrief {
         active: account.active,
         note: account.note,
         cardFace: account.cardFace,
+        cardFaceOpacity: account.cardFaceOpacity,
       );
 
   final int id;
@@ -49,6 +51,9 @@ class AccountBrief {
 
   /// 卡面图片字节（二十八期 F2）；null = 无卡面。
   final Uint8List? cardFace;
+
+  /// 卡面遮罩不透明度 0–100（二十九期 F6）；null = 未设置（按亮度自动建议）。
+  final int? cardFaceOpacity;
 }
 
 class AccountsController extends Notifier<List<AccountBrief>> {
@@ -84,6 +89,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
     String? note,
     String? cardNo,
     Uint8List? cardFace,
+    int? cardFaceOpacity,
   }) async {
     final cardNoEnc = cardNo == null || cardNo.isEmpty
         ? null
@@ -100,6 +106,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
             note: Value(note),
             cardNoEnc: Value(cardNoEnc),
             cardFace: Value(cardFace),
+            cardFaceOpacity: Value(cardFaceOpacity),
             active: const Value(true),
           ),
         );
@@ -122,6 +129,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
     bool? active,
     String? cardNo,
     Uint8List? cardFace,
+    int? cardFaceOpacity,
     bool clearCardFace = false,
   }) async {
     final account = await (_db.select(_db.accounts)
@@ -165,6 +173,10 @@ class AccountsController extends Notifier<List<AccountBrief>> {
             : (cardFace == null
                 ? const Value.absent()
                 : Value<Uint8List?>(cardFace)),
+        // 遮罩不透明度：传入非空才写（null = 不改动）。
+        cardFaceOpacity: cardFaceOpacity == null
+            ? const Value.absent()
+            : Value<int?>(cardFaceOpacity),
       );
       await (_db.update(_db.accounts)..where((t) => t.id.equals(id)))
           .write(companion);

@@ -15,7 +15,13 @@ import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../journals/journals_providers.dart';
-import 'account_balance_card.dart' show bankCardAspectRatio;
+import 'account_balance_card.dart'
+    show
+        averageImageLuminance,
+        bankCardAspectRatio,
+        darkFaceLuminanceThreshold,
+        faceMaskGradient,
+        suggestedFaceMaskOpacity;
 import 'accounts_providers.dart';
 import 'card_face_crop_screen.dart';
 
@@ -76,6 +82,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   /// 待保存的卡面字节（编辑时初值为原卡面；`null` = 无卡面）。
   Uint8List? _cardFace;
 
+  /// 卡面平均亮度（用于遮罩建议与文字颜色）；null = 未计算。
+  double? _faceLuminance;
+
+  /// 用户设定的遮罩不透明度（0–100）；null = 未手动设定（显示亮度建议值）。
+  int? _maskOpacity;
+
   /// 用户是否手动选过图标：一旦选过，名称/类型变化不再自动覆盖。
   bool _iconTouched = false;
   bool _submitting = false;
@@ -95,9 +107,36 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     _type = account?.type ?? 'cash';
     _icon = account?.icon ?? _defaultIconForType(_type);
     _cardFace = account?.cardFace;
+    _maskOpacity = account?.cardFaceOpacity;
+    if (_cardFace != null) _recomputeLuminance();
     // 编辑已有账户时视为已选定图标，避免名称/类型变化覆盖存量图标。
     _iconTouched = account != null;
   }
+
+  /// 计算当前卡面亮度（用于遮罩建议值/文字颜色）；失败保持原值。
+  Future<void> _recomputeLuminance() async {
+    final bytes = _cardFace;
+    if (bytes == null) {
+      if (mounted) setState(() => _faceLuminance = null);
+      return;
+    }
+    try {
+      final lum = await averageImageLuminance(bytes);
+      if (mounted && identical(_cardFace, bytes)) {
+        setState(() => _faceLuminance = lum);
+      }
+    } catch (_) {
+      // 解码失败：保持默认（按深色处理）。
+    }
+  }
+
+  /// 当前遮罩不透明度：用户设定优先，否则按亮度建议。
+  int get _effectiveMaskOpacity =>
+      _maskOpacity ?? suggestedFaceMaskOpacity(_faceLuminance);
+
+  bool get _faceIsDark =>
+      _faceLuminance == null ||
+      _faceLuminance! < darkFaceLuminanceThreshold;
 
   @override
   void dispose() {
@@ -194,7 +233,12 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final crop = widget.cropCardFace ?? _pushCropScreen;
     final cropped = await crop(context, bytes);
     if (cropped == null || !mounted) return; // 取消：不改动
-    setState(() => _cardFace = cropped);
+    setState(() {
+      _cardFace = cropped;
+      _maskOpacity = null; // 新卡面：回到按亮度建议
+      _faceLuminance = null;
+    });
+    _recomputeLuminance();
     if (mounted) showAppToast(context, '已选择卡面，保存后生效');
   }
 
@@ -204,6 +248,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     final name = _nameCtrl.text.trim();
     final note = _noteCtrl.text.trim();
     final initialBalance = _parseYuanToFen(_balanceCtrl.text) ?? 0;
+    final faceOpacity = _cardFace == null ? null : _effectiveMaskOpacity;
     setState(() => _submitting = true);
     try {
       if (_isEdit) {
@@ -215,6 +260,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           initialBalance: initialBalance,
           note: note,
           cardFace: _cardFace,
+          cardFaceOpacity: faceOpacity,
           clearCardFace: _cardFace == null,
         );
       } else {
@@ -232,6 +278,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           initialBalance: initialBalance,
           note: note,
           cardFace: _cardFace,
+          cardFaceOpacity: faceOpacity,
         );
       }
       if (mounted) Navigator.of(context).pop(true);
@@ -261,36 +308,103 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     );
   }
 
-  /// 「卡面图片」项：选择 / 预览 / 移除（二十八期 F2）。
+  /// 「卡面图片」项：选择 / 预览（含遮罩实时预览）/ 不透明度滑块 / 移除。
+  ///
+  /// 二十八期 F2 选择卡面；二十九期 F6 追加遮罩不透明度无极调节。
   Widget _buildCardFaceField() {
+    final hasFace = _cardFace != null;
+    final opacity = _effectiveMaskOpacity;
+    final suggested = suggestedFaceMaskOpacity(_faceLuminance);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PickerRow(
           label: '卡面图片',
-          value: _cardFace == null ? '未设置' : '已设置',
+          value: hasFace ? '已设置' : '未设置',
           boxed: true,
           onTap: _submitting ? null : _pickCardFace,
         ),
-        if (_cardFace != null) ...[
+        if (hasFace) ...[
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: AspectRatio(
               aspectRatio: bankCardAspectRatio,
-              child: Image.memory(_cardFace!, fit: BoxFit.cover),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.memory(_cardFace!, fit: BoxFit.cover),
+                  // 实时预览：与详情页卡面同一遮罩渐变（F6）。
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: faceMaskGradient(
+                        isDark: _faceIsDark,
+                        opacity: opacity,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _submitting
-                  ? null
-                  : () => setState(() => _cardFace = null),
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: const Text('移除卡面图片'),
-            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(
+                Icons.opacity,
+                size: 18,
+                color: AppTokens.textSecondary,
+              ),
+              Expanded(
+                child: Slider(
+                  value: opacity.toDouble(),
+                  min: 0,
+                  max: 100,
+                  onChanged: _submitting
+                      ? null
+                      : (v) => setState(() => _maskOpacity = v.round()),
+                ),
+              ),
+              SizedBox(
+                width: 42,
+                child: Text(
+                  '$opacity%',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTokens.textSecondary,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: _submitting
+                    ? null
+                    : () => setState(() {
+                          _cardFace = null;
+                          _maskOpacity = null;
+                          _faceLuminance = null;
+                        }),
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: const Text('移除卡面图片'),
+              ),
+            ],
           ),
+          if (_faceLuminance != null && opacity < suggested)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 2),
+              child: Text(
+                '建议不低于 $suggested%（保证卡面文字可读）',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppTokens.textTertiary,
+                ),
+              ),
+            ),
         ],
       ],
     );
