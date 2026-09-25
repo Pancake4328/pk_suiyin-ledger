@@ -207,7 +207,7 @@ void main() {
       }
     });
 
-    test('卡面：导出/恢复后 cardFace 字节保留（随备份走）', () async {
+    test('卡面：导出/恢复后 cardFace 字节与遮罩不透明度均保留（随备份走）', () async {
       final container = makeContainer();
       final auth = container.read(authControllerProvider.notifier);
       await auth.register('face-backup', 'pw123');
@@ -220,6 +220,7 @@ void main() {
             name: '卡面账户',
             type: 'savings',
             cardFace: face,
+            cardFaceOpacity: 42,
           );
       container.dispose();
 
@@ -234,6 +235,7 @@ void main() {
         final account = await db2.select(db2.accounts).getSingle();
         expect(account.name, '卡面账户');
         expect(account.cardFace, face);
+        expect(account.cardFaceOpacity, 42, reason: '遮罩不透明度随备份走');
       } finally {
         await db2.close();
         try {

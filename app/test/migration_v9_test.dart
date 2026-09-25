@@ -8,8 +8,8 @@ import 'package:suiyin_ledger/src/data/database.dart';
 /// 二十八期 F2：`accounts.card_face` 列 schema v9 迁移。
 ///
 /// 预置 v8 结构的 accounts（无 card_face）+ transactions（balance_after 可空），
-/// user_version=8，打开 AppDatabase 后验证：升级到 v9、**账户与流水数据不丢**、
-/// 旧账户 cardFace 为 null、重开幂等。
+/// user_version=8，打开 AppDatabase 后验证：升级到当前 schema（v10）、
+/// **账户与流水数据不丢**、旧账户 cardFace 为 null、重开幂等。
 void main() {
   late Directory dir;
   late File file;
@@ -73,7 +73,7 @@ CREATE TABLE transactions (
     raw.execute('PRAGMA user_version = 8;');
   }
 
-  test('v8 → v9：新增 card_face 列，账户与流水数据不丢，user_version 升到 9', () async {
+  test('v8 → 当前：新增 card_face 列，账户与流水数据不丢，user_version 升到 10', () async {
     final db = AppDatabase.forTestingWith(NativeDatabase(file, setup: seedV8));
 
     final accounts = await db.select(db.accounts).get();
@@ -88,7 +88,7 @@ CREATE TABLE transactions (
     expect(txs.single.amount, 100);
     expect(txs.single.balanceAfter, 99900, reason: '升级路径余额回填照常执行');
 
-    expect(await userVersion(db), 9);
+    expect(await userVersion(db), 10);
     await db.close();
   });
 
@@ -101,7 +101,7 @@ CREATE TABLE transactions (
     final row = await second.select(second.accounts).getSingle();
     expect(row.id, 1);
     expect(row.cardFace, isNull);
-    expect(await userVersion(second), 9);
+    expect(await userVersion(second), 10);
     await second.close();
   });
 }
