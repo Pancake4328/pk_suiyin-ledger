@@ -22,6 +22,7 @@ import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 import 'package:suiyin_ledger/src/features/reports/reports_screen.dart';
 import 'package:suiyin_ledger/src/features/transactions/transactions_controller.dart';
 import 'package:suiyin_ledger/src/features/transactions/transactions_providers.dart';
+import 'package:suiyin_ledger/src/shared/day_group_header.dart';
 import 'package:suiyin_ledger/src/shared/ui/tx_list_tile.dart';
 
 class FakePathProvider extends PathProviderPlatform {
@@ -299,8 +300,11 @@ void main() {
       expect(find.text('已用'), findsOneWidget);
       expect(find.text('剩余'), findsOneWidget);
       expect(find.byType(TxListTile), findsNWidgets(2));
-      expect(find.text('-¥1.00'), findsOneWidget);
-      expect(find.text('-¥0.30'), findsOneWidget);
+      // 二十九期 F2：按天分组，日头复用共享 DayGroupHeader（两笔各占一天）。
+      expect(find.byType(DayGroupHeader), findsNWidgets(2));
+      // 日头「当日合计」与该笔流水金额同文案，故各出现两次。
+      expect(find.text('-¥1.00'), findsNWidgets(2));
+      expect(find.text('-¥0.30'), findsNWidgets(2));
     });
 
     testWidgets('空周期：显示空态', (tester) async {
