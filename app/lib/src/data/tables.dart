@@ -42,6 +42,10 @@ class Accounts extends Table {
 
   /// 银行卡卡面（二十八期 F2）：裁剪后的图片字节（PNG）。null = 无卡面（默认样式）。
   BlobColumn get cardFace => blob().nullable()();
+
+  /// 卡面可读性遮罩不透明度（二十九期 F6）：0–100（0 = 不叠遮罩、100 = 最浓）。
+  /// null = 未设置（按卡面亮度自动给建议值，兼容旧数据）。
+  IntColumn get cardFaceOpacity => integer().nullable()();
 }
 
 class Categories extends Table {

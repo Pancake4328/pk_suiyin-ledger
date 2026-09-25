@@ -177,4 +177,55 @@ void main() {
     final brief = accounts.state.firstWhere((x) => x.id == a.id);
     expect(brief.cardFace, face);
   });
+
+  test('F6：遮罩不透明度持久化（重进 load 仍在）与 0/100 边界', () async {
+    final face = Uint8List.fromList([9, 9, 9]);
+    final a = await accounts.create(
+      journalId: journalId,
+      name: '遮罩卡',
+      type: 'savings',
+      cardFace: face,
+      cardFaceOpacity: 0,
+    );
+    await accounts.load();
+    expect(accounts.state.firstWhere((x) => x.id == a.id).cardFaceOpacity, 0,
+        reason: '0% 是合法值，重进应仍在');
+    await accounts.update(a.id, cardFaceOpacity: 100);
+    await accounts.load();
+    expect(accounts.state.firstWhere((x) => x.id == a.id).cardFaceOpacity, 100);
+  });
+
+  testWidgets('F6：遮罩不透明度滑块可无极调节并实时预览', (tester) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final face = await pngBytes(tester); // 深蓝 → 建议 55
+    final existing = await accounts.create(
+        journalId: journalId, name: '滑块卡', type: 'savings', cardFace: face);
+
+    await tester.pumpWidget(wrap(AccountFormScreen(account: existing)));
+    await tester.pumpAndSettle();
+
+    // 未设置遮罩 → 显示按亮度建议值（深色 55）。
+    final slider = find.byType(Slider);
+    expect(slider, findsOneWidget);
+    expect(tester.widget<Slider>(slider).value, 55.0);
+    expect(find.text('55%'), findsOneWidget);
+
+    // 拖到最左 → 0%（不叠遮罩），实时预览数值同步。
+    await tester.drag(slider, const Offset(-1000, 0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 0.0);
+    expect(find.text('0%'), findsOneWidget);
+
+    // 保存后持久化到该账户。
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    final row = await (db.select(db.accounts)
+          ..where((t) => t.id.equals(existing.id)))
+        .getSingle();
+    expect(row.cardFaceOpacity, 0);
+  });
 }
