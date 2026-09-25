@@ -17,6 +17,9 @@ import 'package:suiyin_ledger/src/shared/time_range_selector.dart';
 
 import 'support/render_helper.dart';
 
+/// 三十期 F6 渲染核验输出目录（刻意不用 /tmp）。
+const String _outDir = '/home/pancake/p30_render';
+
 ThemeData _cjkTheme(ThemeData base) => base.copyWith(
       textTheme: base.textTheme.apply(
         fontFamily: cjkFontFamily,
@@ -124,5 +127,16 @@ void main() {
         (dropBox.decoration! as BoxDecoration).borderRadius as BorderRadius;
     expect(dropRadius.topLeft, pillRadius.topLeft);
     expect(dropRadius.topLeft.x, AppTokens.radiusControl);
+  });
+
+  testWidgets('账户页该行渲染核验出图（中文可读）', (tester) async {
+    final file = await renderToPng(
+      tester,
+      wrap(AccountDetailScreen(accountId: accountId)),
+      '$_outDir/p30_f6_account_controls.png',
+      size: const Size(420, 560),
+    );
+    expect(file.existsSync(), isTrue);
+    expect(file.lengthSync(), greaterThan(1000));
   });
 }
