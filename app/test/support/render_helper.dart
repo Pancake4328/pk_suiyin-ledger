@@ -27,8 +27,31 @@ const String latinFontPath =
 /// 通过 [loadLatinFont] 注册到引擎的字体 family 名。
 const String latinFontFamily = 'Latin';
 
+/// Material 图标字体（Flutter SDK 自带，OTF）。
+///
+/// IX 期 F3 追加：测试环境默认不加载图标字体，`Icon`/`StoredIcon` 会渲染成方框；
+/// 加载后离屏渲染图中的 Material 图标可见。首选 Flutter SDK 缓存路径，
+/// 其次回退本机确认路径与 `build/unit_test_assets` 产物。
+String? _findMaterialIconsPath() {
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  final candidates = <String>[
+    if (flutterRoot != null && flutterRoot.isNotEmpty)
+      '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    '/home/pancake/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    'build/unit_test_assets/fonts/MaterialIcons-Regular.otf',
+  ];
+  for (final p in candidates) {
+    if (File(p).existsSync()) return p;
+  }
+  return null;
+}
+
+/// 通过 [loadMaterialIconsFont] 注册到引擎的字体 family 名。
+const String materialIconsFontFamily = 'MaterialIcons';
+
 bool _cjkFontLoaded = false;
 bool _latinFontLoaded = false;
+bool _materialIconsLoaded = false;
 
 /// 用 [FontLoader] 把 [cjkFontPath] 注册为 [cjkFontFamily]。
 ///
@@ -46,6 +69,20 @@ Future<void> loadLatinFont() async {
   if (_latinFontLoaded) return;
   await _loadFont(latinFontFamily, latinFontPath);
   _latinFontLoaded = true;
+}
+
+/// 用 [FontLoader] 把 Flutter SDK 自带的 Material 图标字体注册为
+/// [materialIconsFontFamily]（family 名与框架 `Icon` 使用的 `MaterialIcons` 一致）。
+///
+/// 幂等：重复调用只加载一次。字体文件缺失时抛 [StateError]。
+Future<void> loadMaterialIconsFont() async {
+  if (_materialIconsLoaded) return;
+  final path = _findMaterialIconsPath();
+  if (path == null) {
+    throw StateError('未找到 Material 图标字体（MaterialIcons-Regular.otf）');
+  }
+  await _loadFont(materialIconsFontFamily, path);
+  _materialIconsLoaded = true;
 }
 
 /// 同步读取字体文件并注册到引擎。
@@ -79,6 +116,7 @@ Future<File> renderToPng(
 }) async {
   await loadChineseFont();
   await loadLatinFont();
+  await loadMaterialIconsFont();
 
   final previousSize = tester.view.physicalSize;
   final previousDpr = tester.view.devicePixelRatio;
