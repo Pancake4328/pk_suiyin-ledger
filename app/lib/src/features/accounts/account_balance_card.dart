@@ -7,7 +7,14 @@ import '../../shared/amount_format.dart';
 import 'accounts_controller.dart';
 
 /// 银行卡比例（真实卡 85.60 × 53.98 mm ≈ 1.586:1，二十八期 F2 D5=A）。
+///
+/// 用于**卡面裁剪取景框**与裁剪输出（见 `card_face_crop_screen.dart`），
+/// 二十九期 F3 刻意保持该裁剪比例不变。
 const double bankCardAspectRatio = 1.586;
+
+/// 账户**卡片展示**比例（二十九期 F3 / D2=A）：由银行卡 1.586 收窄至 1.45，
+/// 观感更协调。仅影响详情页卡片的显示宽高比，**不改裁剪与存储**。
+const double accountCardAspectRatio = 1.45;
 
 /// 亮度分界：平均亮度低于该值视为「深色卡面」，用白字 + 深色遮罩。
 const double darkFaceLuminanceThreshold = 0.55;
@@ -102,7 +109,7 @@ class _AccountBalanceCardState extends State<AccountBalanceCard> {
     final onFace = hasFace ? (isDark ? Colors.white : Colors.black87) : null;
 
     return AspectRatio(
-      aspectRatio: bankCardAspectRatio,
+      aspectRatio: accountCardAspectRatio,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
         child: Stack(

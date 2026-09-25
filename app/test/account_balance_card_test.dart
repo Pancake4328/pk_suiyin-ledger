@@ -64,7 +64,7 @@ void main() {
     expect(find.byType(Image), findsNothing, reason: '无卡面不渲染图片');
 
     final size = tester.getSize(find.byType(AccountBalanceCard));
-    expect(size.width / size.height, closeTo(bankCardAspectRatio, 0.01));
+    expect(size.width / size.height, closeTo(accountCardAspectRatio, 0.01));
   });
 
   testWidgets('有卡面：渲染图片铺满，卡片保持银行卡比例', (tester) async {
@@ -74,7 +74,7 @@ void main() {
 
     expect(find.byType(Image), findsOneWidget);
     final size = tester.getSize(find.byType(AccountBalanceCard));
-    expect(size.width / size.height, closeTo(bankCardAspectRatio, 0.01));
+    expect(size.width / size.height, closeTo(accountCardAspectRatio, 0.01));
   });
 
   testWidgets('亮度判定：纯黑 ≈ 0、纯白 ≈ 1（用于遮罩自适应）', (tester) async {
