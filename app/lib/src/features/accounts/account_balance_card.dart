@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/app_theme.dart';
 import 'accounts_controller.dart';
 
 /// 银行卡比例（真实卡 85.60 × 53.98 mm ≈ 1.586:1，二十八期 F2 D5=A）。
@@ -148,20 +149,12 @@ class _AccountBalanceCardState extends State<AccountBalanceCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    a.name + (a.active ? '' : '（停用）'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: hasFace ? 14 : 12,
-                      color: onFace,
-                    ),
-                  ),
+                  // 二十九期 F3 / D3：卡面不再显示账户名（仅余额 + 备注）。
                   const Spacer(),
                   Text(
                     (a.balance < 0 ? '-' : '') + formatFen(a.balance.abs()),
                     style: TextStyle(
-                      fontSize: 28,
+                      fontSize: AppTokens.fontBalanceHero,
                       fontWeight: FontWeight.bold,
                       color: !hasFace
                           ? (a.balance < 0 ? Colors.red : Colors.black87)
