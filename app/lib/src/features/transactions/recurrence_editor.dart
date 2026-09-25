@@ -78,6 +78,121 @@ class RecurrenceDraft {
   final bool auto;
 }
 
+/// 周期规则编辑表单（频次 ChoiceChip + 日期 + 自动生成）。
+///
+/// 二十九期 F7：由 [showRecurrenceEditor] 的对话框内容抽出为可复用组件，
+/// 使「设置 → 周期管理」（对话框）与「记一笔」（内嵌子卡片）**同一字段与校验**。
+/// 通过 [GlobalKey] 读取 `state.draft` / `state.isValid`。
+class RecurrenceEditorForm extends StatefulWidget {
+  const RecurrenceEditorForm({
+    super.key,
+    this.freq = 'monthly',
+    this.day = 0,
+    this.auto = true,
+    this.onChanged,
+  });
+
+  final String freq;
+  final int day;
+  final bool auto;
+
+  /// 任一字段变化时回调（含尚未通过校验的中间态）。
+  final ValueChanged<RecurrenceDraft>? onChanged;
+
+  @override
+  State<RecurrenceEditorForm> createState() => RecurrenceEditorFormState();
+}
+
+class RecurrenceEditorFormState extends State<RecurrenceEditorForm> {
+  late String _freq;
+  late bool _auto;
+  late final TextEditingController _dayCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _freq = widget.freq;
+    _auto = widget.auto;
+    _dayCtrl = TextEditingController(
+      text: _freq == 'daily' ? '' : '${widget.day}',
+    )..addListener(_emit);
+  }
+
+  @override
+  void dispose() {
+    _dayCtrl
+      ..removeListener(_emit)
+      ..dispose();
+    super.dispose();
+  }
+
+  /// 当前草稿（day 解析失败为 -1，交由 [isValid] 判否）。
+  RecurrenceDraft get draft => RecurrenceDraft(
+        freq: _freq,
+        day: _freq == 'daily' ? 0 : (int.tryParse(_dayCtrl.text.trim()) ?? -1),
+        auto: _auto,
+      );
+
+  /// 字段校验是否通过（口径同 [RecurrenceFreq.dayValid]）。
+  bool get isValid {
+    final d = draft;
+    return RecurrenceFreq.dayValid(d.freq, d.day);
+  }
+
+  void _emit() => widget.onChanged?.call(draft);
+
+  void _selectFreq(String f) {
+    setState(() {
+      _freq = f;
+      _dayCtrl.text = f == 'daily' ? '' : '${RecurrenceFreq.defaultDay(f)}';
+    });
+    _emit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDaily = _freq == 'daily';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final f in RecurrenceFreq.order)
+              ChoiceChip(
+                label: Text(RecurrenceFreq.label(f)),
+                selected: _freq == f,
+                onSelected: (_) => _selectFreq(f),
+              ),
+          ],
+        ),
+        if (!isDaily) ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _dayCtrl,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: RecurrenceFreq.dayHint(_freq),
+            ),
+          ),
+        ],
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('自动生成'),
+          subtitle: const Text('每次进入 App 自动补齐到期记录'),
+          value: _auto,
+          onChanged: (v) {
+            setState(() => _auto = v);
+            _emit();
+          },
+        ),
+      ],
+    );
+  }
+}
+
 /// 弹出周期规则编辑对话框（频次 ChoiceChip + 日期 + 自动生成）。
 ///
 /// 返回 `null` = 取消；否则为校验通过后的字段。表单校验与设置页完全一致。
@@ -89,84 +204,34 @@ Future<RecurrenceDraft?> showRecurrenceEditor(
   bool auto = true,
   String confirmLabel = '保存',
 }) async {
-  var selectedFreq = freq;
-  var selectedDay = day;
-  var selectedAuto = auto;
-  final dayCtrl = TextEditingController(
-    text: selectedFreq == 'daily' ? '' : '$selectedDay',
-  );
-  final result = await showDialog<RecurrenceDraft>(
+  final formKey = GlobalKey<RecurrenceEditorFormState>();
+  return showDialog<RecurrenceDraft>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setLocal) {
-        final isDaily = selectedFreq == 'daily';
-        return AlertDialog(
-          title: Text(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final f in RecurrenceFreq.order)
-                    ChoiceChip(
-                      label: Text(RecurrenceFreq.label(f)),
-                      selected: selectedFreq == f,
-                      onSelected: (_) => setLocal(() {
-                        selectedFreq = f;
-                        selectedDay = RecurrenceFreq.defaultDay(f);
-                        dayCtrl.text = f == 'daily' ? '' : '$selectedDay';
-                      }),
-                    ),
-                ],
-              ),
-              if (!isDaily) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: dayCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: RecurrenceFreq.dayHint(selectedFreq),
-                  ),
-                ),
-              ],
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('自动生成'),
-                subtitle: const Text('每次进入 App 自动补齐到期记录'),
-                value: selectedAuto,
-                onChanged: (v) => setLocal(() => selectedAuto = v),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final newDay =
-                    isDaily ? 0 : int.tryParse(dayCtrl.text) ?? -1;
-                if (!RecurrenceFreq.dayValid(selectedFreq, newDay)) {
-                  showAppToast(ctx, '请输入有效的日期');
-                  return;
-                }
-                Navigator.of(ctx).pop(RecurrenceDraft(
-                  freq: selectedFreq,
-                  day: newDay,
-                  auto: selectedAuto,
-                ));
-              },
-              child: Text(confirmLabel),
-            ),
-          ],
-        );
-      },
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: RecurrenceEditorForm(
+        key: formKey,
+        freq: freq,
+        day: day,
+        auto: auto,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final state = formKey.currentState;
+            if (state == null || !state.isValid) {
+              showAppToast(ctx, '请输入有效的日期');
+              return;
+            }
+            Navigator.of(ctx).pop(state.draft);
+          },
+          child: Text(confirmLabel),
+        ),
+      ],
     ),
   );
-  dayCtrl.dispose();
-  return result;
 }
