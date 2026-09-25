@@ -96,6 +96,39 @@ void main() {
     source.dispose();
   });
 
+  testWidgets('cropViewportToPng：4:1 列表行横条输出（800×200，F8/D12）', (tester) async {
+    final source = await makeImage(tester, w: 800, h: 800);
+    final frame = Size(800, 800 / cardFaceStripAspectRatio);
+
+    late Uint8List out;
+    await tester.runAsync(() async {
+      out = await cropViewportToPng(
+        source: source,
+        frameSize: frame,
+        transform: Matrix4.identity(),
+        outHeight: cardFaceStripOutputHeight,
+        aspectRatio: cardFaceStripAspectRatio,
+      );
+    });
+
+    late ui.Image decoded;
+    await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(out);
+      decoded = (await codec.getNextFrame()).image;
+      codec.dispose();
+    });
+
+    expect(decoded.height, cardFaceStripOutputHeight);
+    expect(
+      decoded.width,
+      (cardFaceStripOutputHeight * cardFaceStripAspectRatio).round(),
+    );
+    expect(decoded.width / decoded.height, closeTo(4.0, 0.01));
+
+    decoded.dispose();
+    source.dispose();
+  });
+
   Future<ParentBytes?> pushCropAndTap(
     WidgetTester tester, {
     required ui.Image image,

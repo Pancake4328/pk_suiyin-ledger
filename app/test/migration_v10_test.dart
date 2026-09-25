@@ -9,7 +9,7 @@ import 'package:suiyin_ledger/src/data/database.dart';
 /// 二十九期 F6：`accounts.card_face_opacity` 列 schema v10 迁移。
 ///
 /// 预置 v9 结构的 accounts（含 card_face、无 card_face_opacity）+ transactions，
-/// user_version=9，打开 AppDatabase 后验证：升级到 v10、**账户与流水数据不丢**、
+/// user_version=9，打开 AppDatabase 后验证：升级到当前 schema、**账户与流水数据不丢**、
 /// 旧账户 cardFaceOpacity 为 null（走自动建议值）、重开幂等。
 void main() {
   late Directory dir;
@@ -74,7 +74,7 @@ CREATE TABLE transactions (
     raw.execute('PRAGMA user_version = 9;');
   }
 
-  test('v9 → v10：新增 card_face_opacity 列，账户/流水/卡面数据不丢，user_version 升到 10',
+  test('v9 → 当前：新增 card_face_opacity 列，账户/流水/卡面数据不丢，user_version 升到 11',
       () async {
     final db = AppDatabase.forTestingWith(NativeDatabase(file, setup: seedV9));
 
@@ -92,7 +92,7 @@ CREATE TABLE transactions (
     expect(txs.single.amount, 100);
     expect(txs.single.balanceAfter, 99900, reason: '升级路径余额回填照常执行');
 
-    expect(await userVersion(db), 10);
+    expect(await userVersion(db), 11);
     await db.close();
   });
 
@@ -105,7 +105,7 @@ CREATE TABLE transactions (
     final row = await second.select(second.accounts).getSingle();
     expect(row.id, 1);
     expect(row.cardFaceOpacity, isNull);
-    expect(await userVersion(second), 10);
+    expect(await userVersion(second), 11);
     await second.close();
   });
 }
