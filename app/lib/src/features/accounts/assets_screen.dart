@@ -198,7 +198,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
   }
 
   /// 资产页账户条目（三十期 F9 / I11，D10=A + D11=A）：
-  /// - **纵向加高**（条目上下留白 11 → 16）、横向内边距保持 16 不动；
+  /// - **纵向加高**（条目上下留白 11 → **20**；因 `SoftListTile` 的
+  ///   `minHeight: 56` 会把较小的上下留白吞掉，实测 16 仍是 56、20 才到 62），
+  ///   横向内边距保持 16 不动；
   /// - 有卡面横条 [AccountBrief.cardFaceStrip] 时作**行背景**并叠可读遮罩
   ///   （口径与「记一笔」账户选择弹层一致）；无卡面保持默认底色。
   Widget _buildAccountRow(BuildContext context, AccountBrief a) {
@@ -224,7 +226,7 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
             ),
           ),
         SoftListTile(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
           leading: StoredIcon(
             a.icon,
             size: 22,
