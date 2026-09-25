@@ -45,11 +45,11 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
   DateRange _range = resolveRange(RangePreset.month, DateTime.now());
 
   String get _rangeLabel => switch (_range.preset) {
-        RangePreset.week => '本周',
-        RangePreset.month => '本月',
-        RangePreset.year => '今年',
-        RangePreset.custom => '所选区间',
-      };
+    RangePreset.week => '本周',
+    RangePreset.month => '本月',
+    RangePreset.year => '今年',
+    RangePreset.custom => '所选区间',
+  };
 
   /// 当前方向（收入/支出）下该条流水计入的金额（分）。
   int _amountOf(TransactionBrief t) {
@@ -67,24 +67,24 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
     final pathName = pathNames[categoryId];
     if (pathName != null) return pathName;
     for (final node in nodes) {
-      final hit =
-          _flattenCat(node).where((c) => c.category.id == categoryId).firstOrNull;
+      final hit = _flattenCat(node)
+          .where((c) => c.category.id == categoryId)
+          .firstOrNull;
       if (hit != null) return hit.category.name;
     }
     return null;
   }
 
   List<CategoryNode> _flattenCat(CategoryNode node) => [
-        node,
-        ...node.children.expand((c) => _flattenCat(c)),
-      ];
+    node,
+    ...node.children.expand((c) => _flattenCat(c)),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsControllerProvider);
     final controller = ref.read(accountsControllerProvider.notifier);
-    final account =
-        accounts.where((a) => a.id == widget.accountId).firstOrNull;
+    final account = accounts.where((a) => a.id == widget.accountId).firstOrNull;
     if (account == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('账户')),
@@ -110,7 +110,8 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
 
     // 收支聚合：按当前范围取点（跨度 ≤ 62 天按天，年/更长跨度按月）。
     final spanDays = _range.end.difference(_range.start).inDays;
-    final byMonth = _range.preset == RangePreset.year ||
+    final byMonth =
+        _range.preset == RangePreset.year ||
         spanDays > NetWorthAggregator.monthlyThresholdDays;
     final monthly = <double>[];
     final labels = <String>[];
@@ -130,7 +131,11 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
       }
     } else {
       var d = DateTime(_range.start.year, _range.start.month, _range.start.day);
-      final lastDay = DateTime(_range.end.year, _range.end.month, _range.end.day);
+      final lastDay = DateTime(
+        _range.end.year,
+        _range.end.month,
+        _range.end.day,
+      );
       while (!d.isAfter(lastDay)) {
         var sum = 0.0;
         for (final t in accountTxs) {
@@ -146,174 +151,216 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
       }
     }
     final maxV = monthly.fold<double>(0, (a, b) => b > a ? b : a);
-    final labelInterval =
-        monthly.length <= 10 ? 1 : (monthly.length / 6).ceil();
+    final labelInterval = monthly.length <= 10
+        ? 1
+        : (monthly.length / 6).ceil();
 
     return Scaffold(
       appBar: AppBar(title: Text(account.name)),
       body: Column(
         children: [
-          // 余额大卡（银行卡比例，二十八期 F2）
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.gapPage,
-              12,
-              AppTokens.gapPage,
-              12,
-            ),
-            child: AccountBalanceCard(account: account),
-          ),
-          // 范围选择（周 / 月 / 年 / 自定义）
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.gapPage),
-            child: RangePresetSelector(
-              range: _range,
-              onChanged: (r) => setState(() => _range = r),
-            ),
-          ),
-          const SizedBox(height: 8),
-          // 收支折线（切换）
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.gapPage),
-            child: Row(
-              children: [
-                Expanded(
-                  child: PillTabs(
-                    items: const ['支出', '收入'],
-                    selectedIndex: _showIncome ? 1 : 0,
-                    onChanged: (i) => setState(() => _showIncome = i == 1),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(_showIncome ? '$_rangeLabel收入' : '$_rangeLabel支出',
-                    style: Theme.of(context).textTheme.bodySmall),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 160,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppTokens.gapPage),
-              child: LineChart(
-                LineChartData(
-                  minX: 0,
-                  maxX: (monthly.length - 1).toDouble(),
-                  minY: 0,
-                  maxY: maxV > 0 ? maxV * 1.2 : 1,
-                  gridData: const FlGridData(drawVerticalLine: false),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 28,
-                        interval: labelInterval.toDouble(),
-                        getTitlesWidget: (value, meta) {
-                          final i = value.round();
-                          if (i < 0 || i >= monthly.length) {
-                            return const SizedBox.shrink();
-                          }
-                          return SideTitleWidget(
-                            meta: meta,
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                labels[i],
-                                style: const TextStyle(fontSize: 9),
+          // 二十九期 F4（I3/D7）：卡面 + 范围/切换 + 折线 + 流水纳入同一滚动域，
+          // 底部「编辑/调账/删除」保持固定（既有交互不退化）。
+          Expanded(
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 余额大卡（银行卡比例，二十八期 F2）
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppTokens.gapPage,
+                          12,
+                          AppTokens.gapPage,
+                          12,
+                        ),
+                        child: AccountBalanceCard(account: account),
+                      ),
+                      // 范围选择（周 / 月 / 年 / 自定义）
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTokens.gapPage,
+                        ),
+                        child: RangePresetSelector(
+                          range: _range,
+                          onChanged: (r) => setState(() => _range = r),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      // 收支折线（切换）
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTokens.gapPage,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: PillTabs(
+                                items: const ['支出', '收入'],
+                                selectedIndex: _showIncome ? 1 : 0,
+                                onChanged: (i) =>
+                                    setState(() => _showIncome = i == 1),
                               ),
                             ),
-                          );
-                        },
+                            const SizedBox(width: 12),
+                            Text(
+                              _showIncome ? '$_rangeLabel收入' : '$_rangeLabel支出',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 160,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTokens.gapPage,
+                          ),
+                          child: LineChart(
+                            LineChartData(
+                              minX: 0,
+                              maxX: (monthly.length - 1).toDouble(),
+                              minY: 0,
+                              maxY: maxV > 0 ? maxV * 1.2 : 1,
+                              gridData: const FlGridData(
+                                drawVerticalLine: false,
+                              ),
+                              borderData: FlBorderData(show: false),
+                              titlesData: FlTitlesData(
+                                topTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                rightTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                leftTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                bottomTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 28,
+                                    interval: labelInterval.toDouble(),
+                                    getTitlesWidget: (value, meta) {
+                                      final i = value.round();
+                                      if (i < 0 || i >= monthly.length) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      return SideTitleWidget(
+                                        meta: meta,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 4,
+                                          ),
+                                          child: Text(
+                                            labels[i],
+                                            style: const TextStyle(fontSize: 9),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                              lineBarsData: [
+                                LineChartBarData(
+                                  spots: [
+                                    for (var i = 0; i < monthly.length; i++)
+                                      FlSpot(i.toDouble(), monthly[i]),
+                                  ],
+                                  color: _showIncome
+                                      ? Colors.green
+                                      : Colors.blue,
+                                  barWidth: 2,
+                                  isCurved: false,
+                                  dotData: const FlDotData(show: false),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                    ],
+                  ),
+                ),
+                // 本账户流水（随卡面/图表一起滚动）
+                if (accountTxs.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: EmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: '本账户暂无流水',
                       ),
                     ),
-                  ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: [
-                        for (var i = 0; i < monthly.length; i++)
-                          FlSpot(i.toDouble(), monthly[i]),
-                      ],
-                      color: _showIncome ? Colors.green : Colors.blue,
-                      barWidth: 2,
-                      isCurved: false,
-                      dotData: const FlDotData(show: false),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const Divider(height: 1),
-          // 本账户流水
-          Expanded(
-            child: accountTxs.isEmpty
-                ? const Center(
-                    child: EmptyState(
-                      icon: Icons.receipt_long_outlined,
-                      title: '本账户暂无流水',
-                    ),
                   )
-                : ListView(
+                else
+                  SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppTokens.gapPage,
                       4,
                       AppTokens.gapPage,
                       16,
                     ),
-                    children: [
-                      for (final day in byDay.keys) ...[
-                        DayGroupHeader(
-                          day: day,
-                          totalText: _txDayTotal(byDay[day]!),
-                        ),
-                        SoftGroupCard(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          children: [
-                            for (final t in byDay[day]!)
-                              TxListTile(
-                                timeText: DateFormat('HH:mm').format(t.datetime),
-                                leading: Icon(
-                                  _txIcon(t.type),
-                                  size: 18,
-                                  color: AppTokens.colorForTxType(
-                                    t.type,
-                                    amountSign: t.amount.sign,
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        for (final day in byDay.keys) ...[
+                          DayGroupHeader(
+                            day: day,
+                            totalText: _txDayTotal(byDay[day]!),
+                          ),
+                          SoftGroupCard(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            children: [
+                              for (final t in byDay[day]!)
+                                TxListTile(
+                                  timeText: DateFormat('HH:mm')
+                                      .format(t.datetime),
+                                  leading: Icon(
+                                    _txIcon(t.type),
+                                    size: 18,
+                                    color: AppTokens.colorForTxType(
+                                      t.type,
+                                      amountSign: t.amount.sign,
+                                    ),
                                   ),
-                                ),
-                                note: '',
-                                fallbackTitle: (t.type == 'transfer_out' ||
-                                        t.type == 'transfer_in')
-                                    ? '转账'
-                                    : (_categoryNameOf(t.categoryId) ??
-                                        (t.note.isNotEmpty ? t.note : '')),
-                                trailing: TxTrailingAmount(
-                                  amountText:
-                                      _txSign(t.type) + formatFen(t.amount),
-                                  subText: t.balanceAfter == null
-                                      ? '余额待重算'
-                                      : '余额 ${formatFen(t.balanceAfter!)}',
-                                  amountColor: AppTokens.colorForTxType(
-                                    t.type,
-                                    amountSign: t.amount.sign,
+                                  note: '',
+                                  fallbackTitle:
+                                      (t.type == 'transfer_out' ||
+                                          t.type == 'transfer_in')
+                                      ? '转账'
+                                      : (_categoryNameOf(t.categoryId) ??
+                                            (t.note.isNotEmpty ? t.note : '')),
+                                  trailing: TxTrailingAmount(
+                                    amountText:
+                                        _txSign(t.type) + formatFen(t.amount),
+                                    subText: t.balanceAfter == null
+                                        ? '余额待重算'
+                                        : '余额 ${formatFen(t.balanceAfter!)}',
+                                    amountColor: AppTokens.colorForTxType(
+                                      t.type,
+                                      amountSign: t.amount.sign,
+                                    ),
                                   ),
-                                ),
-                                onTap: () => Navigator.of(context).push(
+                                  onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
-                                        builder: (_) =>
-                                            TxDetailScreen(brief: t))),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ],
+                                      builder: (_) => TxDetailScreen(brief: t),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ]),
+                    ),
                   ),
+              ],
+            ),
           ),
           // 底部横排：编辑 / 停用 / 删除
           Padding(
@@ -366,15 +413,16 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                         context: context,
                         builder: (c) => AlertDialog(
                           title: const Text('删除账户'),
-                          content:
-                              const Text('有流水的账户无法删除。确定删除？'),
+                          content: const Text('有流水的账户无法删除。确定删除？'),
                           actions: [
                             TextButton(
-                                onPressed: () => Navigator.of(c).pop(false),
-                                child: const Text('取消')),
+                              onPressed: () => Navigator.of(c).pop(false),
+                              child: const Text('取消'),
+                            ),
                             FilledButton(
-                                onPressed: () => Navigator.of(c).pop(true),
-                                child: const Text('删除')),
+                              onPressed: () => Navigator.of(c).pop(true),
+                              child: const Text('删除'),
+                            ),
                           ],
                         ),
                       );
@@ -382,9 +430,13 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                         try {
                           await controller.delete(account.id);
                           if (context.mounted) Navigator.of(context).pop();
-                          if (context.mounted) { showAppToast(context, '已删除'); }
+                          if (context.mounted) {
+                            showAppToast(context, '已删除');
+                          }
                         } on StateError catch (e) {
-                          if (context.mounted) { showAppToast(context, e.message); }
+                          if (context.mounted) {
+                            showAppToast(context, e.message);
+                          }
                         }
                       }
                     },
@@ -401,16 +453,16 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
 
 /// 账户流水行图标 / 颜色 / 金额符号（十一期 R2：按天分组后的行渲染）。
 IconData _txIcon(String type) => switch (type) {
-      'income' => Icons.south_west,
-      'transfer_in' || 'transfer_out' => Icons.swap_horiz,
-      'adjust' => Icons.tune,
-      _ => Icons.north_east,
-    };
+  'income' => Icons.south_west,
+  'transfer_in' || 'transfer_out' => Icons.swap_horiz,
+  'adjust' => Icons.tune,
+  _ => Icons.north_east,
+};
 
 String _txSign(String type) =>
     (type == 'expense' || type == 'transfer_out' || type == 'adjust')
-        ? '-'
-        : '+';
+    ? '-'
+    : '+';
 
 /// 当日合计（收入 - 支出，含正负号），与账单页日头口径一致。
 String _txDayTotal(List<TransactionBrief> list) {
@@ -429,15 +481,15 @@ String _txDayTotal(List<TransactionBrief> list) {
 
 /// AccountBrief → Account（表单编辑用；卡号密文由账户控制器在保存时保持原值）。
 Account _accountOf(AccountBrief a) => Account(
-      id: a.id,
-      journalId: a.journalId,
-      name: a.name,
-      type: a.type,
-      initialBalance: a.initialBalance,
-      balance: a.balance,
-      icon: a.icon,
-      color: a.color,
-      active: a.active,
-      note: a.note,
-      cardFace: a.cardFace,
-    );
+  id: a.id,
+  journalId: a.journalId,
+  name: a.name,
+  type: a.type,
+  initialBalance: a.initialBalance,
+  balance: a.balance,
+  icon: a.icon,
+  color: a.color,
+  active: a.active,
+  note: a.note,
+  cardFace: a.cardFace,
+);
