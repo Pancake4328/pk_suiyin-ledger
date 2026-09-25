@@ -21,6 +21,37 @@ const int cardFaceStripOutputHeight = 200;
 /// 裁剪页解码时限制的最大宽度（大图先降采样再解码，防内存尖峰）。
 const int cardFaceDecodeWidthCap = 1440;
 
+/// 取景框高对比描边色（三十期 F5 / I10）：外圈深色拉边 + 内侧白色细线，
+/// 保证**纯白卡面**贴在浅色 App 背景上时边界依然清晰可辨。
+const Color _frameOuterColor = Color(0xFF1B1F27);
+const Color _frameInnerColor = Color(0xFFFFFFFF);
+
+/// 取景框描边（外 2px 深色 + 内 1px 浅色），不拦截手势。
+class _FrameBorder extends StatelessWidget {
+  const _FrameBorder();
+
+  static const double _radius = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(_radius),
+        border: Border.all(color: _frameOuterColor, width: 2),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(_radius - 2),
+            border: Border.all(color: _frameInnerColor, width: 1),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 把 [source] 中「取景框可见区域」裁成 [outHeight] 高、卡面统一比例的 PNG 字节。
 ///
 /// 坐标换算：取景框（viewport）坐标 `[0,0,frameSize]` 经 [transform] 的**逆矩阵**
@@ -196,8 +227,13 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
     final image = _image!;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final frameW = constraints.maxWidth;
-        final frameH = frameW / widget.aspectRatio;
+        // 自适应：取景框既不超出可用横向，也不超出可用纵向（小屏不溢出）。
+        var frameW = constraints.maxWidth;
+        var frameH = frameW / widget.aspectRatio;
+        if (frameH > constraints.maxHeight) {
+          frameH = constraints.maxHeight;
+          frameW = frameH * widget.aspectRatio;
+        }
         _frameSize = Size(frameW, frameH);
         final coverScale = math.max(
           frameW / image.width,
@@ -215,23 +251,35 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
             setState(() => _initialized = true);
           });
         }
-        return SizedBox(
-          width: frameW,
-          height: frameH,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: InteractiveViewer(
-              transformationController: _tc,
-              constrained: false,
-              minScale: _initialized ? coverScale : 0.01,
-              maxScale: coverScale * 8,
-              boundaryMargin: EdgeInsets.zero,
-              clipBehavior: Clip.hardEdge,
-              child: RawImage(
-                image: image,
-                width: image.width.toDouble(),
-                height: image.height.toDouble(),
-              ),
+        return Center(
+          child: SizedBox(
+            width: frameW,
+            height: frameH,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: InteractiveViewer(
+                      transformationController: _tc,
+                      constrained: false,
+                      minScale: _initialized ? coverScale : 0.01,
+                      maxScale: coverScale * 8,
+                      boundaryMargin: EdgeInsets.zero,
+                      clipBehavior: Clip.hardEdge,
+                      child: RawImage(
+                        image: image,
+                        width: image.width.toDouble(),
+                        height: image.height.toDouble(),
+                      ),
+                    ),
+                  ),
+                ),
+                // 三十期 F5 / I10：高对比描边（不拦截拖动 / 缩放手势）。
+                const Positioned.fill(
+                  child: IgnorePointer(child: _FrameBorder()),
+                ),
+              ],
             ),
           ),
         );
@@ -265,6 +313,9 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
   Widget build(BuildContext context) {
     return AppScaffold(
       title: '裁剪卡面',
+      // 三十期 F5 / I12：页面不再滚动（取景区与底部按钮固定），
+      // 彻底解决「拖图时把页面滚走」的手势抢用。
+      scrollable: false,
       bottom: Row(
         children: [
           Expanded(
@@ -296,13 +347,15 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
             style: const TextStyle(color: AppTokens.textTertiary, fontSize: 12),
           ),
         ),
-        if (!_ready)
-          AspectRatio(
-            aspectRatio: widget.aspectRatio,
-            child: const Center(child: CircularProgressIndicator()),
-          )
-        else
-          _buildViewport(),
+        Expanded(
+          child: _ready
+              ? _buildViewport()
+              : AspectRatio(
+                  aspectRatio: widget.aspectRatio,
+                  child: const Center(child: CircularProgressIndicator()),
+                ),
+        ),
+        const SizedBox(height: 8),
       ],
     );
   }
