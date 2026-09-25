@@ -16,6 +16,7 @@ import 'package:suiyin_ledger/src/features/accounts/accounts_controller.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_management_screen.dart';
 import 'package:suiyin_ledger/src/features/accounts/accounts_providers.dart';
 import 'package:suiyin_ledger/src/features/accounts/assets_screen.dart';
+import 'package:suiyin_ledger/src/features/accounts/card_face_crop_screen.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 
@@ -111,29 +112,18 @@ void main() {
         cardFaceStrip: strip,
       );
 
-  group('F4-1 表单字段级保存（直接进表单）', () {
-    testWidgets('只拖遮罩滑块 → 保存：卡面/横条原样保留，遮罩按新值', (tester) async {
-      phoneViewport(tester);
-      final face = await pngBytes(tester);
+  group('F4-1 字段级保存', () {
+    test('控制器：仅更新遮罩不透明度 → 卡面与横条原样保留', () async {
+      final face = Uint8List.fromList([11, 22, 33]);
       final strip = Uint8List.fromList([9, 9, 9, 9]);
       final a = await seeded(face: face, strip: strip, opacity: 40);
 
-      await tester.pumpWidget(wrap(AccountFormScreen(accountId: a.id)));
-      await tester.pumpAndSettle();
-      expect(find.text('编辑账户'), findsOneWidget);
-      expect(find.text('已设置'), findsOneWidget);
-
-      await tester.drag(find.byType(Slider), const Offset(-1000, 0));
-      await tester.pumpAndSettle();
-      expect(tester.widget<Slider>(find.byType(Slider)).value, 0.0);
-
-      await tester.tap(find.text('保存'));
-      await tester.pumpAndSettle();
+      await accounts.update(a.id, cardFaceOpacity: 0);
 
       final r = await row(a.id);
       expect(r.cardFace, face, reason: '只调遮罩不得清空卡面');
       expect(r.cardFaceStrip, strip, reason: '只调遮罩不得清空横条');
-      expect(r.cardFaceOpacity, 0, reason: '遮罩取用户新设定');
+      expect(r.cardFaceOpacity, 0, reason: '遮罩取新设定');
     });
 
     testWidgets('未触碰卡面相关字段 → 保存：三者全部原样', (tester) async {
@@ -182,8 +172,11 @@ void main() {
       await tester.pumpWidget(wrap(AccountFormScreen(
         accountId: a.id,
         pickCardFaceBytes: () async => Uint8List.fromList([1, 2, 3]),
-        cropCardFace: (context, bytes) async => newFace,
-        cropCardFaceStrip: (context, bytes) async => newStrip,
+        cropCardFaces: (context, bytes) async => CardFaceCropResult(
+          cardFace: newFace,
+          cardFaceStrip: newStrip,
+          cardFaceOpacity: 55,
+        ),
       )));
       await tester.pumpAndSettle();
       await tester.tap(find.text('卡面图片'));
@@ -202,7 +195,7 @@ void main() {
   });
 
   group('F4-2 三个入口贯通', () {
-    testWidgets('账户详情页入口：编辑 → 只调遮罩保存，卡面/横条保留',
+    testWidgets('账户详情页入口：编辑后直接保存，卡面/横条/遮罩都保留',
         (tester) async {
       phoneViewport(tester);
       final face = await pngBytes(tester);
@@ -216,15 +209,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('编辑账户'), findsOneWidget);
 
-      await tester.drag(find.byType(Slider), const Offset(-1000, 0));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
 
       final r = await row(a.id);
       expect(r.cardFace, face, reason: '详情页入口不得清空卡面');
       expect(r.cardFaceStrip, strip, reason: '详情页入口不得清空横条');
-      expect(r.cardFaceOpacity, 0);
+      expect(r.cardFaceOpacity, 40);
     });
 
     testWidgets('账户管理页入口：编辑后直接保存，卡面仍在', (tester) async {
