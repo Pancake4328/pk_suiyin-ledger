@@ -159,7 +159,7 @@ void main() {
     final existing = await accounts.create(
         journalId: journalId, name: '旧卡', type: 'savings', cardFace: face);
 
-    await tester.pumpWidget(wrap(AccountFormScreen(account: existing)));
+    await tester.pumpWidget(wrap(AccountFormScreen(accountId: existing.id)));
     await tester.pumpAndSettle();
     expect(find.text('已设置'), findsOneWidget);
 
@@ -213,7 +213,7 @@ void main() {
     final existing = await accounts.create(
         journalId: journalId, name: '滑块卡', type: 'savings', cardFace: face);
 
-    await tester.pumpWidget(wrap(AccountFormScreen(account: existing)));
+    await tester.pumpWidget(wrap(AccountFormScreen(accountId: existing.id)));
     await tester.pumpAndSettle();
 
     // 未设置遮罩 → 显示按亮度建议值（深色 55）。

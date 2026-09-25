@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
-import '../../data/database.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
@@ -10,7 +9,6 @@ import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import 'account_form_screen.dart';
-import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 
 const _accountTypes = {
@@ -72,7 +70,7 @@ class AccountsManagementScreen extends ConsumerWidget {
                                           await Navigator.of(context).push<bool>(
                                             MaterialPageRoute(
                                               builder: (_) => AccountFormScreen(
-                                                account: _accountOf(a),
+                                                accountId: a.id,
                                               ),
                                             ),
                                           );
@@ -138,16 +136,3 @@ class AccountsManagementScreen extends ConsumerWidget {
   }
 }
 
-/// AccountBrief → Account（表单编辑用；卡号密文由账户控制器在保存时保持原值）。
-Account _accountOf(AccountBrief a) => Account(
-      id: a.id,
-      journalId: a.journalId,
-      name: a.name,
-      type: a.type,
-      initialBalance: a.initialBalance,
-      balance: a.balance,
-      icon: a.icon,
-      color: a.color,
-      active: a.active,
-      note: a.note,
-    );

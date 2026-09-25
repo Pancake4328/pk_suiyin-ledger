@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
-import '../../data/database.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
@@ -22,6 +21,7 @@ import 'account_balance_card.dart'
         darkFaceLuminanceThreshold,
         faceMaskGradient,
         suggestedFaceMaskOpacity;
+import 'accounts_controller.dart';
 import 'accounts_providers.dart';
 import 'card_face_crop_screen.dart'
     show
@@ -55,14 +55,19 @@ String _defaultIconForType(String type) =>
 class AccountFormScreen extends ConsumerStatefulWidget {
   const AccountFormScreen({
     super.key,
-    this.account,
+    this.accountId,
     @visibleForTesting this.pickCardFaceBytes,
     @visibleForTesting this.cropCardFace,
     @visibleForTesting this.cropCardFaceStrip,
   });
 
   /// 为空表示新建；非空表示编辑该账户。
-  final Account? account;
+  ///
+  /// 三十期 F4（I3/D9=B）：编辑时**只收 accountId**，进页后按 id 从
+  /// [accountsControllerProvider] 取**全量**账户（含 `cardFace` /
+  /// `cardFaceOpacity` / `cardFaceStrip`）。此前各入口手写
+  /// `AccountBrief → Account` 映射分别漏字段，导致保存时卡面/横条被清空。
+  final int? accountId;
 
   /// 测试注入：选图（真实实现用 `image_picker`）。
   final Future<Uint8List?> Function()? pickCardFaceBytes;
@@ -104,12 +109,22 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   bool _iconTouched = false;
   bool _submitting = false;
 
-  bool get _isEdit => widget.account != null;
+  bool get _isEdit => widget.accountId != null;
+
+  /// 按 [AccountFormScreen.accountId] 从账户状态取全量账户（避免手写映射漏字段）。
+  AccountBrief? _findAccount() {
+    final id = widget.accountId;
+    if (id == null) return null;
+    for (final a in ref.read(accountsControllerProvider)) {
+      if (a.id == id) return a;
+    }
+    return null;
+  }
 
   @override
   void initState() {
     super.initState();
-    final account = widget.account;
+    final account = _findAccount();
     _nameCtrl = TextEditingController(text: account?.name ?? '')
       ..addListener(_onNameChanged);
     _balanceCtrl = TextEditingController(
@@ -289,7 +304,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     try {
       if (_isEdit) {
         await notifier.update(
-          widget.account!.id,
+          widget.accountId!,
           name: name,
           type: _type,
           icon: _icon,
