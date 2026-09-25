@@ -359,7 +359,11 @@ class PillTabs extends StatelessWidget {
                   ),
                   child: AnimatedDefaultTextStyle(
                     duration: const Duration(milliseconds: 180),
-                    style: TextStyle(
+                    // 以主题 labelLarge 为基底（保留主题字体族/回退），仅覆盖字号/字重/颜色；
+                    // 否则裸 TextStyle 会丢掉 fontFamily，离屏渲染/自定义字体时显示异常。
+                    style: (Theme.of(context).textTheme.labelLarge ??
+                            const TextStyle())
+                        .copyWith(
                       fontSize: 13.5,
                       fontWeight:
                           i == selectedIndex ? FontWeight.w600 : FontWeight.w500,

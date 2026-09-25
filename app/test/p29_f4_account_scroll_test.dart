@@ -20,6 +20,7 @@ import 'package:suiyin_ledger/src/features/journals/journals_controller.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 import 'package:suiyin_ledger/src/features/transactions/transactions_controller.dart';
 import 'package:suiyin_ledger/src/features/transactions/transactions_providers.dart';
+import 'package:suiyin_ledger/src/shared/app_theme.dart';
 import 'package:suiyin_ledger/src/shared/day_group_header.dart';
 import 'package:suiyin_ledger/src/shared/ui/tx_list_tile.dart';
 
@@ -165,4 +166,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('本账户暂无流水'), findsOneWidget);
   });
+
+  testWidgets('PillTabs 文本继承主题字体族（避免裸 TextStyle 丢 fontFamily）',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(fontFamily: 'serif'),
+        home: const Scaffold(
+          body: PillTabs(
+            items: ['支出', '收入'],
+            selectedIndex: 0,
+            onChanged: _noop,
+          ),
+        ),
+      ),
+    );
+
+    final animated = tester.widget<AnimatedDefaultTextStyle>(
+      find
+          .descendant(
+            of: find.byType(PillTabs),
+            matching: find.byType(AnimatedDefaultTextStyle),
+          )
+          .first,
+    );
+    expect(animated.style.fontFamily, 'serif',
+        reason: 'PillTabs 文本应保留主题字体族，渲染/自定义字体时才可读');
+    expect(animated.style.fontSize, 13.5);
+  });
 }
+
+void _noop(int _) {}
