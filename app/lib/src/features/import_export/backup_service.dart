@@ -241,6 +241,9 @@ class BackupService {
                 ? null
                 : base64Decode(r['cardFace'] as String)),
             cardFaceOpacity: Value(r['cardFaceOpacity'] as int?),
+            cardFaceStrip: Value(r['cardFaceStrip'] == null
+                ? null
+                : base64Decode(r['cardFaceStrip'] as String)),
           ));
     }
   }

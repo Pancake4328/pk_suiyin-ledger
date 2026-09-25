@@ -21,6 +21,7 @@ class AccountBrief {
     required this.note,
     this.cardFace,
     this.cardFaceOpacity,
+    this.cardFaceStrip,
   });
 
   factory AccountBrief.fromAccount(Account account) => AccountBrief(
@@ -36,6 +37,7 @@ class AccountBrief {
         note: account.note,
         cardFace: account.cardFace,
         cardFaceOpacity: account.cardFaceOpacity,
+        cardFaceStrip: account.cardFaceStrip,
       );
 
   final int id;
@@ -54,6 +56,9 @@ class AccountBrief {
 
   /// 卡面遮罩不透明度 0–100（二十九期 F6）；null = 未设置（按亮度自动建议）。
   final int? cardFaceOpacity;
+
+  /// 记一笔账户选择行的背景横条图（二十九期 F8/D12）；null = 用默认底色。
+  final Uint8List? cardFaceStrip;
 }
 
 class AccountsController extends Notifier<List<AccountBrief>> {
@@ -90,6 +95,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
     String? cardNo,
     Uint8List? cardFace,
     int? cardFaceOpacity,
+    Uint8List? cardFaceStrip,
   }) async {
     final cardNoEnc = cardNo == null || cardNo.isEmpty
         ? null
@@ -107,6 +113,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
             cardNoEnc: Value(cardNoEnc),
             cardFace: Value(cardFace),
             cardFaceOpacity: Value(cardFaceOpacity),
+            cardFaceStrip: Value(cardFaceStrip),
             active: const Value(true),
           ),
         );
@@ -130,6 +137,7 @@ class AccountsController extends Notifier<List<AccountBrief>> {
     String? cardNo,
     Uint8List? cardFace,
     int? cardFaceOpacity,
+    Uint8List? cardFaceStrip,
     bool clearCardFace = false,
   }) async {
     final account = await (_db.select(_db.accounts)
@@ -177,6 +185,12 @@ class AccountsController extends Notifier<List<AccountBrief>> {
         cardFaceOpacity: cardFaceOpacity == null
             ? const Value.absent()
             : Value<int?>(cardFaceOpacity),
+        // 横条图：移除卡面或换新卡面时一并写入（可为 null，避免与新卡面不匹配）。
+        cardFaceStrip: clearCardFace
+            ? const Value<Uint8List?>(null)
+            : (cardFace == null
+                ? const Value.absent()
+                : Value<Uint8List?>(cardFaceStrip)),
       );
       await (_db.update(_db.accounts)..where((t) => t.id.equals(id)))
           .write(companion);
