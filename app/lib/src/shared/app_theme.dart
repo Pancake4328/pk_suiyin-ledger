@@ -140,6 +140,9 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        // 二十九期 F1（I5/D8）：压低顶栏垂直内边距，减少标题文字上下留白；
+        // 左右内边距（titleSpacing）与字号体系保持不变。
+        toolbarHeight: 44,
         titleTextStyle: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w700,
