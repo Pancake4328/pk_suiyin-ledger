@@ -8,10 +8,33 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:suiyin_ledger/src/data/database.dart';
 import 'package:suiyin_ledger/src/data/database_provider.dart';
+import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
+import 'package:suiyin_ledger/src/features/categories/categories_management_screen.dart';
+import 'package:suiyin_ledger/src/features/categories/categories_providers.dart';
+import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 import 'package:suiyin_ledger/src/features/settings/backup_page.dart';
+import 'package:suiyin_ledger/src/features/tags/tags_management_screen.dart';
 import 'package:suiyin_ledger/src/shared/app_theme.dart';
 import 'package:suiyin_ledger/src/shared/ui/section_card.dart';
 import 'package:suiyin_ledger/src/shared/ui/soft_list_tile.dart';
+
+import 'support/render_helper.dart';
+
+/// 三十二期 F3 渲染核验输出目录（不用 /tmp）。
+const String _outDir = '/home/pancake/p32_render';
+
+ThemeData _cjkTheme(ThemeData base) => base.copyWith(
+      textTheme: base.textTheme.apply(
+        fontFamily: cjkFontFamily,
+        fontFamilyFallback: const [latinFontFamily],
+      ),
+      appBarTheme: base.appBarTheme.copyWith(
+        titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
+          fontFamily: cjkFontFamily,
+          fontFamilyFallback: const [latinFontFamily],
+        ),
+      ),
+    );
 
 class FakePathProvider extends PathProviderPlatform {
   @override
@@ -145,6 +168,95 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    });
+  });
+
+  // 逐页出图：备份与恢复（卡片化）+ 分类/标签管理（新建卡间距）。
+  group('p32-F3 渲染核验 PNG（中文可读）', () {
+    late AppDatabase db;
+    late ProviderContainer container;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      db = AppDatabase.forTesting();
+      container = ProviderContainer(
+        overrides: [databaseProvider.overrideWithValue(db)],
+      );
+      await container
+          .read(authControllerProvider.notifier)
+          .register('p32-f3r', 'pw');
+      final journals = container.read(journalsControllerProvider.notifier);
+      await journals.load();
+      final journalId = journals.currentJournalId!;
+      final categories = container.read(categoriesControllerProvider.notifier);
+      await categories.create(
+        journalId: journalId,
+        name: '餐饮',
+        type: 'expense',
+        icon: 'material:restaurant',
+      );
+      await categories.create(
+        journalId: journalId,
+        name: '交通',
+        type: 'expense',
+        icon: 'material:directions_bus',
+      );
+      final tags = container.read(tagsControllerProvider.notifier);
+      await tags.create('生活', color: '#C0654F');
+      await tags.create('工作', color: '#5B7FC7');
+    });
+
+    tearDown(() async {
+      container.dispose();
+      await db.close();
+    });
+
+    Future<File> render(
+      WidgetTester tester,
+      Widget page,
+      String name, {
+      bool wrapScaffold = false,
+    }) =>
+        renderToPng(
+          tester,
+          UncontrolledProviderScope(
+            container: container,
+            child: Theme(
+              data: _cjkTheme(AppTheme.light(Colors.teal)),
+              child: wrapScaffold ? Scaffold(body: SafeArea(child: page)) : page,
+            ),
+          ),
+          '$_outDir/$name',
+          size: const Size(420, 640),
+        );
+
+    testWidgets('备份与恢复（分组卡片）', (tester) async {
+      final file =
+          await render(tester, const BackupPage(), 'p32_f3_backup.png');
+      expect(file.existsSync(), isTrue);
+      expect(file.lengthSync(), greaterThan(0));
+    });
+
+    testWidgets('分类管理（新建卡与内容卡不相贴）', (tester) async {
+      final file = await render(
+        tester,
+        const CategoriesManagementScreen(),
+        'p32_f3_categories.png',
+        wrapScaffold: true,
+      );
+      expect(file.existsSync(), isTrue);
+      expect(file.lengthSync(), greaterThan(0));
+    });
+
+    testWidgets('标签管理（新建卡与内容卡不相贴）', (tester) async {
+      final file = await render(
+        tester,
+        const TagsManagementScreen(),
+        'p32_f3_tags.png',
+        wrapScaffold: true,
+      );
+      expect(file.existsSync(), isTrue);
+      expect(file.lengthSync(), greaterThan(0));
     });
   });
 }
