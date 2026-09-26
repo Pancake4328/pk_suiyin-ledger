@@ -37,17 +37,29 @@ ScaffoldMessengerState? _resolveMessenger(BuildContext context) {
   return ScaffoldMessenger.maybeOf(context);
 }
 
+/// Material 3 浮动提示条的默认外边距，与 [SnackBar] 默认 `insetPadding`
+/// （`EdgeInsets.fromLTRB(15, 5, 15, 10)`）保持一致。
+///
+/// 传 [showAppToast.bottomInset] 时在此基础之上加大 `bottom`，从而在**不改变
+/// 水平边距与外观**的前提下把提示条整体上抬。
+const EdgeInsets _floatingSnackBarBaseMargin = EdgeInsets.fromLTRB(15, 5, 15, 10);
+
 /// 显示一条统一提示。
 ///
 /// - 先 [ScaffoldMessengerState.removeCurrentSnackBar] 再显示 → 新提示立即
 ///   替换旧的，绝不排队；
 /// - 同一 [ScaffoldMessengerState] 上正在展示的**相同文本**会被忽略（去重）；
-/// - [kind] 为语义标注（当前不影响外观），[duration] 可覆盖默认时长。
+/// - [kind] 为语义标注（当前不影响外观），[duration] 可覆盖默认时长；
+/// - [bottomInset]（三十二期 F2）：**按需**把浮动提示条上抬到页面底部固定
+///   按钮（如保存）之上。默认 `0` = 完全保持既有沉底行为；传入后仅加大
+///   `SnackBar.margin.bottom`（默认底距 + [bottomInset] + 系统底部安全区），
+///   颜色/圆角/文案/水平边距一律不变。
 void showAppToast(
   BuildContext context,
   String message, {
   AppToastKind kind = AppToastKind.info,
   Duration? duration,
+  double bottomInset = 0,
 }) {
   final messenger = _resolveMessenger(context);
   if (messenger == null) return;
@@ -60,9 +72,28 @@ void showAppToast(
   _activeMessage = message;
 
   messenger.removeCurrentSnackBar();
+
+  // 默认不设 margin（走主题默认沉底浮动）；只有显式要求避让时才上抬。
+  // 上抬必须为 floating 行为（margin 仅 floating 可用）：全站主题已是 floating，
+  // 这里再显式声明一次，保证在非主题环境（如个别测试壳）下也不触发断言。
+  final EdgeInsets? margin = bottomInset <= 0
+      ? null
+      : _floatingSnackBarBaseMargin.copyWith(
+          bottom: _floatingSnackBarBaseMargin.bottom +
+              bottomInset +
+              MediaQuery.viewPaddingOf(context).bottom,
+        );
+  final SnackBarBehavior? behavior =
+      margin == null ? null : SnackBarBehavior.floating;
+
   final bar = duration == null
-      ? SnackBar(content: Text(message))
-      : SnackBar(content: Text(message), duration: duration);
+      ? SnackBar(content: Text(message), margin: margin, behavior: behavior)
+      : SnackBar(
+          content: Text(message),
+          duration: duration,
+          margin: margin,
+          behavior: behavior,
+        );
   messenger.showSnackBar(bar).closed.then((_) {
     if (identical(_activeMessenger, messenger) && _activeMessage == message) {
       _activeMessenger = null;

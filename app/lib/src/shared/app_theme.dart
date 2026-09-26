@@ -71,6 +71,11 @@ class AppTokens {
   /// 保留可见字形留白（渲染逐像素约上 7 / 下 6，详见 p32 渲染核验）。
   static const double dayHeaderHeight = 22;
 
+  /// 表单页底部固定操作区高度（`AppScaffold.bottom` 容器：上下 padding 各 12 +
+  /// `SoftButton` 高 46）。三十二期 F2：供提示条 `showAppToast(bottomInset:)`
+  /// 避让，保证浮动提示上抬到保存按钮之上、不遮挡也不影响点击。
+  static const double formBottomActionBarHeight = 12 + 46 + 12;
+
   /// 按天隔断（`DayGroupHeader`）内容相对卡片左右边界的水平内缩量（三十二期 F1）。
   ///
   /// 用户口径：旧版日期的左右起点**比下方卡片左右边界再向内一点**，和卡片圆角
