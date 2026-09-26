@@ -248,7 +248,12 @@ class LedgerBudgetCard extends ConsumerWidget {
                       const Padding(
                         padding: EdgeInsets.only(top: 2),
                         child: Text(
-                            '未设整体预算——总预算为分类合计，可在预算设置中新建整体预算',
+                            // 三十二期 F5（I6 / D8）：双横杠改单横杠，并略缩用词，
+                            // 语义保留（未设整体预算 / 总预算=分类合计 / 可新建）；
+                            // maxLines:1 保证常见机型宽度下单行不换行。
+                            '未设整体预算 - 总预算为分类合计，可在预算设置中新建',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 11, color: Colors.grey)),
                       ),
                     const SizedBox(height: 4),
