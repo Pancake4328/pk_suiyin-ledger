@@ -64,91 +64,112 @@ class _CategoriesManagementScreenState
     final controller = ref.read(categoriesControllerProvider.notifier);
     final typed = nodes.where((n) => n.category.type == _type).toList();
     final rows = _visibleRows(typed);
-    return ReorderableListView.builder(
-      buildDefaultDragHandles: false,
+    return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppTokens.gapPage,
         12,
         AppTokens.gapPage,
         12,
       ),
-      header: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PillTabs(
-            items: const ['支出', '收入'],
-            selectedIndex: _typeIndex,
-            onChanged: (i) => setState(() {
-              _typeIndex = i;
-              _expandedIds.clear();
-            }),
-          ),
-          const SizedBox(height: 12),
-          // 二十九期 F9 / I12：「新建分类」入口由底部 footer 上移到顶部操作区。
-          _buildNewCategory(context, controller),
-          // 三十期 F10 / I8（D13=A）：按钮与首条分类之间的纵向留白 12 → 4。
-          const SizedBox(height: 4),
-          if (typed.isEmpty)
-            const EmptyState(
+      children: [
+        PillTabs(
+          items: const ['支出', '收入'],
+          selectedIndex: _typeIndex,
+          onChanged: (i) => setState(() {
+            _typeIndex = i;
+            _expandedIds.clear();
+          }),
+        ),
+        const SizedBox(height: 12),
+        // 二十九期 F9 / I12：「新建分类」入口由底部 footer 上移到顶部操作区。
+        _buildNewCategory(context, controller),
+        if (typed.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: EmptyState(
               icon: Icons.category_outlined,
               title: '暂无分类',
             ),
-        ],
-      ),
-      itemCount: rows.length,
-      itemBuilder: (context, index) {
-        final row = rows[index];
-        final id = row.node.category.id;
-        final hasChildren = row.node.children.isNotEmpty;
-        return _CategoryTile(
-          key: ValueKey<int>(id),
-          node: row.node,
-          controller: controller,
-          depth: row.depth,
-          dragIndex: index,
-          expandable: hasChildren,
-          expanded: _expandedIds.contains(id),
-          onToggle: hasChildren
-              ? () => setState(() {
-                    if (_expandedIds.contains(id)) {
-                      _expandedIds.remove(id);
-                    } else {
-                      _expandedIds.add(id);
-                    }
-                  })
-              : null,
-        );
-      },
-      onReorderItem: (oldIndex, newIndex) {
-        final moved = rows[oldIndex];
-        final targetParentId =
-            newIndex < rows.length ? rows[newIndex].parentId : null;
-        final sameParent =
-            rows.where((r) => r.parentId == moved.parentId).toList();
-        if (newIndex >= rows.length) {
-          if (rows.isEmpty || rows.last.parentId != moved.parentId) {
-            showAppToast(context, '只能在同级分类之间调整顺序');
-            return;
-          }
-        } else if (targetParentId != moved.parentId) {
-          showAppToast(context, '只能在同级分类之间调整顺序');
-          return;
-        }
-        final oldInSiblings = sameParent.indexWhere(
-            (r) => r.node.category.id == moved.node.category.id);
-        var newInSiblings = oldInSiblings;
-        if (newIndex < rows.length) {
-          newInSiblings = sameParent.indexWhere(
-              (r) => r.node.category.id == rows[newIndex].node.category.id);
-          if (newInSiblings < 0) newInSiblings = sameParent.length - 1;
-        } else {
-          newInSiblings = sameParent.length - 1;
-        }
-        final ids = sameParent.map((r) => r.node.category.id).toList();
-        final id = ids.removeAt(oldInSiblings);
-        ids.insert(newInSiblings.clamp(0, ids.length), id);
-        controller.reorderSiblings(moved.parentId, ids);
-      },
+          )
+        else
+          // 三十一期 F4（D8=A）：分类行收进分组圆角容器（复用 SoftGroupCard）。
+          // 与上方「新建分类」的间距由卡片自身 4px 内边距提供（保持 F10「=4」口径）。
+          SoftGroupCard(
+            child: ReorderableListView.builder(
+              shrinkWrap: true,
+              primary: false,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              itemCount: rows.length,
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                final id = row.node.category.id;
+                final hasChildren = row.node.children.isNotEmpty;
+                return Column(
+                  key: ValueKey<int>(id),
+                  children: [
+                    if (index > 0)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 16),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppTokens.hairline,
+                        ),
+                      ),
+                    _CategoryTile(
+                      node: row.node,
+                      controller: controller,
+                      depth: row.depth,
+                      dragIndex: index,
+                      expandable: hasChildren,
+                      expanded: _expandedIds.contains(id),
+                      onToggle: hasChildren
+                          ? () => setState(() {
+                                if (_expandedIds.contains(id)) {
+                                  _expandedIds.remove(id);
+                                } else {
+                                  _expandedIds.add(id);
+                                }
+                              })
+                          : null,
+                    ),
+                  ],
+                );
+              },
+              onReorderItem: (oldIndex, newIndex) {
+                final moved = rows[oldIndex];
+                final targetParentId =
+                    newIndex < rows.length ? rows[newIndex].parentId : null;
+                final sameParent =
+                    rows.where((r) => r.parentId == moved.parentId).toList();
+                if (newIndex >= rows.length) {
+                  if (rows.isEmpty || rows.last.parentId != moved.parentId) {
+                    showAppToast(context, '只能在同级分类之间调整顺序');
+                    return;
+                  }
+                } else if (targetParentId != moved.parentId) {
+                  showAppToast(context, '只能在同级分类之间调整顺序');
+                  return;
+                }
+                final oldInSiblings = sameParent.indexWhere(
+                    (r) => r.node.category.id == moved.node.category.id);
+                var newInSiblings = oldInSiblings;
+                if (newIndex < rows.length) {
+                  newInSiblings = sameParent.indexWhere((r) =>
+                      r.node.category.id == rows[newIndex].node.category.id);
+                  if (newInSiblings < 0) newInSiblings = sameParent.length - 1;
+                } else {
+                  newInSiblings = sameParent.length - 1;
+                }
+                final ids = sameParent.map((r) => r.node.category.id).toList();
+                final id = ids.removeAt(oldInSiblings);
+                ids.insert(newInSiblings.clamp(0, ids.length), id);
+                controller.reorderSiblings(moved.parentId, ids);
+              },
+            ),
+          ),
+      ],
     );
   }
 
@@ -186,7 +207,6 @@ class _CategoryRow {
 
 class _CategoryTile extends ConsumerWidget {
   const _CategoryTile({
-    super.key,
     required this.node,
     required this.controller,
     required this.dragIndex,
