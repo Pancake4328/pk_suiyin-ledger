@@ -83,11 +83,11 @@ void main() {
         reason: '不再整体居中',
       );
 
-      // 左日期、右金额。
+      // 左日期、右金额，左右各内缩 16（三十二期 F1 恢复）。
       final dayRect = tester.getRect(find.text('2026-09-24'));
       final totalRect = tester.getRect(find.text('-¥35.50'));
-      expect(dayRect.left, closeTo(0, 0.5));
-      expect(totalRect.right, closeTo(400, 0.5));
+      expect(dayRect.left, closeTo(AppTokens.dayHeaderInset, 0.5));
+      expect(totalRect.right, closeTo(400 - AppTokens.dayHeaderInset, 0.5));
       // 上下居中：两行文字垂直中心一致。
       expect(dayRect.center.dy, closeTo(totalRect.center.dy, 0.01));
     });
@@ -133,14 +133,19 @@ void main() {
       expect(topGap, greaterThan(0));
       expect(bottomGap, greaterThan(0));
 
-      // 已移除旧的非对称 Padding。
-      expect(
-        find.descendant(
-          of: find.byType(DayGroupHeader),
-          matching: find.byType(Padding),
-        ),
-        findsNothing,
+      // 三十二期 F1：仅保留一层「左右内缩」的水平 Padding（不再有旧的
+      // 非对称上下 Padding）；左右数值 = dayHeaderInset。
+      final paddings = find.descendant(
+        of: find.byType(DayGroupHeader),
+        matching: find.byType(Padding),
       );
+      expect(paddings, findsOneWidget);
+      final pad = tester.widget<Padding>(paddings).padding
+          as EdgeInsets;
+      expect(pad.left, AppTokens.dayHeaderInset);
+      expect(pad.right, AppTokens.dayHeaderInset);
+      expect(pad.top, 0);
+      expect(pad.bottom, 0);
     });
   });
 

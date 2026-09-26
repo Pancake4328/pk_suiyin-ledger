@@ -71,6 +71,13 @@ class AppTokens {
   /// 居中后上下各约 6px 可见呼吸；文字行盒（含 font leading）约 20，上下各 3px。
   static const double dayHeaderHeight = 26;
 
+  /// 按天隔断（`DayGroupHeader`）内容相对卡片左右边界的水平内缩量（三十二期 F1）。
+  ///
+  /// 用户口径：旧版日期的左右起点**比下方卡片左右边界再向内一点**，和卡片圆角
+  /// （[radiusCard] = 20）的过渡衔接自然；恢复历史取值（`d819dd6` 的
+  /// `EdgeInsets.fromLTRB(16, ...)`）：内缩 16，与 20 圆角相称。
+  static const double dayHeaderInset = 16;
+
   // —— 字号（二十四期 F3：设置域基准 = 分类管理页 SoftListTile / SoftGroupCard）——
   /// 分组标题（SoftGroupCard.title，w600）
   static const double fontGroupTitle = 13;
