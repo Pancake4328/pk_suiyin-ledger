@@ -81,26 +81,11 @@ class BudgetsManagementScreen extends ConsumerWidget {
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (overall.isNotEmpty)
-              SoftGroupCard(
-                title: '整体预算',
-                children: [
-                  for (final b in overall)
-                    _budgetTile(context, ref, b, draggable: false),
-                ],
-              ),
-            if (category.isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(6, 2, 6, 8),
-                child: Text(
-                  '分类预算',
-                  style: TextStyle(
-                    fontSize: AppTokens.fontGroupTitle,
-                    fontWeight: FontWeight.w600,
-                    color: AppTokens.textSecondary,
-                  ),
-                ),
-              ),
+            // 三十一期 F4（D7=A）：每条预算一张卡片承载其信息（周期/额度/覆盖）。
+            if (overall.isNotEmpty) const _GroupLabel('整体预算'),
+            for (final b in overall)
+              _budgetCard(context, ref, b, draggable: false),
+            if (category.isNotEmpty) const _GroupLabel('分类预算'),
             if (budgets.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 32),
@@ -116,7 +101,7 @@ class BudgetsManagementScreen extends ConsumerWidget {
         itemCount: category.length,
         itemBuilder: (context, index) {
           final b = category[index];
-          return _budgetTile(
+          return _budgetCard(
             context,
             ref,
             b,
@@ -145,6 +130,29 @@ class BudgetsManagementScreen extends ConsumerWidget {
     );
   }
 
+  /// 单条预算卡片（三十一期 F4 / D7=A）：外层 [SectionCard] 承载，
+  /// 内嵌既有预算行；整体预算不显示拖拽手柄。
+  Widget _budgetCard(
+    BuildContext context,
+    WidgetRef ref,
+    BudgetBrief b, {
+    required bool draggable,
+    int? dragIndex,
+  }) {
+    return SectionCard(
+      key: ValueKey<int>(b.id),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
+      child: _budgetTile(
+        context,
+        ref,
+        b,
+        draggable: draggable,
+        dragIndex: dragIndex,
+      ),
+    );
+  }
+
   /// 单条预算行；[draggable] 为 true 时显示长按拖拽手柄（整体预算不显示）。
   Widget _budgetTile(
     BuildContext context,
@@ -154,7 +162,6 @@ class BudgetsManagementScreen extends ConsumerWidget {
     int? dragIndex,
   }) {
     return SoftListTile(
-      key: ValueKey<int>(b.id),
       title: b.categoryName,
       subtitle: _budgetSubtitle(b),
       trailing: Row(
@@ -183,6 +190,28 @@ class BudgetsManagementScreen extends ConsumerWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 预算管理内的分组小标题（「整体预算 / 分类预算」），沿用分组标题令牌。
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 2, 6, 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: AppTokens.fontGroupTitle,
+          fontWeight: FontWeight.w600,
+          color: AppTokens.textSecondary,
+        ),
       ),
     );
   }

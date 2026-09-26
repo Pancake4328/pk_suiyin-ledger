@@ -32,6 +32,8 @@ class TagsManagementScreen extends ConsumerWidget {
 
   Widget _buildNewTag(BuildContext context, TagsController controller) {
     return SoftGroupCard(
+      // 与下方标签分组卡片紧邻：间距由卡片自身 4px 内边距提供（对齐分类管理）。
+      margin: EdgeInsets.zero,
       children: [
         SoftListTile(
           icon: Icons.add,
@@ -49,99 +51,124 @@ class TagsManagementScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tags = ref.watch(tagsControllerProvider);
     final controller = ref.read(tagsControllerProvider.notifier);
-    return ReorderableListView.builder(
-      buildDefaultDragHandles: false,
+    return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppTokens.gapPage,
         12,
         AppTokens.gapPage,
         12,
       ),
-      header: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildNewTag(context, controller),
-          const SizedBox(height: 8),
-          if (tags.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 16),
-              child: EmptyState(
-                icon: Icons.label_outline,
-                title: '暂无标签',
-              ),
+      children: [
+        _buildNewTag(context, controller),
+        if (tags.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: EmptyState(
+              icon: Icons.label_outline,
+              title: '暂无标签',
             ),
-        ],
-      ),
-      itemCount: tags.length,
-      itemBuilder: (context, index) {
-        final tag = tags[index];
-        return SoftListTile(
-          key: ValueKey<int>(tag.id),
-          leading: CircleAvatar(
-            radius: 12,
-            backgroundColor:
-                tag.color == null ? Colors.grey : _parseColor(tag.color!),
-          ),
-          title: tag.name,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: '编辑',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) =>
-                      TagEditDialog(controller: controller, tag: tag),
-                ),
-              ),
-              IconButton(
-                tooltip: '删除',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('删除标签'),
-                      content: Text(
-                          '确定删除标签「${tag.name}」？关联流水中的该标签将一并移除。'),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(false),
-                            child: const Text('取消')),
-                        FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(true),
-                            child: const Text('删除')),
-                      ],
+          )
+        else
+          // 三十一期 F4（D8=A）：标签行收进分组圆角容器（复用 SoftGroupCard）。
+          SoftGroupCard(
+            child: ReorderableListView.builder(
+              shrinkWrap: true,
+              primary: false,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              itemCount: tags.length,
+              itemBuilder: (context, index) {
+                final tag = tags[index];
+                return Column(
+                  key: ValueKey<int>(tag.id),
+                  children: [
+                    if (index > 0)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 16),
+                        child: Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppTokens.hairline,
+                        ),
+                      ),
+                    SoftListTile(
+                      leading: CircleAvatar(
+                        radius: 12,
+                        backgroundColor: tag.color == null
+                            ? Colors.grey
+                            : _parseColor(tag.color!),
+                      ),
+                      title: tag.name,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: '编辑',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => TagEditDialog(
+                                  controller: controller, tag: tag),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: '删除',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('删除标签'),
+                                  content: Text(
+                                      '确定删除标签「${tag.name}」？关联流水中的该标签将一并移除。'),
+                                  actions: [
+                                    TextButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(false),
+                                        child: const Text('取消')),
+                                    FilledButton(
+                                        onPressed: () =>
+                                            Navigator.of(ctx).pop(true),
+                                        child: const Text('删除')),
+                                  ],
+                                ),
+                              );
+                              if (ok == true) {
+                                try {
+                                  await controller.delete(tag.id);
+                                  if (context.mounted) {
+                                    showAppToast(context, '已删除「${tag.name}」');
+                                  }
+                                } on StateError catch (e) {
+                                  if (context.mounted) {
+                                    showAppToast(context, e.message);
+                                  }
+                                }
+                              }
+                            },
+                          ),
+                          ReorderableDragStartListener(
+                            index: index,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4),
+                              child: Icon(Icons.drag_handle),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  );
-                  if (ok == true) {
-                    try {
-                      await controller.delete(tag.id);
-                      if (context.mounted) { showAppToast(context, '已删除「${tag.name}」'); }
-                    } on StateError catch (e) {
-                      if (context.mounted) { showAppToast(context, e.message); }
-                    }
-                  }
-                },
-              ),
-              ReorderableDragStartListener(
-                index: index,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(Icons.drag_handle),
-                ),
-              ),
-            ],
+                  ],
+                );
+              },
+              onReorderItem: (oldIndex, newIndex) {
+                final ids = tags.map((t) => t.id).toList();
+                final id = ids.removeAt(oldIndex);
+                ids.insert(newIndex, id);
+                controller.reorder(ids);
+              },
+            ),
           ),
-        );
-      },
-      onReorderItem: (oldIndex, newIndex) {
-        final ids = tags.map((t) => t.id).toList();
-        final id = ids.removeAt(oldIndex);
-        ids.insert(newIndex, id);
-        controller.reorder(ids);
-      },
+      ],
     );
   }
 
