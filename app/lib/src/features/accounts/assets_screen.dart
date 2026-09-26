@@ -10,6 +10,7 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/time_range_selector.dart';
+import '../../shared/ui/account_face_strip.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
@@ -201,8 +202,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
   /// - **纵向加高**（条目上下留白 11 → **20**；因 `SoftListTile` 的
   ///   `minHeight: 56` 会把较小的上下留白吞掉，实测 16 仍是 56、20 才到 62），
   ///   横向内边距保持 16 不动；
-  /// - 有卡面横条 [AccountBrief.cardFaceStrip] 时作**行背景**并叠可读遮罩
-  ///   （口径与「记一笔」账户选择弹层一致）；无卡面保持默认底色。
+  /// - 有卡面横条 [AccountBrief.cardFaceStrip] 时作**行背景**并按其
+  ///   `cardFaceOpacity` 叠可读遮罩（三十一期 F2：与「记一笔」账户选择弹层
+  ///   共用 [AccountFaceStrip]，真正随账户页遮罩设定同步）；无卡面保持默认底色。
   Widget _buildAccountRow(BuildContext context, AccountBrief a) {
     final strip = a.cardFaceStrip;
     final hasStrip = strip != null;
@@ -210,19 +212,9 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
       children: [
         if (hasStrip)
           Positioned.fill(
-            child: Image.memory(
-              strip,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-            ),
-          ),
-        if (hasStrip)
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                // 可读性遮罩：与账户选择弹层同口径（浅色蒙层）。
-                color: AppTokens.surface.withValues(alpha: 0.72),
-              ),
+            child: AccountFaceStrip(
+              strip: strip,
+              opacity: faceStripMaskOpacity(a.cardFaceOpacity),
             ),
           ),
         SoftListTile(

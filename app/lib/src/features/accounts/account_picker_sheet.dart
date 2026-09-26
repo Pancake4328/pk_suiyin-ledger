@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../shared/ui/account_face_strip.dart';
 import 'accounts_controller.dart';
 
 /// 记一笔「账户选择」底部弹层（二十九期 F8）。
@@ -104,19 +105,11 @@ class AccountPickerRow extends StatelessWidget {
           children: [
             if (hasStrip)
               Positioned.fill(
-                child: Image.memory(
-                  strip,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                ),
-              ),
-            if (hasStrip)
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    // 可读性遮罩：浅色蒙层，保证深色文字/图标可读。
-                    color: AppTokens.surface.withValues(alpha: 0.72),
-                  ),
+                // 三十一期 F2：横条背景 + 遮罩收敛到共享实现，
+                // 遮罩不透明度取账户自己的 cardFaceOpacity（0–100）。
+                child: AccountFaceStrip(
+                  strip: strip,
+                  opacity: faceStripMaskOpacity(account.cardFaceOpacity),
                 ),
               ),
             Padding(
