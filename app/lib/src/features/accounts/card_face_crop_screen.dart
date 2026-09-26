@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/ui/account_face_strip.dart' show lightFaceAdvice;
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/app_toast.dart';
 import 'account_balance_card.dart'
@@ -511,6 +512,17 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
               fontSize: 12,
             ),
           ),
+          // 三十二期 F4 / D7=A：设置卡面时提示优先使用浅色图片。
+          if (_isFaceStep) ...[
+            const SizedBox(height: 2),
+            const Text(
+              lightFaceAdvice,
+              style: TextStyle(
+                color: AppTokens.textTertiary,
+                fontSize: 11.5,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -108,7 +108,12 @@ void main() {
         'lib/src/features/settings/recurrence_management_screen.dart': [
           'SectionCard('
         ],
-        'lib/src/features/accounts/assets_screen.dart': ['SoftGroupCard('],
+        // 三十二期 F4：资产页改为「每账户一张独立卡片」（AccountCardRow + 圆角卡），
+        // 不再是 SoftGroupCard 分组容器。
+        'lib/src/features/accounts/assets_screen.dart': [
+          'AccountCardRow(',
+          'AppTokens.radiusCard',
+        ],
         'lib/src/features/transactions/search_screen.dart': ['SoftGroupCard('],
       };
       for (final entry in carded.entries) {

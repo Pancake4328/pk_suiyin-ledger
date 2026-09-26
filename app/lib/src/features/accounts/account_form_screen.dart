@@ -8,6 +8,7 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
+import '../../shared/ui/account_face_strip.dart' show lightFaceAdvice;
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/picker_row.dart';
@@ -388,6 +389,17 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
           value: hasFace ? '已设置' : '未设置',
           boxed: true,
           onTap: _submitting ? null : _pickCardFace,
+        ),
+        // 三十二期 F4 / D7=A：设置卡面时提示优先使用浅色图片（不打断操作）。
+        const Padding(
+          padding: EdgeInsets.only(top: 6, left: 2, right: 2),
+          child: Text(
+            lightFaceAdvice,
+            style: TextStyle(
+              fontSize: AppTokens.fontGroupSubtitle,
+              color: AppTokens.textTertiary,
+            ),
+          ),
         ),
         if (hasFace) ...[
           const SizedBox(height: 10),
