@@ -32,8 +32,8 @@ class TagsManagementScreen extends ConsumerWidget {
 
   Widget _buildNewTag(BuildContext context, TagsController controller) {
     return SoftGroupCard(
-      // 与下方标签分组卡片紧邻：间距由卡片自身 4px 内边距提供（对齐分类管理）。
-      margin: EdgeInsets.zero,
+      // 三十二期 F3（I3）：不再紧贴下方内容卡片——使用 SoftGroupCard 默认
+      // 卡片间标准间距（AppTokens.gapSection = 14），与其它页面一致。
       children: [
         SoftListTile(
           icon: Icons.add,

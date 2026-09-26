@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('F10：新建入口在顶部，且与首条分类纵向间距为 4（原 12+14）',
+  testWidgets('F10 → p32-F3：新建入口在顶部，与首条分类为卡片间标准间距 14',
       (tester) async {
     await pump(tester);
 
@@ -102,20 +102,32 @@ void main() {
       matching: find.byType(SoftGroupCard),
     );
     expect(newCard, findsOneWidget);
-    // 去掉了 SoftGroupCard 默认底边距 14。
-    expect(tester.widget<SoftGroupCard>(newCard).margin, EdgeInsets.zero);
+    // 三十二期 F3：恢复 SoftGroupCard 默认卡片间标准间距，不再紧贴。
+    expect(
+      tester.widget<SoftGroupCard>(newCard).margin,
+      const EdgeInsets.only(bottom: AppTokens.gapSection),
+    );
 
     final firstTile = find.byWidgetPredicate(
       (w) => w is SoftListTile && w.title.startsWith('饮食'),
     );
     expect(firstTile, findsOneWidget);
+    final newTile = find.ancestor(
+      of: find.text('新建分类'),
+      matching: find.byType(SoftListTile),
+    );
+    expect(newTile, findsOneWidget);
 
     final newRect = tester.getRect(newCard);
     final firstRect = tester.getRect(firstTile);
     // 新建入口仍在首条分类之前。
     expect(newRect.top, lessThan(firstRect.top));
-    // 两者纵向间距收紧到 4。
-    expect(firstRect.top - newRect.bottom, closeTo(4, 0.5));
+
+    // 两行文字的纵向间距 = 新卡内边距4 + 卡片间标准间距14 + 列表卡内边距4 = 22。
+    final rowGap =
+        tester.getRect(firstTile).top - tester.getRect(newTile).bottom;
+    expect(rowGap, closeTo(4 + AppTokens.gapSection + 4, 1.0));
+    expect(rowGap, greaterThan(12), reason: '不再紧贴（旧 F10 口径为 4px）');
   });
 
   testWidgets('F10：空态仍显示新建入口与「暂无分类」', (tester) async {
