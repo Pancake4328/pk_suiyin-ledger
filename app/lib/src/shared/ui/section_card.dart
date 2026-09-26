@@ -82,14 +82,21 @@ class SectionCard extends StatelessWidget {
 class SoftGroupCard extends StatelessWidget {
   const SoftGroupCard({
     super.key,
-    required this.children,
+    this.children = const <Widget>[],
+    this.child,
     this.title,
     this.subtitle,
     this.margin = const EdgeInsets.only(bottom: AppTokens.gapSection),
     this.padding = const EdgeInsets.symmetric(vertical: 4),
   });
 
+  /// 组内各行：容器会自动在相邻行之间插入内缩分割线。
   final List<Widget> children;
+
+  /// 自定义内容（与 [children] 二选一）：用于需要把可重排列表等
+  /// 整体塞进圆角容器的场景（三十一期 F4），此时不自动插入分割线。
+  final Widget? child;
+
   final String? title;
   final String? subtitle;
   final EdgeInsetsGeometry margin;
@@ -149,7 +156,7 @@ class SoftGroupCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppTokens.radiusCard),
             boxShadow: AppTokens.cardShadow,
           ),
-          child: Column(children: rows),
+          child: child ?? Column(children: rows),
         ),
       ],
     );
