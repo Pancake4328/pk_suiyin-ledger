@@ -535,7 +535,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
           Text(
             subtitle,
             style: const TextStyle(
-              fontSize: 12.5,
+              // 三十二期 F6：副说明归「次要说明」层（fontTileSubtitle 12）。
+              fontSize: AppTokens.fontTileSubtitle,
               color: AppTokens.textTertiary,
             ),
           ),
@@ -694,7 +695,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                 child: Text(
                   field.errorText!,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppTokens.fontTileSubtitle,
                     color: Theme.of(context).colorScheme.error,
                   ),
                 ),
@@ -756,7 +757,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     '下次生成：'
                     '${DateFormat('yyyy-MM-dd').format(_recurrenceNextDate!)}',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: AppTokens.fontTileSubtitle,
                       color: AppTokens.textTertiary,
                     ),
                   ),
@@ -797,6 +798,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
             child: Text(
               isTransfer ? '转账' : '$_typeLabel · ${categoryName ?? '未选分类'}',
               style: TextStyle(
+                // 三十二期 F6：类型横幅属「内容值」层（fontTileTitle 14.5）。
+                fontSize: AppTokens.fontTileTitle,
                 color: AppTokens.colorForTxType(_type),
                 fontWeight: FontWeight.w600,
               ),
@@ -861,7 +864,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     ),
                     child: Text(
                       DateFormat('yyyy-MM-dd').format(_selectedDate),
-                      style: const TextStyle(fontSize: 14),
+                      style: const TextStyle(
+                          fontSize: AppTokens.fontTileTitle),
                     ),
                   ),
                 ),
@@ -903,7 +907,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     ),
                     child: Text(
                       DateFormat('HH:mm').format(_selectedDate),
-                      style: const TextStyle(fontSize: 14),
+                      style: const TextStyle(
+                          fontSize: AppTokens.fontTileTitle),
                     ),
                   ),
                 ),
@@ -1083,7 +1088,8 @@ class _TypeEntryTile extends StatelessWidget {
               child: Text(
                 label,
                 style: const TextStyle(
-                    fontSize: 15,
+                    // 三十二期 F6：入口标题归「条目标题」层（fontTileTitle 14.5）。
+                    fontSize: AppTokens.fontTileTitle,
                     fontWeight: FontWeight.w600,
                     color: AppTokens.textPrimary),
               ),
