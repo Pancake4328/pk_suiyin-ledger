@@ -64,11 +64,12 @@ class AppTokens {
   static const double gapSection = 14;
   static const double padCard = 18;
 
-  /// 按天隔断（`DayGroupHeader`）固定高度（三十一期 F1 / D3）。
+  /// 按天隔断（`DayGroupHeader`）固定紧凑高度（三十一期 F1 / D3 纠偏）。
   ///
-  /// 取 4×[gapPage]：既落到既有间距令牌网格上，又保证 titleSmall(14) 一行
-  /// 文字上下各留 ≥6px 可见呼吸（文字行高约 20，居中后上下各 6），不紧贴边缘。
-  static const double dayHeaderHeight = 32;
+  /// 用户口径：**不高于旧版 28、尽量紧凑，但文字不能紧贴上下边缘**。
+  /// 取 26（旧版 28 → 新版 26，更矮）：titleSmall(14) 字形可见高度约 14，
+  /// 居中后上下各约 6px 可见呼吸；文字行盒（含 font leading）约 20，上下各 3px。
+  static const double dayHeaderHeight = 26;
 
   // —— 字号（二十四期 F3：设置域基准 = 分类管理页 SoftListTile / SoftGroupCard）——
   /// 分组标题（SoftGroupCard.title，w600）

@@ -28,9 +28,9 @@ String dayGroupTotalText(Iterable<({String type, int amount})> txs) {
 /// 与文本色沿用原口径不变。
 ///
 /// 三十一期 F1（I1/D2/D3）：以「图一」为基准**只压上留白**——此前上留白(6)大于
-/// 下留白(2) 使文字偏下。现改为**固定高度**（`AppTokens.dayHeaderHeight = 32`）并在
-/// 行内**上下居中**，上下留白相等且各 ≥6px（不紧贴），隔断更紧凑；日期左 / 金额右、
-/// 字号、文本样式与颜色**完全不变**。
+/// 下留白(2) 使文字偏下。现改为**固定高度**（`AppTokens.dayHeaderHeight = 26`，低于
+/// 旧版 28）并在行内**上下居中**，上下留白相等、文字上下不紧贴，隔断更紧凑；
+/// 日期左 / 金额右、字号、文本样式与颜色**完全不变**。
 class DayGroupHeader extends StatelessWidget {
   const DayGroupHeader({
     super.key,
