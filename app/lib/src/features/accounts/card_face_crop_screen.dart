@@ -262,7 +262,12 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
       _recomputeLuminance();
     } catch (e) {
       if (mounted) {
-        showAppToast(context, '图片无法读取：$e');
+        // 三十二期 F2：本页底部有固定按钮，提示上抬避免遮挡。
+        showAppToast(
+          context,
+          '图片无法读取：$e',
+          bottomInset: AppTokens.formBottomActionBarHeight,
+        );
         Navigator.of(context).pop();
       }
     }
@@ -432,7 +437,13 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
         _step = 1;
       });
     } catch (e) {
-      if (mounted) showAppToast(context, '裁剪失败：$e');
+      if (mounted) {
+        showAppToast(
+          context,
+          '裁剪失败：$e',
+          bottomInset: AppTokens.formBottomActionBarHeight,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -464,7 +475,13 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
         );
       }
     } catch (e) {
-      if (mounted) showAppToast(context, '裁剪失败：$e');
+      if (mounted) {
+        showAppToast(
+          context,
+          '裁剪失败：$e',
+          bottomInset: AppTokens.formBottomActionBarHeight,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
