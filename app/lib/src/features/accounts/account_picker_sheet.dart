@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/app_theme.dart';
-import '../../shared/icons/app_icons.dart';
-import '../../shared/ui/account_face_strip.dart';
+import '../../shared/ui/account_card_row.dart';
 import 'accounts_controller.dart';
 
 /// 记一笔「账户选择」底部弹层（二十九期 F8）。
@@ -92,69 +91,15 @@ class AccountPickerRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strip = account.cardFaceStrip;
-    final hasStrip = strip != null;
-    final primary = Theme.of(context).colorScheme.primary;
-    return Material(
-      color: hasStrip ? Colors.transparent : AppTokens.surfaceSunk,
-      borderRadius: BorderRadius.circular(AppTokens.radiusControl),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Stack(
-          children: [
-            if (hasStrip)
-              Positioned.fill(
-                // 三十一期 F2：横条背景 + 遮罩收敛到共享实现，
-                // 遮罩不透明度取账户自己的 cardFaceOpacity（0–100）。
-                child: AccountFaceStrip(
-                  strip: strip,
-                  opacity: faceStripMaskOpacity(account.cardFaceOpacity),
-                ),
-              ),
-            Padding(
-              // D13：内部左右内边距收紧（10），上下留白加大（16）。
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: StoredIcon(
-                      account.icon,
-                      size: 20,
-                      fallback: AppIcons.fallbackAccount,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      account.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      // 以主题样式为基底（保留字体族），避免裸 TextStyle 丢字体。
-                      style: (Theme.of(context).textTheme.titleMedium ??
-                              const TextStyle())
-                          .copyWith(
-                        fontSize: 15,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w500,
-                        color: selected ? primary : AppTokens.textPrimary,
-                      ),
-                    ),
-                  ),
-                  if (selected) Icon(Icons.check, size: 20, color: primary),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    // 三十一期 F3：与资产页账户条目共用 [AccountCardRow]，
+    // 长宽比 / 图标尺寸 / 内边距 / 卡面横条与遮罩天然一致。
+    return AccountCardRow(
+      icon: account.icon,
+      name: account.name,
+      strip: account.cardFaceStrip,
+      opacity: account.cardFaceOpacity,
+      selected: selected,
+      onTap: onTap,
     );
   }
 }
