@@ -83,20 +83,20 @@ void main() {
         reason: '不再整体居中',
       );
 
-      // 左日期、右金额。
+      // 左日期、右金额，左右各内缩 16（三十二期 F1 恢复）。
       final dayRect = tester.getRect(find.text('2026-09-24'));
       final totalRect = tester.getRect(find.text('-¥35.50'));
-      expect(dayRect.left, closeTo(0, 0.5));
-      expect(totalRect.right, closeTo(400, 0.5));
+      expect(dayRect.left, closeTo(AppTokens.dayHeaderInset, 0.5));
+      expect(totalRect.right, closeTo(400 - AppTokens.dayHeaderInset, 0.5));
       // 上下居中：两行文字垂直中心一致。
       expect(dayRect.center.dy, closeTo(totalRect.center.dy, 0.01));
     });
   });
 
   // 三十一期 F1（I1/D2/D3，含纠偏）：推翻「上6/下2 非对称留白」，改为固定紧凑
-  // 高度 + 文字在隔断内上下居中。纠偏：高度必须 ≤ 旧版 28，取 26。
-  group('F2-2 → p31-F1 纵向：固定紧凑高度(26) + 文字上下居中', () {
-    testWidgets('高度固定为 dayHeaderHeight=26（≤旧版28），文字居中且上下留白相等',
+  // 高度 + 文字在隔断内上下居中。三十二期 F1：在原版 28 基础上再压到 22。
+  group('F2-2 → p31-F1 → p32-F1 纵向：固定紧凑高度(22) + 文字上下居中', () {
+    testWidgets('高度固定为 dayHeaderHeight=22（明显矮于原版28），文字居中且上下留白相等',
         (tester) async {
       tester.view.physicalSize = const Size(400, 600);
       tester.view.devicePixelRatio = 1.0;
@@ -112,12 +112,12 @@ void main() {
         ),
       );
 
-      // 固定紧凑高度：取 26，落在修正区间 24~28，且严格低于旧版 28。
-      expect(AppTokens.dayHeaderHeight, 26);
+      // 固定紧凑高度：三十二期 F1 取 22（原版 28 → 22，明显更矮）。
+      expect(AppTokens.dayHeaderHeight, 22);
       final headerRect = tester.getRect(find.byType(DayGroupHeader));
       expect(headerRect.height, closeTo(AppTokens.dayHeaderHeight, 0.01));
-      expect(headerRect.height, inInclusiveRange(24, 28));
-      expect(headerRect.height, lessThan(28), reason: '高度必须 ≤ 旧版 28');
+      expect(headerRect.height, lessThan(28), reason: '高度必须明显小于原版 28');
+      expect(headerRect.height, lessThanOrEqualTo(24));
 
       // 文字在隔断内上下居中：上留白 = 下留白。
       final dayRect = tester.getRect(find.text('2026-09-24'));
@@ -133,14 +133,19 @@ void main() {
       expect(topGap, greaterThan(0));
       expect(bottomGap, greaterThan(0));
 
-      // 已移除旧的非对称 Padding。
-      expect(
-        find.descendant(
-          of: find.byType(DayGroupHeader),
-          matching: find.byType(Padding),
-        ),
-        findsNothing,
+      // 三十二期 F1：仅保留一层「左右内缩」的水平 Padding（不再有旧的
+      // 非对称上下 Padding）；左右数值 = dayHeaderInset。
+      final paddings = find.descendant(
+        of: find.byType(DayGroupHeader),
+        matching: find.byType(Padding),
       );
+      expect(paddings, findsOneWidget);
+      final pad = tester.widget<Padding>(paddings).padding
+          as EdgeInsets;
+      expect(pad.left, AppTokens.dayHeaderInset);
+      expect(pad.right, AppTokens.dayHeaderInset);
+      expect(pad.top, 0);
+      expect(pad.bottom, 0);
     });
   });
 

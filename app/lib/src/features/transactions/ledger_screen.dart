@@ -704,8 +704,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                         day: day,
                         totalText: _dayTotal(byDay[day]!),
                       ),
+                      // 三十二期 F1：日头条自身（22）即为相邻两卡之间的纵向
+                      // 间隔，去掉卡片额外下边距，使日期/金额在两卡间居中。
                       SoftGroupCard(
-                        margin: const EdgeInsets.only(bottom: 12),
+                        margin: EdgeInsets.zero,
                         children: [
                           for (final t in byDay[day]!)
                             TxListTile(

@@ -138,8 +138,10 @@ class _BudgetTransactionsScreenState
                       byDay[day]!.map((t) => (type: t.type, amount: t.amount)),
                     ),
                   ),
+                  // 三十二期 F1：间隔由日头条自身承担（去掉卡片下边距，使
+                  // 日期/金额在两卡之间居中）。
                   SoftGroupCard(
-                    margin: const EdgeInsets.only(bottom: 12),
+                    margin: EdgeInsets.zero,
                     children: [
                       for (final t in byDay[day]!)
                         _tile(context, t, accounts, categoryPathNames,

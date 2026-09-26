@@ -28,9 +28,18 @@ String dayGroupTotalText(Iterable<({String type, int amount})> txs) {
 /// 与文本色沿用原口径不变。
 ///
 /// 三十一期 F1（I1/D2/D3）：以「图一」为基准**只压上留白**——此前上留白(6)大于
-/// 下留白(2) 使文字偏下。现改为**固定高度**（`AppTokens.dayHeaderHeight = 26`，低于
-/// 旧版 28）并在行内**上下居中**，上下留白相等、文字上下不紧贴，隔断更紧凑；
-/// 日期左 / 金额右、字号、文本样式与颜色**完全不变**。
+/// 下留白(2) 使文字偏下。现改为**固定高度**（`AppTokens.dayHeaderHeight`，低于
+/// 旧版 28）并在行内**上下居中**，上下留白相等、文字上下不紧贴，隔断更紧凑。
+///
+/// 三十二期 F1（I1/D2）：用户第三次纠正——①日期字号比下方分类标题还大 ✗，
+/// 恢复为**小一档**（`fontGroupTitle = 13` < 分类标题 `fontTileTitle = 14.5`），
+/// 金额沿用原版相对比例（`fontTileSubtitle = 12`）；②日期/金额的左右起点与卡片
+/// 边界对齐 ✗，恢复原版**左右内缩**（`AppTokens.dayHeaderInset = 16`，与卡片圆角
+/// `radiusCard = 20` 相称）；横向仍**日期靠左 / 金额靠右铺满可用宽度**。
+///
+/// ③「缩小 9-26 与 9-25 中间那一段」：把固定高度在**原版 28 基础上再压到 22**
+/// （明显更矮），并在条内**纵向居中**；同时去掉四页消费处卡片额外的下边距，
+/// 让日头条自身（22）承担相邻两卡之间的间隔 —— 日期/金额正好落在两卡之间居中。
 class DayGroupHeader extends StatelessWidget {
   const DayGroupHeader({
     super.key,
@@ -50,19 +59,32 @@ class DayGroupHeader extends StatelessWidget {
     // 上下居中（上留白 = 下留白），不再用非对称的 top/bottom padding。
     return SizedBox(
       height: AppTokens.dayHeaderHeight,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(day, style: Theme.of(context).textTheme.titleSmall),
-          const Spacer(),
-          Text(
-            totalText,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppTokens.textTertiary,
+      child: Padding(
+        // 三十二期 F1：内容相对卡片左右边界再向内一点（恢复历史内缩 16）。
+        padding:
+            const EdgeInsets.symmetric(horizontal: AppTokens.dayHeaderInset),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Text(
+              day,
+              style: const TextStyle(
+                // 日期比下方分类标题（fontTileTitle 14.5）小一档。
+                fontSize: AppTokens.fontGroupTitle,
+                fontWeight: FontWeight.w600,
+                color: AppTokens.textSecondary,
+              ),
             ),
-          ),
-        ],
+            const Spacer(),
+            Text(
+              totalText,
+              style: const TextStyle(
+                fontSize: AppTokens.fontTileSubtitle,
+                color: AppTokens.textTertiary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
