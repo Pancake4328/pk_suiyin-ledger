@@ -59,9 +59,11 @@ void main() {
   });
 
   // 三十期 F2（I5/D3）推翻了 p29 的「窄药丸居中」：日头恢复横向铺满、
-  // 左日期右金额。此处断言随 F2 更新为新形态，字号口径不变。
-  group('F1-2/F1-3 → p30-F2 日头形态（横向铺满、左日期右金额）', () {
-    testWidgets('DayGroupHeader 铺满可用宽度、日期靠左、合计靠右、字号不变',
+  // 左日期右金额。三十二期 F1 在此基础上恢复左右内缩（16）并把日期字号
+  // 调小一档（13）；此处断言随最新口径更新。
+  group('F1-2/F1-3 → p30-F2 → p32-F1 日头形态（横向铺满、左日期右金额、左右内缩）',
+      () {
+    testWidgets('DayGroupHeader 铺满可用宽度、日期靠左、合计靠右、左右内缩 16',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -79,21 +81,26 @@ void main() {
       // 横向铺满：日头占满可用宽度（旧「窄药丸」形态已被 F2 推翻）。
       expect(tester.getSize(header).width, closeTo(screenWidth, 0.5));
 
-      // 日期靠左、合计靠右，且两行文字上下居中对齐。
+      // 日期靠左、合计靠右，且两行文字上下居中对齐；左右各内缩 16
+      // （相对卡片左右边界再向内一点，与 20 圆角相称）。
       final dayRect = tester.getRect(find.text('2026-09-24'));
       final totalRect = tester.getRect(find.text('-¥35.50'));
-      expect(dayRect.left, closeTo(0, 0.5));
-      expect(totalRect.right, closeTo(screenWidth, 0.5));
+      expect(dayRect.left, closeTo(AppTokens.dayHeaderInset, 0.5));
+      expect(
+        totalRect.right,
+        closeTo(screenWidth - AppTokens.dayHeaderInset, 0.5),
+      );
       expect(
         dayRect.center.dy,
         closeTo(totalRect.center.dy, 0.5),
       );
 
-      // 字号不变：日期 titleSmall(14) / 合计 12。
+      // 字号：日期小一档（13 < 分类标题 14.5）/ 合计 12（沿用原版比例）。
       final dayText = tester.widget<Text>(find.text('2026-09-24'));
       final totalText = tester.widget<Text>(find.text('-¥35.50'));
-      expect(dayText.style?.fontSize, 14);
-      expect(totalText.style?.fontSize, 12);
+      expect(dayText.style?.fontSize, AppTokens.fontGroupTitle);
+      expect(dayText.style!.fontSize!, lessThan(AppTokens.fontTileTitle));
+      expect(totalText.style?.fontSize, AppTokens.fontTileSubtitle);
     });
 
     testWidgets('账单页有数据时复用共享 DayGroupHeader（无页内私有实现）',

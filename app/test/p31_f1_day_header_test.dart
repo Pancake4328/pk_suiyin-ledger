@@ -360,7 +360,8 @@ void main() {
                   ),
                   const SizedBox(height: 10),
                   panel(
-                    '新版 p31-F1：高 26（≤旧版28，文字上下居中，可见留白各5）',
+                    '新版（p31-F1 固定高度，三十二期 F1 起压缩到 '
+                    '${AppTokens.dayHeaderHeight.toInt()}，文字上下居中）',
                     const DayGroupHeader(
                       day: '2026-09-20',
                       totalText: '-¥35.50',
@@ -389,7 +390,7 @@ void main() {
           ),
         ),
         '$_outDir/p31_f1_ink_gap.png',
-        size: const Size(420, 26),
+        size: Size(420, AppTokens.dayHeaderHeight),
       );
       expect(file.existsSync(), isTrue);
 
@@ -424,7 +425,7 @@ void main() {
         image.dispose();
       });
 
-      expect(imgHeight, 26);
+      expect(imgHeight, AppTokens.dayHeaderHeight);
       final topVisible = firstInk;
       final bottomVisible = imgHeight - 1 - lastInk;
       expect(topVisible, greaterThanOrEqualTo(5),

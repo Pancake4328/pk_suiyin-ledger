@@ -114,8 +114,10 @@ class CategoryTransactionsScreen extends ConsumerWidget {
                           day: day,
                           totalText: _dayTotal(byDay[day]!),
                         ),
+                        // 三十二期 F1：间隔由日头条自身承担（去掉卡片下边距，
+                        // 使日期/金额在两卡之间居中）。
                         SoftGroupCard(
-                          margin: const EdgeInsets.only(bottom: 12),
+                          margin: EdgeInsets.zero,
                           children: [
                             for (final t in byDay[day]!)
                               TxListTile(
