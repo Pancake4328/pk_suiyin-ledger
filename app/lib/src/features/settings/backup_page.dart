@@ -9,6 +9,8 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/ui/section_card.dart';
+import '../../shared/ui/soft_list_tile.dart';
 import '../import_export/backup_service.dart';
 import 'wipe_service.dart';
 
@@ -25,14 +27,6 @@ class BackupPage extends ConsumerStatefulWidget {
 }
 
 class _BackupPageState extends ConsumerState<BackupPage> {
-  /// 设置域统一字号（二十四期 F3）：条目行标题/副标题对齐分类管理基准。
-  static const TextStyle _titleStyle = TextStyle(
-    fontSize: AppTokens.fontTileTitle,
-    fontWeight: FontWeight.w500,
-  );
-  static const TextStyle _subtitleStyle =
-      TextStyle(fontSize: AppTokens.fontTileSubtitle);
-
   bool? _autoBackup; // null = 读取中
   bool _busy = false;
   String _dir = '';
@@ -170,68 +164,86 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   @override
   Widget build(BuildContext context) {
     final disabled = _autoBackup == null;
+    // 三十二期 F3（I4）：由「平铺 ListTile」改为**分组圆角卡片**，与图标管理 /
+    // 关于软件同风格、同令牌（SoftGroupCard + SoftListTile）。
     return Scaffold(
       appBar: AppBar(title: const Text('备份与恢复')),
       body: ListView(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.gapPage,
+          12,
+          AppTokens.gapPage,
+          24,
+        ),
         children: [
+          SoftGroupCard(
+            title: '自动备份',
+            children: [
+              SoftListTile(
+                icon: Icons.autorenew,
+                title: '自动备份',
+                subtitle: '启动后自动备份数据（保留最近 5 份）',
+                trailing: Switch(
+                  value: _autoBackup ?? false,
+                  onChanged: disabled ? null : _toggleAutoBackup,
+                ),
+                onTap: disabled
+                    ? null
+                    : () => _toggleAutoBackup(!(_autoBackup ?? false)),
+              ),
+              SoftListTile(
+                icon: Icons.backup_outlined,
+                title: '立即备份一次',
+                subtitle: _busy ? '处理中…' : '备份到应用内目录（保留最近 5 份）',
+                trailing: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: AppTokens.textTertiary,
+                      ),
+                onTap: _busy ? null : _backupNow,
+              ),
+              SoftListTile(
+                icon: Icons.save_alt,
+                title: '导出备份文件',
+                subtitle: '保存为 zip，可自行选择手机的 Download 文件夹',
+                showChevron: true,
+                onTap: _busy ? null : _exportBackup,
+              ),
+              SoftListTile(
+                icon: Icons.folder_open,
+                title: '打开备份文件夹',
+                subtitle: _dir.isEmpty ? '读取中…' : _dir,
+                showChevron: true,
+                onTap: _dir.isEmpty ? null : _openFolder,
+              ),
+            ],
+          ),
+          SoftGroupCard(
+            title: '恢复',
+            children: [
+              SoftListTile(
+                icon: Icons.restore,
+                title: '从备份文件恢复',
+                subtitle: '选择 zip 备份文件，恢复后覆盖当前全部数据',
+                showChevron: true,
+                onTap: _busy ? null : _restoreFromFile,
+              ),
+            ],
+          ),
           const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text('自动备份',
-                style: TextStyle(
-                    fontSize: AppTokens.fontTileSubtitle, color: Colors.grey)),
-          ),
-          SwitchListTile(
-            title: const Text('自动备份', style: _titleStyle),
-            subtitle:
-                const Text('启动后自动备份数据（保留最近 5 份）', style: _subtitleStyle),
-            value: _autoBackup ?? false,
-            onChanged: disabled ? null : _toggleAutoBackup,
-          ),
-          ListTile(
-            leading: const Icon(Icons.backup_outlined),
-            title: const Text('立即备份一次', style: _titleStyle),
-            subtitle: Text(_busy ? '处理中…' : '备份到应用内目录（保留最近 5 份）',
-                style: _subtitleStyle),
-            trailing: _busy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.chevron_right),
-            onTap: _busy ? null : _backupNow,
-          ),
-          ListTile(
-            leading: const Icon(Icons.save_alt),
-            title: const Text('导出备份文件', style: _titleStyle),
-            subtitle: const Text('保存为 zip，可自行选择手机的 Download 文件夹',
-                style: _subtitleStyle),
-            onTap: _busy ? null : _exportBackup,
-          ),
-          ListTile(
-            leading: const Icon(Icons.folder_open),
-            title: const Text('打开备份文件夹', style: _titleStyle),
-            subtitle: Text(_dir.isEmpty ? '读取中…' : _dir,
-                style: _subtitleStyle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
-            onTap: _dir.isEmpty ? null : _openFolder,
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.restore),
-            title: const Text('从备份文件恢复', style: _titleStyle),
-            subtitle: const Text('选择 zip 备份文件，恢复后覆盖当前全部数据',
-                style: _subtitleStyle),
-            onTap: _busy ? null : _restoreFromFile,
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
             child: Text(
               '说明：自动备份与「立即备份一次」写入应用内目录；「导出备份文件」用于把备份另存到手机公共目录（如 Download）。恢复操作不可撤销，请谨慎使用。',
               style: TextStyle(
-                  fontSize: AppTokens.fontTileSubtitle, color: Colors.grey),
+                  fontSize: AppTokens.fontTileSubtitle,
+                  height: 1.5,
+                  color: AppTokens.textTertiary),
             ),
           ),
         ],
