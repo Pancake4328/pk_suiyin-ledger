@@ -15,8 +15,8 @@ import 'package:suiyin_ledger/src/features/accounts/assets_screen.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 import 'package:suiyin_ledger/src/shared/app_theme.dart';
+import 'package:suiyin_ledger/src/shared/ui/account_card_row.dart';
 import 'package:suiyin_ledger/src/shared/ui/section_card.dart';
-import 'package:suiyin_ledger/src/shared/ui/soft_list_tile.dart';
 
 import 'support/render_helper.dart';
 
@@ -118,15 +118,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('F9：账户条目纵向变高（56 → 62），横向内边距保持 16', (tester) async {
+  // 三十一期 F3（D5=A）：资产页条目改为与记一笔账户条共用 [AccountCardRow]，
+  // 纵向高度 = 40 图标 + 上下各 16 = 72；真正加纵向高度（不压左右冒充）。
+  testWidgets('F9→p31-F3：资产页条目与记一笔同高 72、内边距 10/16', (tester) async {
     await pumpAssets(tester);
-    final tiles = find.byType(SoftListTile);
-    expect(tiles, findsOneWidget);
-    expect(tester.getSize(tiles).height, 62,
-        reason: '纵向加高后条目高 62（原 minHeight 56）');
-    final tile = tester.widget<SoftListTile>(tiles);
-    expect(tile.padding, const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-        reason: '横向 16 不动，只加大纵向留白');
+    final rows = find.byType(AccountCardRow);
+    expect(rows, findsOneWidget);
+    expect(tester.getSize(rows).height, 72,
+        reason: '与记一笔账户条同高（40 图标 + 上下各 16）');
+    final inner = tester.widget<Padding>(
+      find.descendant(of: rows, matching: find.byType(Padding)).first,
+    );
+    expect(inner.padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+        reason: '左右内边距为共享行口径，不靠压缩左右冒充加高');
   });
 
   testWidgets('F9：有卡面横条 → 行背景图 + 可读遮罩；无卡面 → 默认底色',
@@ -142,7 +146,7 @@ void main() {
     await pumpAssets(tester);
 
     // 两条账户：仅带横条者渲染背景图。
-    expect(find.byType(SoftListTile), findsNWidgets(2));
+    expect(find.byType(AccountCardRow), findsNWidgets(2));
     expect(find.byType(Image), findsOneWidget, reason: '只有带横条的账户有背景图');
 
     // 分组卡片裁圆角，横条背景不溢出卡片圆角。

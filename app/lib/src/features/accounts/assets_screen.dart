@@ -6,16 +6,14 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
-import '../../shared/icons/app_icons.dart';
 import '../../shared/labeled_pie_chart.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/time_range_selector.dart';
-import '../../shared/ui/account_face_strip.dart';
+import '../../shared/ui/account_card_row.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
-import '../../shared/ui/soft_list_tile.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 import 'account_detail_screen.dart';
@@ -198,43 +196,34 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     );
   }
 
-  /// 资产页账户条目（三十期 F9 / I11，D10=A + D11=A）：
-  /// - **纵向加高**（条目上下留白 11 → **20**；因 `SoftListTile` 的
-  ///   `minHeight: 56` 会把较小的上下留白吞掉，实测 16 仍是 56、20 才到 62），
-  ///   横向内边距保持 16 不动；
-  /// - 有卡面横条 [AccountBrief.cardFaceStrip] 时作**行背景**并按其
-  ///   `cardFaceOpacity` 叠可读遮罩（三十一期 F2：与「记一笔」账户选择弹层
-  ///   共用 [AccountFaceStrip]，真正随账户页遮罩设定同步）；无卡面保持默认底色。
+  /// 资产页账户条目（三十一期 F3 / D5=A）：**与记一笔账户选择条共用
+  /// [AccountCardRow]**，长宽比（纵向高度）、40×40 图标色块、内边距、卡面横条
+  /// 与按 `cardFaceOpacity` 的遮罩全部一致 → 卡面充满条目、不再上下露白。
+  ///
+  /// 仍保留资产页自身内容：账户名（含「（停用）」后缀）与尾部余额；
+  /// 放进 [SoftGroupCard] 时传 `BorderRadius.zero` + 透明底色，由分组卡片裁圆角。
   Widget _buildAccountRow(BuildContext context, AccountBrief a) {
-    final strip = a.cardFaceStrip;
-    final hasStrip = strip != null;
-    return Stack(
-      children: [
-        if (hasStrip)
-          Positioned.fill(
-            child: AccountFaceStrip(
-              strip: strip,
-              opacity: faceStripMaskOpacity(a.cardFaceOpacity),
-            ),
-          ),
-        SoftListTile(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          leading: StoredIcon(
-            a.icon,
-            size: 22,
-            fallback: AppIcons.fallbackAccount,
-          ),
-          title: a.name + (a.active ? '' : '（停用）'),
-          trailingText:
-              (a.balance < 0 ? '-' : '') + formatFen(a.balance.abs()),
-          trailingTextColor: a.balance < 0 ? Colors.red : Colors.teal,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => AccountDetailScreen(accountId: a.id),
-            ),
-          ),
+    return AccountCardRow(
+      icon: a.icon,
+      name: a.name + (a.active ? '' : '（停用）'),
+      strip: a.cardFaceStrip,
+      opacity: a.cardFaceOpacity,
+      borderRadius: BorderRadius.zero,
+      backgroundColor: Colors.transparent,
+      trailing: Text(
+        (a.balance < 0 ? '-' : '') + formatFen(a.balance.abs()),
+        style: TextStyle(
+          fontSize: AppTokens.fontTrailingValue,
+          fontWeight: FontWeight.w600,
+          color: a.balance < 0 ? Colors.red : Colors.teal,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
-      ],
+      ),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AccountDetailScreen(accountId: a.id),
+        ),
+      ),
     );
   }
 
