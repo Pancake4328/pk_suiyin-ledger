@@ -11,6 +11,7 @@ import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
+import '../accounts/account_picker_sheet.dart';
 import '../accounts/accounts_controller.dart';
 import '../accounts/accounts_providers.dart';
 import '../categories/categories_providers.dart';
@@ -134,18 +135,13 @@ class _TxEditScreenState extends ConsumerState<TxEditScreen> {
               placeholder: '请选择',
               boxed: true,
               onTap: () async {
-                final picked = await showSoftPickerSheet<int>(
-                  context: context,
+                // 三十一期 F2：编辑页账户选择改用共享弹层，与记一笔同款
+                // （各账户图标 + 卡面横条 + 按 cardFaceOpacity 的遮罩）。
+                final picked = await showAccountPickerSheet(
+                  context,
                   title: _isTransfer ? '转出账户' : '账户',
+                  accounts: accounts,
                   current: field.value,
-                  options: [
-                    for (final a in accounts)
-                      SoftPickerOption(
-                        value: a.id,
-                        label: a.name,
-                        icon: Icons.account_balance_wallet_outlined,
-                      ),
-                  ],
                 );
                 FocusManager.instance.primaryFocus?.unfocus();
                 if (picked == null || !mounted) return;
