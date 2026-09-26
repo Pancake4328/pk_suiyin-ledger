@@ -226,11 +226,11 @@ void main() {
       const files = {
         '记一笔弹层': (
           'lib/src/features/accounts/account_picker_sheet.dart',
-          'AccountFaceStrip',
+          'AccountCardRow',
         ),
         '资产页': (
           'lib/src/features/accounts/assets_screen.dart',
-          'AccountFaceStrip',
+          'AccountCardRow',
         ),
         '编辑页': (
           'lib/src/features/transactions/tx_edit_screen.dart',
