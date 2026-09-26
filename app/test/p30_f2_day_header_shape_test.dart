@@ -93,10 +93,11 @@ void main() {
     });
   });
 
-  // 三十一期 F1（I1/D2/D3）：推翻「上6/下2 非对称留白」，改为固定紧凑高度 +
-  // 文字在隔断内上下居中（上留白=下留白，各 ≥6px，不紧贴）。
-  group('F2-2 → p31-F1 纵向：固定紧凑高度 + 文字上下居中、上下各 ≥6px', () {
-    testWidgets('高度固定为 dayHeaderHeight，文字居中且上下留白相等且 ≥6', (tester) async {
+  // 三十一期 F1（I1/D2/D3，含纠偏）：推翻「上6/下2 非对称留白」，改为固定紧凑
+  // 高度 + 文字在隔断内上下居中。纠偏：高度必须 ≤ 旧版 28，取 26。
+  group('F2-2 → p31-F1 纵向：固定紧凑高度(26) + 文字上下居中', () {
+    testWidgets('高度固定为 dayHeaderHeight=26（≤旧版28），文字居中且上下留白相等',
+        (tester) async {
       tester.view.physicalSize = const Size(400, 600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -111,11 +112,12 @@ void main() {
         ),
       );
 
-      // 固定高度：落到既有间距令牌网格（4×gapPage=32），且在建议区间 28~32 内。
-      expect(AppTokens.dayHeaderHeight, 32);
+      // 固定紧凑高度：取 26，落在修正区间 24~28，且严格低于旧版 28。
+      expect(AppTokens.dayHeaderHeight, 26);
       final headerRect = tester.getRect(find.byType(DayGroupHeader));
       expect(headerRect.height, closeTo(AppTokens.dayHeaderHeight, 0.01));
-      expect(headerRect.height, inInclusiveRange(28, 32));
+      expect(headerRect.height, inInclusiveRange(24, 28));
+      expect(headerRect.height, lessThan(28), reason: '高度必须 ≤ 旧版 28');
 
       // 文字在隔断内上下居中：上留白 = 下留白。
       final dayRect = tester.getRect(find.text('2026-09-24'));
@@ -126,9 +128,10 @@ void main() {
       expect(dayRect.center.dy, closeTo(headerRect.center.dy, 0.01));
       expect(totalRect.center.dy, closeTo(headerRect.center.dy, 0.01));
 
-      // 不紧贴上下边缘：各保留 ≥6px 可见呼吸。
-      expect(topGap, greaterThanOrEqualTo(6));
-      expect(bottomGap, greaterThanOrEqualTo(6));
+      // 不紧贴上下边缘：文字行盒（约 20，含主题 1.45 行距）上下各留 >0。
+      // 「可见字形留白 ≥5px」由 p31 渲染图逐像素断言（见 p31_f1_day_header_test）。
+      expect(topGap, greaterThan(0));
+      expect(bottomGap, greaterThan(0));
 
       // 已移除旧的非对称 Padding。
       expect(

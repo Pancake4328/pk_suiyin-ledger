@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -353,13 +354,13 @@ void main() {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   panel(
-                    '旧版（上留白6 / 下留白2，文字偏下，高约28）',
+                    '旧版：高 28（上留白6 / 下留白2，文字偏下）',
                     oldHeader(),
                     const Color(0x221B1F27),
                   ),
                   const SizedBox(height: 10),
                   panel(
-                    '新版 p31-F1（固定高32，文字上下居中，各留6）',
+                    '新版 p31-F1：高 26（≤旧版28，文字上下居中，可见留白各5）',
                     const DayGroupHeader(
                       day: '2026-09-20',
                       totalText: '-¥35.50',
@@ -371,11 +372,65 @@ void main() {
             ),
           ),
         ),
-        '$_outDir/p31_f1_compare.png',
-        size: const Size(420, 220),
+        '$_outDir/p31_f1_compare_v2.png',
+        size: const Size(420, 190),
       );
       expect(file.existsSync(), isTrue);
       expect(file.lengthSync(), greaterThan(0));
+    });
+
+    testWidgets('可见留白逐像素：高 26 时字迹上下各 ≥5px', (tester) async {
+      final file = await renderToPng(
+        tester,
+        Theme(
+          data: _cjkTheme(AppTheme.light(Colors.teal)),
+          child: const Scaffold(
+            body: DayGroupHeader(day: '2026-09-24', totalText: '-¥35.50'),
+          ),
+        ),
+        '$_outDir/p31_f1_ink_gap.png',
+        size: const Size(420, 26),
+      );
+      expect(file.existsSync(), isTrue);
+
+      var firstInk = -1;
+      var lastInk = -1;
+      late int imgHeight;
+      await tester.runAsync(() async {
+        final bytes = file.readAsBytesSync();
+        final codec = await ui.instantiateImageCodec(bytes);
+        final frame = await codec.getNextFrame();
+        final image = frame.image;
+        imgHeight = image.height;
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final rgba = data!.buffer.asUint8List();
+        final w = image.width;
+        final h = image.height;
+        for (var y = 0; y < h; y++) {
+          var hasInk = false;
+          for (var x = 0; x < w; x++) {
+            final i = (y * w + x) * 4;
+            // 背景 AppTokens.bg≈(244,246,248)；日期/金额字色明显更深。
+            if (rgba[i] < 200 && rgba[i + 1] < 200 && rgba[i + 2] < 200) {
+              hasInk = true;
+              break;
+            }
+          }
+          if (hasInk) {
+            if (firstInk < 0) firstInk = y;
+            lastInk = y;
+          }
+        }
+        image.dispose();
+      });
+
+      expect(imgHeight, 26);
+      final topVisible = firstInk;
+      final bottomVisible = imgHeight - 1 - lastInk;
+      expect(topVisible, greaterThanOrEqualTo(5),
+          reason: '字迹距上边缘可见留白 ≥5px（实际 $topVisible）');
+      expect(bottomVisible, greaterThanOrEqualTo(5),
+          reason: '字迹距下边缘可见留白 ≥5px（实际 $bottomVisible）');
     });
   });
 }
