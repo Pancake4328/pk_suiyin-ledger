@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
 
+/// 设置卡面时的浅色图片建议文案（三十二期 F4 / D7=A）。
+///
+/// 深色图片叠遮罩后观感差，**设置卡面的流程各页共用同一句**，避免文案漂移。
+const String lightFaceAdvice = '建议使用浅色图片作为卡面（深色图片显示效果不佳）';
+
 /// 行遮罩默认不透明度（[AccountFaceStrip] 未显式设定时）。
 ///
 /// 与账户页浅色卡面遮罩建议下限 `lightFaceMinMaskOpacity = 72` 同一口径，
