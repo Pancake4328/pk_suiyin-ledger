@@ -19,6 +19,9 @@ import 'package:suiyin_ledger/src/shared/app_theme.dart';
 
 import 'support/render_helper.dart';
 
+/// 三十二期 F5 渲染核验输出目录（不用 /tmp）。
+const String _outDir = '/home/pancake/p32_render';
+
 /// 精简后文案（三十二期 F5 / D8）。
 const String _newHint = '未设整体预算 - 总预算为分类合计，可在预算设置中新建';
 const String _oldHint = '未设整体预算——总预算为分类合计，可在预算设置中新建整体预算';
@@ -147,4 +150,42 @@ void main() {
     });
   });
 
+  group('p32-F5 渲染核验 PNG（中文可读）', () {
+    testWidgets('预算卡提示单行（360 宽）', (tester) async {
+      final file = await renderToPng(
+        tester,
+        UncontrolledProviderScope(
+          container: container,
+          child: Theme(
+            data: _cjkTheme(AppTheme.light(Colors.teal)),
+            child: Scaffold(
+              backgroundColor: AppTokens.bg,
+              body: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const LedgerBudgetCard(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Text(
+                      '三十二期 F5：该提示行单行显示（360 宽，无换行）\n'
+                      '新文案：$_newHint',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.5,
+                        color: AppTokens.textSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        '$_outDir/p32_f5_budget_hint.png',
+        size: const Size(360, 320),
+      );
+      expect(file.existsSync(), isTrue);
+      expect(file.lengthSync(), greaterThan(0));
+    });
+  });
 }
