@@ -307,8 +307,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               if (parent != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
+                  // 三十二期 F6：与页面其它「次要说明」同字号同色（不再用裸灰色字面量）。
                   child: Text('父分类：${parent.category.name}',
-                      style: const TextStyle(color: Colors.grey)),
+                      style: const TextStyle(
+                          fontSize: AppTokens.fontTileSubtitle,
+                          color: AppTokens.textTertiary)),
                 ),
             ],
           ),
@@ -865,7 +868,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     child: Text(
                       DateFormat('yyyy-MM-dd').format(_selectedDate),
                       style: const TextStyle(
-                          fontSize: AppTokens.fontTileTitle),
+                          fontSize: AppTokens.fontTileTitle,
+                          color: AppTokens.textPrimary),
                     ),
                   ),
                 ),
@@ -908,7 +912,8 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
                     child: Text(
                       DateFormat('HH:mm').format(_selectedDate),
                       style: const TextStyle(
-                          fontSize: AppTokens.fontTileTitle),
+                          fontSize: AppTokens.fontTileTitle,
+                          color: AppTokens.textPrimary),
                     ),
                   ),
                 ),
@@ -956,7 +961,11 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               alignment: Alignment.centerLeft,
               child: Text(
                 '标签（可多选）',
-                style: Theme.of(context).textTheme.bodySmall,
+                // 三十二期 F6：与页面其它「次要说明」同字号同色（显式令牌）。
+                style: const TextStyle(
+                  fontSize: AppTokens.fontTileSubtitle,
+                  color: AppTokens.textTertiary,
+                ),
               ),
             ),
             const SizedBox(height: 4),
