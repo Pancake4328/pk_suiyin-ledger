@@ -39,9 +39,8 @@ class _CategoriesManagementScreenState
   Widget _buildNewCategory(
       BuildContext context, CategoriesController controller) {
     return SoftGroupCard(
-      // 三十期 F10 / I8（D13=A）：去掉默认底部外边距（14），
-      // 让「新建分类 ↔ 首条分类」的纵向间距由下方 SizedBox(4) 统一控制。
-      margin: EdgeInsets.zero,
+      // 三十二期 F3（I3）：三十期 F10 曾把该卡边距清零导致与下方内容卡片紧贴；
+      // 现恢复 SoftGroupCard 默认卡片间标准间距（AppTokens.gapSection = 14）。
       children: [
         SoftListTile(
           icon: Icons.add,
@@ -93,7 +92,7 @@ class _CategoriesManagementScreenState
           )
         else
           // 三十一期 F4（D8=A）：分类行收进分组圆角容器（复用 SoftGroupCard）。
-          // 与上方「新建分类」的间距由卡片自身 4px 内边距提供（保持 F10「=4」口径）。
+          // 三十二期 F3（I3）：与上方「新建分类」的间距 = 卡片间标准间距 14。
           SoftGroupCard(
             child: ReorderableListView.builder(
               shrinkWrap: true,
