@@ -93,8 +93,16 @@ void main() {
     });
   });
 
-  group('F2-2 纵向压缩：隔断留白 6/2、行高明显变小', () {
-    testWidgets('外层留白 top6/bottom2，整块高度小于旧窄药丸', (tester) async {
+  // 三十一期 F1（I1/D2/D3，含纠偏）：推翻「上6/下2 非对称留白」，改为固定紧凑
+  // 高度 + 文字在隔断内上下居中。纠偏：高度必须 ≤ 旧版 28，取 26。
+  group('F2-2 → p31-F1 纵向：固定紧凑高度(26) + 文字上下居中', () {
+    testWidgets('高度固定为 dayHeaderHeight=26（≤旧版28），文字居中且上下留白相等',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(Colors.teal),
@@ -104,18 +112,35 @@ void main() {
         ),
       );
 
-      final outer = tester.widget<Padding>(
-        find
-            .descendant(
-              of: find.byType(DayGroupHeader),
-              matching: find.byType(Padding),
-            )
-            .first,
-      );
-      expect(outer.padding, const EdgeInsets.only(top: 6, bottom: 2));
+      // 固定紧凑高度：取 26，落在修正区间 24~28，且严格低于旧版 28。
+      expect(AppTokens.dayHeaderHeight, 26);
+      final headerRect = tester.getRect(find.byType(DayGroupHeader));
+      expect(headerRect.height, closeTo(AppTokens.dayHeaderHeight, 0.01));
+      expect(headerRect.height, inInclusiveRange(24, 28));
+      expect(headerRect.height, lessThan(28), reason: '高度必须 ≤ 旧版 28');
 
-      // 行高口径：24(旧:10/4 留白 + 24 药丸内容) 明显被压缩。
-      expect(tester.getSize(find.byType(DayGroupHeader)).height, lessThan(30));
+      // 文字在隔断内上下居中：上留白 = 下留白。
+      final dayRect = tester.getRect(find.text('2026-09-24'));
+      final totalRect = tester.getRect(find.text('-¥35.50'));
+      final topGap = dayRect.top - headerRect.top;
+      final bottomGap = headerRect.bottom - dayRect.bottom;
+      expect(topGap, closeTo(bottomGap, 0.01));
+      expect(dayRect.center.dy, closeTo(headerRect.center.dy, 0.01));
+      expect(totalRect.center.dy, closeTo(headerRect.center.dy, 0.01));
+
+      // 不紧贴上下边缘：文字行盒（约 20，含主题 1.45 行距）上下各留 >0。
+      // 「可见字形留白 ≥5px」由 p31 渲染图逐像素断言（见 p31_f1_day_header_test）。
+      expect(topGap, greaterThan(0));
+      expect(bottomGap, greaterThan(0));
+
+      // 已移除旧的非对称 Padding。
+      expect(
+        find.descendant(
+          of: find.byType(DayGroupHeader),
+          matching: find.byType(Padding),
+        ),
+        findsNothing,
+      );
     });
   });
 

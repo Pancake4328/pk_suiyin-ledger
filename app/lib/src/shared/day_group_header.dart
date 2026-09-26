@@ -23,9 +23,14 @@ String dayGroupTotalText(Iterable<({String type, int amount})> txs) {
 /// 按天分组的日头（账单页 / 账户二级页 / 分类流水页 / 预算流水页共用）。
 ///
 /// 三十期 F2（I5/D3）：二十九期把它做成了「内容居中的窄药丸条」，把日期与
-/// 金额整体挪到了屏幕**水平居中** —— 用户澄清这是理解错了。现恢复为：
-/// **横向铺满整行**，日期靠左、合计靠右（与更早版本一致），两行文字在行内
-/// **上下居中**；字号（titleSmall / 12）与文本色沿用原口径不变。
+/// 金额整体挪到了屏幕**水平居中** —— 用户澄清这是理解错了。三十期 F2 恢复为：
+/// **横向铺满整行**，日期靠左、合计靠右（与更早版本一致）；字号（titleSmall / 12）
+/// 与文本色沿用原口径不变。
+///
+/// 三十一期 F1（I1/D2/D3）：以「图一」为基准**只压上留白**——此前上留白(6)大于
+/// 下留白(2) 使文字偏下。现改为**固定高度**（`AppTokens.dayHeaderHeight = 26`，低于
+/// 旧版 28）并在行内**上下居中**，上下留白相等、文字上下不紧贴，隔断更紧凑；
+/// 日期左 / 金额右、字号、文本样式与颜色**完全不变**。
 class DayGroupHeader extends StatelessWidget {
   const DayGroupHeader({
     super.key,
@@ -41,10 +46,10 @@ class DayGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      // 三十期 F2（I5/D4）：压缩隔断自身上下留白（10/4 → 6/2），缩短
-      // 与前后两条流水之间的纵向距离；日期与合计在行内上下居中。
-      padding: const EdgeInsets.only(top: 6, bottom: 2),
+    // 固定紧凑高度：靠 Row 的 crossAxisAlignment.center 把两行文字在隔断内
+    // 上下居中（上留白 = 下留白），不再用非对称的 top/bottom padding。
+    return SizedBox(
+      height: AppTokens.dayHeaderHeight,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
