@@ -12,7 +12,6 @@ import '../../shared/time_range_selector.dart';
 import '../../shared/ui/account_card_row.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
-import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
@@ -166,22 +165,18 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                // 按类型分组账户卡片
+                // 按类型分组；每组内**每个账户一张独立卡片**（三十二期 F4 / D6）。
                 for (final (type, typeName) in _typeOrder)
                   if (accounts.any((a) => a.type == type)) ...[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
                       child: Text(
                         typeName,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
-                    SoftGroupCard(
-                      children: [
-                        for (final a in accounts.where((a) => a.type == type))
-                          _buildAccountRow(context, a),
-                      ],
-                    ),
+                    for (final a in accounts.where((a) => a.type == type))
+                      _buildAccountCard(context, a),
                   ],
                 const SizedBox(height: 16),
                 SoftButton(
@@ -198,30 +193,41 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
 
   /// 资产页账户条目（三十一期 F3 / D5=A）：**与记一笔账户选择条共用
   /// [AccountCardRow]**，长宽比（纵向高度）、40×40 图标色块、内边距、卡面横条
-  /// 与按 `cardFaceOpacity` 的遮罩全部一致 → 卡面充满条目、不再上下露白。
+  /// 与按 `cardFaceOpacity` 的遮罩全部一致。
   ///
-  /// 仍保留资产页自身内容：账户名（含「（停用）」后缀）与尾部余额；
-  /// 放进 [SoftGroupCard] 时传 `BorderRadius.zero` + 透明底色，由分组卡片裁圆角。
-  Widget _buildAccountRow(BuildContext context, AccountBrief a) {
-    return AccountCardRow(
-      icon: a.icon,
-      name: a.name + (a.active ? '' : '（停用）'),
-      strip: a.cardFaceStrip,
-      opacity: a.cardFaceOpacity,
-      borderRadius: BorderRadius.zero,
-      backgroundColor: Colors.transparent,
-      trailing: Text(
-        (a.balance < 0 ? '-' : '') + formatFen(a.balance.abs()),
-        style: TextStyle(
-          fontSize: AppTokens.fontTrailingValue,
-          fontWeight: FontWeight.w600,
-          color: a.balance < 0 ? Colors.red : Colors.teal,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+  /// 三十二期 F4（I5 / D6=A）：**每个账户一张独立卡片**——外层用圆角卡（radiusCard +
+  /// cardShadow + `Clip.antiAlias`）直接容纳 [AccountCardRow]（行内 `BorderRadius.zero`
+  /// + 透明底色），使卡面横条**铺满整张卡片、四周不留空白边**；卡片之间以
+  /// `gapSection` 间距分开（不再是同卡贴在一起的数据行）。
+  Widget _buildAccountCard(BuildContext context, AccountBrief a) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppTokens.gapSection),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppTokens.surface,
+        borderRadius: BorderRadius.circular(AppTokens.radiusCard),
+        boxShadow: AppTokens.cardShadow,
       ),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => AccountDetailScreen(accountId: a.id),
+      child: AccountCardRow(
+        icon: a.icon,
+        name: a.name + (a.active ? '' : '（停用）'),
+        strip: a.cardFaceStrip,
+        opacity: a.cardFaceOpacity,
+        borderRadius: BorderRadius.zero,
+        backgroundColor: Colors.transparent,
+        trailing: Text(
+          (a.balance < 0 ? '-' : '') + formatFen(a.balance.abs()),
+          style: TextStyle(
+            fontSize: AppTokens.fontTrailingValue,
+            fontWeight: FontWeight.w600,
+            color: a.balance < 0 ? Colors.red : Colors.teal,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => AccountDetailScreen(accountId: a.id),
+          ),
         ),
       ),
     );

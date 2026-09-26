@@ -16,7 +16,6 @@ import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 import 'package:suiyin_ledger/src/shared/app_theme.dart';
 import 'package:suiyin_ledger/src/shared/ui/account_card_row.dart';
-import 'package:suiyin_ledger/src/shared/ui/section_card.dart';
 
 import 'support/render_helper.dart';
 
@@ -149,9 +148,12 @@ void main() {
     expect(find.byType(AccountCardRow), findsNWidgets(2));
     expect(find.byType(Image), findsOneWidget, reason: '只有带横条的账户有背景图');
 
-    // 分组卡片裁圆角，横条背景不溢出卡片圆角。
+    // 三十二期 F4：每个账户一张独立卡片，卡片裁圆角，横条背景不溢出圆角。
     final cardContainer = tester.widget<Container>(find
-        .descendant(of: find.byType(SoftGroupCard).first, matching: find.byType(Container))
+        .ancestor(
+          of: find.byType(AccountCardRow).first,
+          matching: find.byType(Container),
+        )
         .first);
     expect(cardContainer.clipBehavior, Clip.antiAlias);
   });
