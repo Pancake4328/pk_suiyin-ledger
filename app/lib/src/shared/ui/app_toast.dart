@@ -74,6 +74,8 @@ void showAppToast(
   messenger.removeCurrentSnackBar();
 
   // 默认不设 margin（走主题默认沉底浮动）；只有显式要求避让时才上抬。
+  // 上抬必须为 floating 行为（margin 仅 floating 可用）：全站主题已是 floating，
+  // 这里再显式声明一次，保证在非主题环境（如个别测试壳）下也不触发断言。
   final EdgeInsets? margin = bottomInset <= 0
       ? null
       : _floatingSnackBarBaseMargin.copyWith(
@@ -81,10 +83,17 @@ void showAppToast(
               bottomInset +
               MediaQuery.viewPaddingOf(context).bottom,
         );
+  final SnackBarBehavior? behavior =
+      margin == null ? null : SnackBarBehavior.floating;
 
   final bar = duration == null
-      ? SnackBar(content: Text(message), margin: margin)
-      : SnackBar(content: Text(message), duration: duration, margin: margin);
+      ? SnackBar(content: Text(message), margin: margin, behavior: behavior)
+      : SnackBar(
+          content: Text(message),
+          duration: duration,
+          margin: margin,
+          behavior: behavior,
+        );
   messenger.showSnackBar(bar).closed.then((_) {
     if (identical(_activeMessenger, messenger) && _activeMessage == message) {
       _activeMessenger = null;
