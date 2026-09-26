@@ -36,6 +36,10 @@ String dayGroupTotalText(Iterable<({String type, int amount})> txs) {
 /// 金额沿用原版相对比例（`fontTileSubtitle = 12`）；②日期/金额的左右起点与卡片
 /// 边界对齐 ✗，恢复原版**左右内缩**（`AppTokens.dayHeaderInset = 16`，与卡片圆角
 /// `radiusCard = 20` 相称）；横向仍**日期靠左 / 金额靠右铺满可用宽度**。
+///
+/// ③「缩小 9-26 与 9-25 中间那一段」：把固定高度在**原版 28 基础上再压到 22**
+/// （明显更矮），并在条内**纵向居中**；同时去掉四页消费处卡片额外的下边距，
+/// 让日头条自身（22）承担相邻两卡之间的间隔 —— 日期/金额正好落在两卡之间居中。
 class DayGroupHeader extends StatelessWidget {
   const DayGroupHeader({
     super.key,

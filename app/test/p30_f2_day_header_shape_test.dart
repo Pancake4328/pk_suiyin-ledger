@@ -94,9 +94,9 @@ void main() {
   });
 
   // 三十一期 F1（I1/D2/D3，含纠偏）：推翻「上6/下2 非对称留白」，改为固定紧凑
-  // 高度 + 文字在隔断内上下居中。纠偏：高度必须 ≤ 旧版 28，取 26。
-  group('F2-2 → p31-F1 纵向：固定紧凑高度(26) + 文字上下居中', () {
-    testWidgets('高度固定为 dayHeaderHeight=26（≤旧版28），文字居中且上下留白相等',
+  // 高度 + 文字在隔断内上下居中。三十二期 F1：在原版 28 基础上再压到 22。
+  group('F2-2 → p31-F1 → p32-F1 纵向：固定紧凑高度(22) + 文字上下居中', () {
+    testWidgets('高度固定为 dayHeaderHeight=22（明显矮于原版28），文字居中且上下留白相等',
         (tester) async {
       tester.view.physicalSize = const Size(400, 600);
       tester.view.devicePixelRatio = 1.0;
@@ -112,12 +112,12 @@ void main() {
         ),
       );
 
-      // 固定紧凑高度：取 26，落在修正区间 24~28，且严格低于旧版 28。
-      expect(AppTokens.dayHeaderHeight, 26);
+      // 固定紧凑高度：三十二期 F1 取 22（原版 28 → 22，明显更矮）。
+      expect(AppTokens.dayHeaderHeight, 22);
       final headerRect = tester.getRect(find.byType(DayGroupHeader));
       expect(headerRect.height, closeTo(AppTokens.dayHeaderHeight, 0.01));
-      expect(headerRect.height, inInclusiveRange(24, 28));
-      expect(headerRect.height, lessThan(28), reason: '高度必须 ≤ 旧版 28');
+      expect(headerRect.height, lessThan(28), reason: '高度必须明显小于原版 28');
+      expect(headerRect.height, lessThanOrEqualTo(24));
 
       // 文字在隔断内上下居中：上留白 = 下留白。
       final dayRect = tester.getRect(find.text('2026-09-24'));
