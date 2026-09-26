@@ -270,7 +270,14 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       _faceTouched = true;
     });
     _recomputeLuminance();
-    if (mounted) showAppToast(context, '已选择卡面，保存后生效');
+    // 三十二期 F2：本页底部有固定「保存」按钮，提示上抬到按钮之上以免遮挡。
+    if (mounted) {
+      showAppToast(
+        context,
+        '已选择卡面，保存后生效',
+        bottomInset: AppTokens.formBottomActionBarHeight,
+      );
+    }
   }
 
   Future<void> _submit() async {
@@ -306,7 +313,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
         final journalId =
             ref.read(journalsControllerProvider.notifier).currentJournalId;
         if (journalId == null) {
-          showAppToast(context, '当前没有账本');
+          showAppToast(
+            context,
+            '当前没有账本',
+            bottomInset: AppTokens.formBottomActionBarHeight,
+          );
           return;
         }
         await notifier.create(
@@ -324,9 +335,21 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       if (mounted) Navigator.of(context).pop(true);
       if (mounted) { showAppToast(context, _isEdit ? '账户已更新' : '账户已创建'); }
     } on StateError catch (e) {
-      if (mounted) { showAppToast(context, e.message); }
+      if (mounted) {
+        showAppToast(
+          context,
+          e.message,
+          bottomInset: AppTokens.formBottomActionBarHeight,
+        );
+      }
     } catch (e) {
-      if (mounted) { showAppToast(context, '保存失败：$e'); }
+      if (mounted) {
+        showAppToast(
+          context,
+          '保存失败：$e',
+          bottomInset: AppTokens.formBottomActionBarHeight,
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
