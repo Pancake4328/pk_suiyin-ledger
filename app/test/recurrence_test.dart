@@ -193,7 +193,10 @@ void main() {
         note: '房租',
       );
 
-      final next = await service.generateNext(tx.id);
+      final next = await service.generateNext(
+        tx.id,
+        now: DateTime(2026, 9, 15, 23, 59, 59),
+      );
 
       expect(next.id, isNot(tx.id));
       expect(next.journalId, tx.journalId);
