@@ -493,6 +493,8 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   focusNode: _nameFocus,
                   // 新建账户：进入即聚焦名称并弹出键盘（编辑不自动聚焦）。
                   autofocus: !_isEdit,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _balanceFocus.requestFocus(),
                   decoration: _fieldDecoration('名称'),
                   validator: (value) => (value ?? '').trim().isEmpty
                       ? '请输入账户名称'
@@ -533,12 +535,16 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                   focusNode: _balanceFocus,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _noteFocus.requestFocus(),
                   decoration: _fieldDecoration('初始余额（元，可为空）'),
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: _noteCtrl,
                   focusNode: _noteFocus,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _noteFocus.unfocus(),
                   decoration: _fieldDecoration('备注（可选）'),
                 ),
               ],

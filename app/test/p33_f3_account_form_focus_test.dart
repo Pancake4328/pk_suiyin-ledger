@@ -89,6 +89,40 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue, reason: '键盘应弹出');
   });
 
+  testWidgets('⑤ 三个输入框动作键：下一步/下一步/完成', (tester) async {
+    await pumpNew(tester);
+
+    expect(editableAt(tester, 0).textInputAction, TextInputAction.next);
+    expect(editableAt(tester, 1).textInputAction, TextInputAction.next);
+    expect(editableAt(tester, 2).textInputAction, TextInputAction.done);
+  });
+
+  testWidgets('⑤ 按「下一步」在输入框间按序切换，「完成」收起键盘', (tester) async {
+    await pumpNew(tester);
+
+    final name = editableAt(tester, 0);
+    final balance = editableAt(tester, 1);
+    final note = editableAt(tester, 2);
+
+    // 名称 → 余额
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(name.focusNode.hasFocus, isFalse);
+    expect(balance.focusNode.hasFocus, isTrue, reason: 'next 应落到余额而非类型行');
+
+    // 余额 → 备注
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(balance.focusNode.hasFocus, isFalse);
+    expect(note.focusNode.hasFocus, isTrue);
+
+    // 备注「完成」→ 收起键盘
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(note.focusNode.hasFocus, isFalse);
+    expect(tester.testTextInput.isVisible, isFalse, reason: '完成应收起键盘');
+  });
+
   testWidgets('③ 连续输入（每键 setState）焦点不丢失', (tester) async {
     await pumpNew(tester);
     final name = editableAt(tester, 0);
@@ -115,10 +149,16 @@ void main() {
     await tester.pumpAndSettle();
 
     final name = editableAt(tester, 0);
+    final balance = editableAt(tester, 1);
     expect(name.focusNode.hasFocus, isFalse, reason: '编辑入口不强制自动聚焦');
 
     await tester.tap(find.byType(TextFormField).first);
     await tester.pumpAndSettle();
     expect(name.focusNode.hasFocus, isTrue);
+
+    // 编辑入口同样可按「下一步」切到余额。
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    expect(balance.focusNode.hasFocus, isTrue);
   });
 }
