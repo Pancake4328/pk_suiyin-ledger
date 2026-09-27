@@ -324,32 +324,121 @@ class RecurrenceService {
       DateTime(today.year, today.month, today.day, 23, 59, 59);
 
   /// 全部源规则（sid == null 且 recurrence 非空）；[journalId] 非空时只取该账本。
+  ///
+  /// 三十三期 F1：**只做聚合统计**——规则行与每条规则的「生成条数 / 合计金额 /
+  /// 最新生成日期」分别由 SQL 聚合查询取得，**不把生成明细读进内存**。
+  /// 生成明细改由 [listGeneratedPage] 按规则、分页按需读取。
   Future<List<RecurrenceRuleView>> listRules({int? journalId}) async {
-    final rows = await db.select(db.transactions).get();
+    final sidExpr = _jsonField<int>(r'$.sid');
+    var ruleCond = _jsonValid() & sidExpr.isNull();
+    if (journalId != null) {
+      ruleCond = ruleCond & db.transactions.journalId.equals(journalId);
+    }
+    final ruleRows = await (db.select(db.transactions)
+          ..where((_) => ruleCond)
+          ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+        .get();
+
+    final aggregates = await _aggregateByRule(journalId: journalId);
+
     final result = <RecurrenceRuleView>[];
-    for (final tx in rows) {
+    for (final tx in ruleRows) {
       final rec = Recurrence.fromJson(tx.recurrence);
       if (rec == null || rec.sid != null) continue;
-      if (journalId != null && tx.journalId != journalId) continue;
-      final children = rows
-          .where((t) {
-            final r2 = Recurrence.fromJson(t.recurrence);
-            return r2 != null && r2.sid == tx.id;
-          })
-          .toList()
-        ..sort((a, b) => b.datetime.compareTo(a.datetime));
-      final cursor = children.isNotEmpty ? children.first : tx;
+      final agg = aggregates[tx.id];
+      final latest = agg?.latest;
+      final cursor = (latest != null && latest.isAfter(tx.datetime))
+          ? latest
+          : tx.datetime;
       result.add(RecurrenceRuleView(
         source: tx,
         rule: rec,
-        generatedCount: children.length,
-        nextDate: rec.enabled ? nextDate(rec, cursor.datetime) : null,
+        generatedCount: agg?.count ?? 0,
+        generatedTotal: agg?.total ?? 0,
+        nextDate: rec.enabled ? nextDate(rec, cursor) : null,
       ));
     }
     return result;
   }
 
-  /// 某源规则已生成的记录（按日期倒序）
+  /// json_valid(recurrence)：过滤掉空串/非法 JSON，避免 json_extract 抛错。
+  Expression<bool> _jsonValid() =>
+      FunctionCallExpression<int>('json_valid', [db.transactions.recurrence])
+          .equals(1);
+
+  /// json_extract(recurrence, [path]) 的 SQL 表达式。
+  Expression<T> _jsonField<T extends Object>(String path) =>
+      FunctionCallExpression<T>('json_extract', [
+        db.transactions.recurrence,
+        Variable.withString(path),
+      ]);
+
+  /// 按 sid 聚合每条规则生成记录：条数 / 合计金额 / 最新日期（单条 group by）。
+  Future<Map<int, _RuleAggregate>> _aggregateByRule({int? journalId}) async {
+    final sidExpr = _jsonField<int>(r'$.sid');
+    final countExpr = db.transactions.id.count();
+    final totalExpr = db.transactions.amount.sum();
+    final latestExpr = db.transactions.datetime.max();
+    var cond = _jsonValid() & sidExpr.isNotNull();
+    if (journalId != null) {
+      cond = cond & db.transactions.journalId.equals(journalId);
+    }
+    final rows = await (db.selectOnly(db.transactions)
+          ..addColumns([sidExpr, countExpr, totalExpr, latestExpr])
+          ..where(cond)
+          ..groupBy([sidExpr]))
+        .get();
+    final map = <int, _RuleAggregate>{};
+    for (final row in rows) {
+      final sid = row.read(sidExpr);
+      if (sid == null) continue;
+      map[sid] = _RuleAggregate(
+        count: row.read(countExpr) ?? 0,
+        total: row.read(totalExpr) ?? 0,
+        latest: row.read(latestExpr),
+      );
+    }
+    return map;
+  }
+
+  /// 某源规则已生成记录的**一页**（按日期倒序，SQL `LIMIT/OFFSET` 分页）。
+  ///
+  /// 只读取该规则的明细行，其余规则与非周期流水不进入内存。
+  Future<List<Transaction>> listGeneratedPage(
+    int ruleTxId, {
+    required int limit,
+    int offset = 0,
+  }) async {
+    final sidExpr = _jsonField<int>(r'$.sid');
+    return (db.select(db.transactions)
+          ..where((_) => _jsonValid() & sidExpr.equals(ruleTxId))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.datetime),
+            (t) => OrderingTerm.desc(t.id),
+          ])
+          ..limit(limit, offset: offset))
+        .get();
+  }
+
+  /// 某源规则生成记录的聚合统计（条数 + 合计金额），**不读取明细**。
+  Future<RuleGeneratedStats> generatedStats(int ruleTxId) async {
+    final sidExpr = _jsonField<int>(r'$.sid');
+    final countExpr = db.transactions.id.count();
+    final totalExpr = db.transactions.amount.sum();
+    final row = await (db.selectOnly(db.transactions)
+          ..addColumns([countExpr, totalExpr])
+          ..where(sidExpr.equals(ruleTxId)))
+        .getSingle();
+    return RuleGeneratedStats(
+      count: row.read(countExpr) ?? 0,
+      total: row.read(totalExpr) ?? 0,
+    );
+  }
+
+  /// 兼容旧调用：某源规则已生成的记录（按日期倒序）。
+  ///
+  /// 全量读取，仅供小数据量场景与既有测试；管理页/二级页一律走
+  /// [listGeneratedPage] / [generatedStats] 的按需查询。
   Future<List<Transaction>> listGenerated(int ruleTxId) async {
     final rows = await db.select(db.transactions).get();
     final out = rows.where((t) {
@@ -589,12 +678,39 @@ class RecurrenceRuleView {
     required this.rule,
     required this.generatedCount,
     required this.nextDate,
+    this.generatedTotal = 0,
   });
 
   final Transaction source;
   final Recurrence rule;
   final int generatedCount;
+
+  /// 该规则已生成记录的**合计金额**（分，未带方向符号；方向由源流水 type 决定）。
+  /// 三十三期 F1：由聚合查询得到，不加载明细。
+  final int generatedTotal;
+
   final DateTime? nextDate;
+}
+
+/// 某规则生成记录的聚合统计（条数 + 合计金额），由 SQL 聚合直接得到。
+class RuleGeneratedStats {
+  const RuleGeneratedStats({required this.count, required this.total});
+
+  final int count;
+  final int total;
+}
+
+/// 内部：单条规则的聚合中间结果。
+class _RuleAggregate {
+  const _RuleAggregate({
+    required this.count,
+    required this.total,
+    required this.latest,
+  });
+
+  final int count;
+  final int total;
+  final DateTime? latest;
 }
 
 /// 单条规则手动生成的结果（二十六期 F5）。
