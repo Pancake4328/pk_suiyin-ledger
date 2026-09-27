@@ -87,6 +87,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   late final TextEditingController _balanceCtrl;
   late final TextEditingController _noteCtrl;
 
+  /// 三个输入框的焦点节点（三十三期 F3）：显式控制「下一步/完成」切换与滚入可视区。
+  final FocusNode _nameFocus = FocusNode(debugLabel: 'accountName');
+  final FocusNode _balanceFocus = FocusNode(debugLabel: 'accountBalance');
+  final FocusNode _noteFocus = FocusNode(debugLabel: 'accountNote');
+
+  List<FocusNode> get _focusNodes => [_nameFocus, _balanceFocus, _noteFocus];
+
   late String _type;
   late String _icon;
 
@@ -139,6 +146,26 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
     if (_cardFace != null) _recomputeLuminance();
     // 编辑已有账户时视为已选定图标，避免名称/类型变化覆盖存量图标。
     _iconTouched = account != null;
+    // 聚焦后把输入框滚入可视区，避免被键盘遮挡（尤其余额/备注）。
+    for (final node in _focusNodes) {
+      node.addListener(() {
+        if (node.hasFocus) _ensureFieldVisible(node);
+      });
+    }
+  }
+
+  /// 聚焦后确保输入框完整可见：仅在需要时做**最小滚动**（不无谓居中跳动）。
+  void _ensureFieldVisible(FocusNode node) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = node.context;
+      if (ctx == null || !ctx.mounted) return;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
   }
 
   /// 计算当前卡面亮度（用于遮罩建议值/文字颜色）；失败保持原值。
@@ -173,6 +200,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       ..dispose();
     _balanceCtrl.dispose();
     _noteCtrl.dispose();
+    for (final node in _focusNodes) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -480,6 +510,11 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               children: [
                 TextFormField(
                   controller: _nameCtrl,
+                  focusNode: _nameFocus,
+                  // 新建账户：进入即聚焦名称并弹出键盘（编辑不自动聚焦）。
+                  autofocus: !_isEdit,
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _balanceFocus.requestFocus(),
                   decoration: _fieldDecoration('名称'),
                   validator: (value) => (value ?? '').trim().isEmpty
                       ? '请输入账户名称'
@@ -517,13 +552,19 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 const SizedBox(height: 6),
                 TextFormField(
                   controller: _balanceCtrl,
+                  focusNode: _balanceFocus,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  textInputAction: TextInputAction.next,
+                  onFieldSubmitted: (_) => _noteFocus.requestFocus(),
                   decoration: _fieldDecoration('初始余额（元，可为空）'),
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: _noteCtrl,
+                  focusNode: _noteFocus,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _noteFocus.unfocus(),
                   decoration: _fieldDecoration('备注（可选）'),
                 ),
               ],
