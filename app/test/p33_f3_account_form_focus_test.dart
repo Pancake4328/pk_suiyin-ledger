@@ -135,6 +135,26 @@ void main() {
     expect(name.focusNode.hasFocus, isTrue, reason: '逐键重建不应丢焦点');
   });
 
+  testWidgets('④ 键盘弹出后聚焦字段完整滚入可视区（不被遮挡）', (tester) async {
+    phoneViewport(tester);
+    await tester.pumpWidget(wrap(const AccountFormScreen()));
+    await tester.pumpAndSettle();
+
+    // 先聚焦备注（全高时可见），再模拟键盘弹出。
+    final noteFinder = find.byType(TextFormField).last;
+    await tester.tap(noteFinder);
+    await tester.pumpAndSettle();
+    expect(editableAt(tester, 2).focusNode.hasFocus, isTrue);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 700);
+    await tester.pumpAndSettle();
+
+    final visibleBottom = 1400 - 700;
+    final noteRect = tester.getRect(noteFinder);
+    expect(noteRect.bottom, lessThanOrEqualTo(visibleBottom),
+        reason: '聚焦的备注输入框应完整位于键盘之上');
+  });
+
   testWidgets('编辑入口：不自动聚焦（不打断改余额）', (tester) async {
     final account = await container
         .read(accountsControllerProvider.notifier)
