@@ -110,7 +110,10 @@ class RecurrenceService {
 
   /// 依据现有流水生成下一笔（复制 journalId/accountId/type/amount/categoryId/note，
   /// datetime=nextDate，recurrence 保留同规则，version=1）。
-  Future<Transaction> generateNext(int txId) async {
+  ///
+  /// 三十三期 F2：算出的下一期**晚于今天 23:59:59 时不生成**，抛出带明确提示的
+  /// [StateError]（口径与批量/自动补齐一致，统一走 [_endOfToday]）。
+  Future<Transaction> generateNext(int txId, {DateTime? now}) async {
     final tx = await (db.select(db.transactions)
           ..where((t) => t.id.equals(txId)))
         .getSingleOrNull();
@@ -122,8 +125,17 @@ class RecurrenceService {
       throw StateError('该流水未设重复');
     }
     final next = nextDate(rec, tx.datetime);
+    if (!_isDue(next, _endOfToday(now ?? DateTime.now()))) {
+      throw StateError('下一期为 ${_formatDate(next)}，尚未到期，暂不生成');
+    }
     return _insertLike(tx, rec, next);
   }
+
+  /// yyyy-MM-dd（供「尚未到期」提示文案使用）。
+  static String _formatDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 
   /// 冷启动检查：为所有「开启自动生成」的周期规则补齐到期记录。
   ///
@@ -282,8 +294,8 @@ class RecurrenceService {
     var created = 0;
     while (true) {
       final next = nextDate(rec, cursorDate);
-      // 只补「已到期」的期次（下一期时间不晚于今天 23:59:59）
-      if (next.isAfter(endOfToday)) break;
+      // 只补「已到期」的期次（下一期时间不晚于今天 23:59:59，与单条入口同一判定）
+      if (!_isDue(next, endOfToday)) break;
       if (prefetch.exists(
         source.journalId,
         source.accountId,
@@ -322,6 +334,13 @@ class RecurrenceService {
 
   static DateTime _endOfToday(DateTime today) =>
       DateTime(today.year, today.month, today.day, 23, 59, 59);
+
+  /// 唯一「是否已到期」判定：下一期不晚于 [endOfToday]（今天 23:59:59）才生成。
+  ///
+  /// 单条 [generateNext] 与批量/自动 [_catchUp] 共用本判定，保证口径一致
+  /// （三十三期 F2：任何入口都不得产生未来账单）。
+  static bool _isDue(DateTime next, DateTime endOfToday) =>
+      !next.isAfter(endOfToday);
 
   /// 全部源规则（sid == null 且 recurrence 非空）；[journalId] 非空时只取该账本。
   ///
