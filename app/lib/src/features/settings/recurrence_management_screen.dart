@@ -12,7 +12,6 @@ import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
-import '../../shared/ui/soft_list_tile.dart';
 import '../../shared/ui/tag_pill.dart';
 import '../accounts/accounts_providers.dart';
 import '../journals/journals_providers.dart';
@@ -22,6 +21,7 @@ import '../transactions/recurrence_service.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
 import '../transactions/tx_detail_screen.dart';
+import 'recurrence_generated_screen.dart';
 
 /// 周期管理页（十四期 F2）：两级「规则 → 生成记录」+ 启停/改周期/删除规则/删除生成记录。
 class RecurrenceManagementScreen extends ConsumerStatefulWidget {
@@ -45,10 +45,7 @@ class _RecurrenceManagementScreenState
   bool _generatingAll = false;
   final Set<int> _generatingRules = {};
   List<RecurrenceRuleView> _rules = const [];
-  final Map<int, List<Transaction>> _generated = {};
-  final Set<int> _expanded = {};
   Map<int, Category> _categories = {};
-  Map<int, String> _accountNames = {};
 
   RecurrenceService get _service =>
       RecurrenceService(ref.read(databaseProvider));
@@ -59,31 +56,25 @@ class _RecurrenceManagementScreenState
     _load();
   }
 
+  /// 进入页面只做**聚合统计**：规则/条数/合计由 SQL 聚合查询取得，
+  /// 不加载生成明细；明细在二级页（[RecurrenceGeneratedScreen]）按需分页加载。
   Future<void> _load() async {
     final db = ref.read(databaseProvider);
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     final service = RecurrenceService(db);
     final rules = await service.listRules(journalId: journalId);
-    final generated = <int, List<Transaction>>{};
-    for (final r in rules) {
-      generated[r.source.id] = await service.listGenerated(r.source.id);
-    }
     final cats = await db.select(db.categories).get();
-    final accounts = await db.select(db.accounts).get();
     if (!mounted) return;
     setState(() {
       _rules = rules;
-      _generated
-        ..clear()
-        ..addAll(generated);
       _categories = {for (final c in cats) c.id: c};
-      _accountNames = {for (final a in accounts) a.id: a.name};
       _loading = false;
     });
   }
 
-  /// 操作成功后刷新全局流水/余额，并重载本页数据。
+  /// 变更后刷新：重载全局流水/余额（生成记录会改变余额与账单）并重载本页统计。
+  /// 仅由增删改/生成等**变更操作**调用；进入页面与下拉刷新只走 [_load] 聚合统计。
   Future<void> _refresh() async {
     await ref.read(transactionsControllerProvider.notifier).load();
     await ref.read(accountsControllerProvider.notifier).load();
@@ -171,7 +162,7 @@ class _RecurrenceManagementScreenState
     return Scaffold(
       appBar: AppBar(title: const Text('周期管理')),
       body: RefreshIndicator(
-        onRefresh: _refresh,
+        onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(
             AppTokens.gapPage,
@@ -241,8 +232,6 @@ class _RecurrenceManagementScreenState
     final t = r.source;
     final generating = _generatingRules.contains(t.id);
     final cat = _categories[t.categoryId];
-    final generated = _generated[t.id] ?? const <Transaction>[];
-    final expanded = _expanded.contains(t.id);
     return SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,13 +324,7 @@ class _RecurrenceManagementScreenState
               Switch(value: r.rule.enabled, onChanged: (v) => _toggle(r, v)),
               Expanded(
                 child: TextButton(
-                  onPressed: () => setState(() {
-                    if (expanded) {
-                      _expanded.remove(t.id);
-                    } else {
-                      _expanded.add(t.id);
-                    }
-                  }),
+                  onPressed: () => _openGenerated(r),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text('生成记录 ${r.generatedCount} 条'),
@@ -361,46 +344,6 @@ class _RecurrenceManagementScreenState
               ),
             ],
           ),
-          if (expanded) ...[
-            const Divider(height: 20, color: AppTokens.hairline),
-            if (generated.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  '暂无生成记录',
-                  style: TextStyle(
-                    fontSize: AppTokens.fontTileSubtitle,
-                    color: AppTokens.textTertiary,
-                  ),
-                ),
-              )
-            else
-              for (final g in generated)
-                SoftListTile(
-                  dense: true,
-                  title: DateFormat('yyyy-MM-dd').format(g.datetime),
-                  subtitle: _accountNames[g.accountId] ?? '未知账户',
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AmountText(
-                        _amountText(g),
-                        size: AmountSize.body,
-                        color: AppTokens.colorForTxType(
-                          g.type,
-                          amountSign: g.amount.sign,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: '删除',
-                        icon: const Icon(Icons.delete_outline, size: 20),
-                        onPressed: () => _deleteGenerated(g),
-                      ),
-                    ],
-                  ),
-                  onTap: () => _openDetail(g),
-                ),
-          ],
         ],
       ),
     );
@@ -416,27 +359,22 @@ class _RecurrenceManagementScreenState
     await _refresh();
   }
 
+  /// 卡片按钮 → 二级页（只加载该规则的生成记录，按需分页）。
+  /// 返回后刷新本页聚合统计（二级页可能删除了记录）。
+  Future<void> _openGenerated(RecurrenceRuleView r) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RecurrenceGeneratedScreen(view: r),
+      ),
+    );
+    await _load();
+  }
+
   Future<void> _toggle(RecurrenceRuleView r, bool enabled) async {
     try {
       await _service.setEnabled(r.source.id, enabled);
       await _refresh();
       if (mounted) { showAppToast(context, enabled ? '已启用' : '已停用'); }
-    } on StateError catch (e) {
-      if (mounted) { showAppToast(context, e.message); }
-    }
-  }
-
-  Future<void> _deleteGenerated(Transaction t) async {
-    final ok = await _confirm(
-      title: '删除生成记录',
-      message: '确定删除这条自动生成的记录？余额将自动回算。',
-      confirmLabel: '删除',
-    );
-    if (ok != true) return;
-    try {
-      await _service.deleteGenerated(t.id);
-      await _refresh();
-      if (mounted) { showAppToast(context, '已删除'); }
     } on StateError catch (e) {
       if (mounted) { showAppToast(context, e.message); }
     }
