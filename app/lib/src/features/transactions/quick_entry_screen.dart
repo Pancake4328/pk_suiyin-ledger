@@ -21,6 +21,7 @@ import '../../shared/category_depth.dart';
 import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
+import '../../shared/ui/account_balance_text.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/category_picker_grid.dart';
 import '../../shared/ui/empty_state.dart';
@@ -667,10 +668,9 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
       initialValue: value,
       validator: (v) => v == null ? errorText : null,
       builder: (field) {
-        final selectedName = accounts
-            .where((a) => a.id == field.value)
-            .map((a) => a.name)
-            .firstOrNull;
+        final selectedAccount =
+            accounts.where((a) => a.id == field.value).firstOrNull;
+        final selectedName = selectedAccount?.name;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -679,6 +679,10 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
               value: selectedName,
               placeholder: '请选择',
               boxed: true,
+              // 未选账户不显示余额（D6=A）；切换账户后随 field.value 同步更新。
+              trailing: selectedAccount == null
+                  ? null
+                  : AccountBalanceText(selectedAccount.balance),
               onTap: () async {
                 final picked = await showAccountPickerSheet(
                   context,
