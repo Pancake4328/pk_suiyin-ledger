@@ -87,6 +87,13 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
   late final TextEditingController _balanceCtrl;
   late final TextEditingController _noteCtrl;
 
+  /// 三个输入框的焦点节点（三十三期 F3）：显式控制「下一步/完成」切换与滚入可视区。
+  final FocusNode _nameFocus = FocusNode(debugLabel: 'accountName');
+  final FocusNode _balanceFocus = FocusNode(debugLabel: 'accountBalance');
+  final FocusNode _noteFocus = FocusNode(debugLabel: 'accountNote');
+
+  List<FocusNode> get _focusNodes => [_nameFocus, _balanceFocus, _noteFocus];
+
   late String _type;
   late String _icon;
 
@@ -173,6 +180,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
       ..dispose();
     _balanceCtrl.dispose();
     _noteCtrl.dispose();
+    for (final node in _focusNodes) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -480,6 +490,9 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
               children: [
                 TextFormField(
                   controller: _nameCtrl,
+                  focusNode: _nameFocus,
+                  // 新建账户：进入即聚焦名称并弹出键盘（编辑不自动聚焦）。
+                  autofocus: !_isEdit,
                   decoration: _fieldDecoration('名称'),
                   validator: (value) => (value ?? '').trim().isEmpty
                       ? '请输入账户名称'
@@ -517,6 +530,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 const SizedBox(height: 6),
                 TextFormField(
                   controller: _balanceCtrl,
+                  focusNode: _balanceFocus,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: _fieldDecoration('初始余额（元，可为空）'),
@@ -524,6 +538,7 @@ class _AccountFormScreenState extends ConsumerState<AccountFormScreen> {
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: _noteCtrl,
+                  focusNode: _noteFocus,
                   decoration: _fieldDecoration('备注（可选）'),
                 ),
               ],
