@@ -152,5 +152,51 @@ void main() {
           .toList();
       expect(created, isEmpty, reason: '不得产生未来账单');
     });
+
+    test('单条与批量/自动口径一致：未来期次任何入口都不生成', () async {
+      final tx = await insertTx(
+        datetime: DateTime(2026, 10, 1, 9),
+        rec: const Recurrence(freq: 'daily', day: 0, auto: true),
+      );
+      final now = DateTime(2026, 10, 1, 10);
+
+      // 单条入口。
+      await expectLater(
+        service.generateNext(tx.id, now: now),
+        throwsA(isA<StateError>()),
+      );
+      // 批量单规则入口。
+      final outcome = await service.generateForRule(tx.id, now: now);
+      expect(outcome.generated, 0);
+      expect(outcome.isUpToDate, isTrue);
+      // 全部规则入口。
+      expect((await service.generateAllDue(now: now)).created, 0);
+      // 冷启动自动补齐入口。
+      expect(await service.generateDueOnLaunch(now: now), 0);
+
+      expect(await allTx(), hasLength(1), reason: '任何入口都不得生成未来账单');
+    });
+
+    test('到期时单条生成后，批量入口不再越过今天继续生成', () async {
+      final tx = await insertTx(
+        datetime: DateTime(2026, 9, 30, 9),
+        rec: const Recurrence(freq: 'daily', day: 0, auto: true),
+      );
+      final now = DateTime(2026, 10, 1, 10);
+
+      final next = await service.generateNext(tx.id, now: now);
+      expect(next.datetime, DateTime(2026, 10, 1, 9));
+
+      // 游标已是 10-01，下一期 10-02 属未来 → 批量不再生成。
+      final outcome = await service.generateForRule(tx.id, now: now);
+      expect(outcome.generated, 0);
+      final rows = await allTx();
+      expect(rows, hasLength(2));
+      expect(
+        rows.every((t) => !t.datetime.isAfter(DateTime(2026, 10, 1, 23, 59, 59))),
+        isTrue,
+        reason: '库中不得出现晚于今天的流水',
+      );
+    });
   });
 }
