@@ -12,6 +12,20 @@ export 'release_note.dart';
 /// 全量更新日志（版本倒序；同版本按 alpha → beta → prod 排列）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
+    version: '1.5.8',
+    channel: 'alpha',
+    date: '2026-09-28',
+    added: <String>[
+      '周期管理页进入更快：只做统计、不再一次性加载全部周期流水；点开某条规则才分段加载它的流水',
+      '记一笔时账户行右侧显示该账户余额；选择账户列表里每个账户也显示余额',
+      '设置新增「统计信息」页：可查看流水总数、本月/上月/本年/全部条数、逐月条数、各分类条数、各账户条数、收支合计等',
+    ],
+    fixed: <String>[
+      '修复：「生成下一笔」不再生成未来日期的账单——未到期的下一期不生成并给出提示',
+      '修复：新建账户表单的输入焦点问题（自动聚焦首项、字段间切换更顺、聚焦项不被键盘遮挡）',
+    ],
+  ),
+  ReleaseNote(
     version: '1.5.7',
     channel: 'alpha',
     date: '2026-09-27',
