@@ -14,6 +14,7 @@ class PickerRow extends StatelessWidget {
     this.enabled = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     this.boxed = false,
+    this.trailing,
   });
 
   final String label;
@@ -28,6 +29,9 @@ class PickerRow extends StatelessWidget {
 
   /// 输入框形态：圆角矩形底 + 细边框，与金额输入框观感一致。
   final bool boxed;
+
+  /// 值右侧、箭头左侧的附加内容（如账户余额）。默认 null = 不显示。
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +64,10 @@ class PickerRow extends StatelessWidget {
             ),
           ),
         ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing!,
+        ],
         const SizedBox(width: 4),
         Icon(
           Icons.chevron_right,

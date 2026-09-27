@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/ui/account_balance_text.dart';
 import '../../shared/ui/account_card_row.dart';
 import 'accounts_controller.dart';
 
@@ -93,12 +94,28 @@ class AccountPickerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     // 三十一期 F3：与资产页账户条目共用 [AccountCardRow]，
     // 长宽比 / 图标尺寸 / 内边距 / 卡面横条与遮罩天然一致。
+    // 三十三期 F4：仅在右侧追加余额（与名称同行垂直居中）；选中勾随之移到余额右侧，
+    // 卡片形态/卡面铺满/间距不变。
     return AccountCardRow(
       icon: account.icon,
       name: account.name,
       strip: account.cardFaceStrip,
       opacity: account.cardFaceOpacity,
       selected: selected,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AccountBalanceText(account.balance),
+          if (selected) ...[
+            const SizedBox(width: 6),
+            Icon(
+              Icons.check,
+              size: 20,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ],
+        ],
+      ),
       onTap: onTap,
     );
   }
