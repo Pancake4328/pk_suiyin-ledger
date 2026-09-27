@@ -11,6 +11,7 @@ import '../auth/auth_providers.dart';
 import '../categories/categories_management_screen.dart';
 import '../tags/tags_management_screen.dart';
 import 'recurrence_management_screen.dart';
+import 'stats_screen.dart';
 import 'balance_check_screen.dart';
 import 'icon_management_screen.dart';
 import 'wipe_service.dart';
@@ -186,6 +187,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SoftGroupCard(
             title: '数据',
             children: [
+              SoftListTile(
+                title: '统计信息',
+                subtitle: '流水总数、按时间与分类汇总、账户与收支合计',
+                icon: Icons.insights_outlined,
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const StatsScreen()),
+                ),
+              ),
               SoftListTile(
                 title: '分类管理',
                 subtitle: '统一管理全部收支分类',
