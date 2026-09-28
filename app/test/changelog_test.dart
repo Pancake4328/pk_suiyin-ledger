@@ -65,7 +65,7 @@ void main() {
       // beta 相对 prod 多出的正是各期 beta 记录（1.5.2 起同时发 beta + prod）。
       expect(
         keysOf(beta.kChangelog).difference(keysOf(prod.kChangelog)),
-        {'1.0.0#beta', '1.4.0#beta', '1.5.2#beta'},
+        {'1.0.0#beta', '1.4.0#beta', '1.5.2#beta', '1.5.8#beta'},
       );
     });
   });
