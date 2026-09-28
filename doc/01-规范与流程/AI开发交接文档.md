@@ -15,12 +15,12 @@
 | 项目 | **碎银本 / Suiyin Ledger**（Flutter 记账 App，Android + Web 同源单代码库） |
 | 仓库 | http://192.168.5.175:8418/hermes/suiyin-ledger （公开） |
 | 本地 | `/home/pancake/suiyin-ledger`（测试 worktree：`/home/pancake/bk-test`） |
-| 当前版本 | `1.5.5+127`，已发布 `v1.5.5-alpha`（Release 132） |
+| 当前版本 | `1.5.8+130`；已发布：内测 `v1.5.8-alpha`（Release 136）、公测 `v1.5.8-beta`（Release 137）、正式 `v1.5.2` |
 | 三渠道 | 正式 `v1.5.2` ／ 公测 `v1.5.8-beta` ／ 内测 `v1.5.8-alpha` |
 | 技术栈 | Flutter 3.47.2 ＋ Riverpod ＋ drift(SQLite, **schemaVersion 11**) ＋ fl_chart |
-| 测试规模 | **627 项**（`flutter test --concurrency=1`），119 个测试文件 |
+| 测试规模 | **747 项**（`flutter test --concurrency=1`），119 个测试文件 |
 | 分工 | **用户（产品/验收）↔ Hermes（编排/验收/合并/发布）↔ opencode（唯一编码者）** |
-| 期次 | 已交付 **三十期**（每期 = 一批用户反馈 → 排期 → 逐功能点闭环 → 发版） |
+| 期次 | 已交付 **三十三期**（每期 = 一批用户反馈 → 排期 → 逐功能点闭环 → 发版） |
 
 ---
 
@@ -213,7 +213,7 @@ cd app && flutter test --concurrency=1 2>&1 | tail -1   # 必须：All tests pas
 
 ### 9.1 已发布的版本线（每期一个 alpha 起）
 - 一期 → M0–M4 tag（v0.1.x ~ v0.4.x 段，38 任务）；v0.5.x-beta 段
-- 九期 ~ 二十九期：`v0.6.x` → `v1.0.0` 三渠道首发（2026-09-16）→ `v1.0.1` → `v1.1.x` → `v1.2.0` → `v1.3.0` → `v1.4.0`（+ beta）→ `v1.5.0` → `v1.5.1` → `v1.5.2`（**三渠道全发**：正式/公测/内测）→ `v1.5.3-alpha` → `v1.5.4-alpha`
+- 九期 ~ 二十九期：`v0.6.x` → `v1.0.0` 三渠道首发（2026-09-16）→ `v1.0.1` → `v1.1.x` → `v1.2.0` → `v1.3.0` → `v1.4.0`（+ beta）→ `v1.5.0` → `v1.5.1` → `v1.5.2`（**三渠道全发**：正式/公测/内测）→ `v1.5.3-alpha` → `v1.5.4-alpha` → `v1.5.5-alpha` → `v1.5.6-alpha` → `v1.5.7-alpha` → **`v1.5.8-alpha` + `v1.5.8-beta`（三渠道：内测/公测已发，正式仍 v1.5.2）**
 - **当前：`v1.5.5+127` → `v1.5.5-alpha`（Release 132，三十期）**
 
 ### 9.2 最近几期的主题（供理解演进方向）
