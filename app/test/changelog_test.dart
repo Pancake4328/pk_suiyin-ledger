@@ -108,7 +108,7 @@ void main() {
       });
     }
 
-    test('版本覆盖：alpha 含 v1.0.0 起各期；beta 含各期 beta；prod 含 1.0.0 与 1.5.2',
+    test('版本覆盖：alpha 含 v1.0.0 起各期；beta 含各期 beta；prod 含 1.0.0 / 1.5.2 / 1.5.8',
         () {
       final alphaVersions = alpha.kChangelog.map((e) => e.version).toSet();
       for (final v in [
@@ -126,7 +126,8 @@ void main() {
       expect(beta.kChangelog.where((e) => e.version == '1.4.0').length, 1);
       expect(beta.kChangelog.where((e) => e.version == '1.0.0').length, 2,
           reason: '1.0.0 含 beta + prod 两条');
-      expect(prod.kChangelog.map((e) => e.version).toSet(), {'1.0.0', '1.5.2'});
+      expect(prod.kChangelog.map((e) => e.version).toSet(),
+          {'1.0.0', '1.5.2', '1.5.8'});
     });
 
     test('v1.0.0 为正式版且为最早版本（prod 与 alpha 文件末条）', () {
