@@ -164,7 +164,7 @@ dev 测试失败 →
 ```bash
 # 最新 Release 与附件
 curl -s -H "Authorization: token <你的token>" \
-  "http://192.168.5.175:8418/api/v1/repos/hermes/suiyin-ledger/releases?limit=3" | head -c 800
+  "http://192.168.5.175:8418/api/v1/repos/codeagent/suiyin-ledger/releases?limit=3" | head -c 800
 # 或直接看仓库 Releases 页 / Wiki 页
 ```
 
