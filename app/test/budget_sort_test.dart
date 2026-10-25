@@ -249,7 +249,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('整体预算'), findsOneWidget);
-      expect(find.text('分类预算'), findsOneWidget);
+      expect(find.text('分类预算 · 月'), findsOneWidget);
       // 只有分类预算有拖拽手柄。
       expect(find.byIcon(Icons.drag_handle), findsNWidgets(2));
       // 「账本整体」行在分类行之上。
