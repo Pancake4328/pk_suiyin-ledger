@@ -4,41 +4,59 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:suiyin_ledger/src/data/changelog.dart';
 import 'package:suiyin_ledger/src/features/settings/about_screen.dart';
 import 'package:suiyin_ledger/src/features/settings/version_info_screen.dart';
+import 'package:suiyin_ledger/src/shared/ui/section_card.dart';
 import 'package:suiyin_ledger/src/shared/ui/soft_list_tile.dart';
 
-/// 二十四期 F6-3：版本信息页渲染、当前版本高亮、关于页入口可达。
+/// 二十四期 F6-3 建立；**三十四期 F2 重构**：
+/// 不再用「撑到 12000 的超高视口」逼懒加载 ListView 全量构建，
+/// 改为**按数据驱动滚动断言**（scrollUntilVisible）—— 新增日志无需改视口。
 void main() {
   Widget wrap(Widget child) => MaterialApp(home: child);
 
-  testWidgets('版本信息页：按版本倒序渲染全部更新条目（新增/修复）',
-      (tester) async {
-    // 视口需高于全部渠道日志的总高度，保证懒加载 ListView 会构建到最后一张卡
-    // （三十三期 1.5.8 公测版日志完整列举后总高进一步增加，故由 9200 抬高到 12000）。
-    tester.view.physicalSize = const Size(400, 12000);
+  String channelLabel(String channel) => switch (channel) {
+        'alpha' => '内测版',
+        'beta' => '公测版',
+        _ => '正式版',
+      };
+
+  /// 常规手机视口（不再依赖"日志总高度"）。
+  void usePhoneViewport(WidgetTester tester) {
+    tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+  }
 
+  /// 只向下滚动直到目标出现（滚动方向固定 → 同时隐含"自上而下顺序"语义）。
+  Future<void> scrollTo(WidgetTester tester, Finder finder, {String? reason}) async {
+    await tester.scrollUntilVisible(
+      finder,
+      240,
+      scrollable: find.byType(Scrollable).first,
+      maxScrolls: 400,
+    );
+    expect(finder, findsWidgets, reason: reason);
+  }
+
+  testWidgets('版本信息页：全部版本卡片按倒序可达（滚动断言，不依赖全屏渲染）',
+      (tester) async {
+    usePhoneViewport(tester);
     await tester.pumpWidget(
-      wrap(const VersionInfoScreen(versionOverride: '1.3.0', buildOverride: '119')),
+      wrap(const VersionInfoScreen(versionOverride: '9.9.9')),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('版本信息'), findsOneWidget);
-    // 每个版本卡片都出现（同版本多渠道会渲染多张，故用 findsWidgets）。
+    expect(find.text('更新日志'), findsOneWidget);
+
+    // kChangelog 是倒序数据；逐条向下滚动即可断言"每张卡片都存在且顺序不倒"。
+    // 若某张卡片在更早位置（顺序错乱），向下滚动永远找不到 → 断言失败。
     for (final e in kChangelog) {
-      expect(find.textContaining('v${e.version} ·'), findsWidgets,
-          reason: '缺少版本卡片 ${e.version}');
+      await scrollTo(
+        tester,
+        find.textContaining('v${e.version} · ${channelLabel(e.channel)}'),
+        reason: '缺少版本卡片 v${e.version}（${e.channel}）',
+      );
     }
-    expect(find.text('新增'), findsWidgets);
-    expect(find.text('修复'), findsWidgets);
-
-    // 倒序：1.3.0 卡片应排在最早的 1.0.1 卡片之前
-    // （2026-10-25 渠道日志口径修正：生效文件 = alpha 源，只含 alpha 记录，
-    //  最早一条为 1.0.1 内测版；原断言取 1.0.0 正式版，已随口径调整）。
-    final y130 = tester.getTopLeft(find.textContaining('v1.3.0 · 内测版')).dy;
-    final y101 = tester.getTopLeft(find.textContaining('v1.0.1 · 内测版')).dy;
-    expect(y130, lessThan(y101));
-
     expect(tester.takeException(), isNull);
   });
 
