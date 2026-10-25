@@ -186,7 +186,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       await _checkOverallVsCategories(journalId, period, amount, null);
     }
     final effectiveStart = periodStart ?? periodStartOf(period);
-    final nextSort = await _nextSort(journalId);
+    final nextSort = await _nextSort(journalId, period);
     final id = await _db.into(_db.budgets).insert(BudgetsCompanion.insert(
           journalId: journalId,
           period: period.toStr(),
@@ -299,15 +299,65 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     return [...overall, ...category];
   }
 
-  /// 按 [orderedIds] 的顺序重排当前账本的**分类预算**（整体预算不参与拖拽，固定第一）。
+  /// 每个周期分组的 sort 区间基数（三十四期 F7）：月 0 / 季 1000 / 年 2000。
   ///
-  /// 一次事务内写入 `sort = 下标`；[orderedIds] 中的 id 不存在时忽略写入。
-  Future<void> reorder(List<int> orderedIds) async {
+  /// 这样「单列 sort」即可同时表达**分组内顺序**与**分组先后**（洞察页/主页沿用它排序），
+  /// 无需升 schema。每个分组最多容纳 1000 条预算，远超实际使用。
+  static const int periodSortStride = 1000;
+
+  static int sortBaseFor(BudgetPeriod period) => switch (period) {
+        BudgetPeriod.month => 0,
+        BudgetPeriod.quarter => periodSortStride,
+        BudgetPeriod.year => periodSortStride * 2,
+      };
+
+  /// 按固定周期顺序（月 → 季 → 年）分组；空组不返回。
+  static Map<BudgetPeriod, List<BudgetBrief>> groupedByPeriod(
+      List<BudgetBrief> budgets) {
+    final result = <BudgetPeriod, List<BudgetBrief>>{};
+    for (final period in BudgetPeriod.values) {
+      final list = budgets.where((b) => b.period == period).toList()
+        ..sort((a, b) {
+          final bySort = a.sort.compareTo(b.sort);
+          return bySort != 0 ? bySort : a.id.compareTo(b.id);
+        });
+      if (list.isNotEmpty) result[period] = list;
+    }
+    return result;
+  }
+
+  /// 组内重排：只改动该周期分组内预算的 sort（基址 + 组内序号）。
+  Future<void> reorderWithinPeriod(List<int> orderedIds, BudgetPeriod period) async {
+    final base = sortBaseFor(period);
     await _db.transaction(() async {
       for (var i = 0; i < orderedIds.length; i++) {
         await (_db.update(_db.budgets)
               ..where((t) => t.id.equals(orderedIds[i])))
-            .write(BudgetsCompanion(sort: Value(i)));
+            .write(BudgetsCompanion(sort: Value(base + i)));
+      }
+    });
+    await load();
+  }
+
+  /// 按 [orderedIds] 的顺序重排当前账本的**分类预算**（整体预算不参与拖拽，固定第一）。
+  ///
+  /// 一次事务内写入 `sort = 下标`；[orderedIds] 中的 id 不存在时忽略写入。
+  /// 兼容入口：把 [orderedIds] 按**所在周期分组**分别落到各自基址（组内序号从 0 起）。
+  ///
+  /// 三十四期 F7 起 sort 是「分组基址 + 组内序号」，因此这里不再写全局 0..n-1；
+  /// 单周期场景行为与旧实现一致（月组基址 = 0）。
+  Future<void> reorder(List<int> orderedIds) async {
+    final rows = await _db.select(_db.budgets).get();
+    final periodOf = {for (final r in rows) r.id: BudgetPeriod.parse(r.period)};
+    final counters = <BudgetPeriod, int>{};
+    await _db.transaction(() async {
+      for (final id in orderedIds) {
+        final period = periodOf[id];
+        if (period == null) continue;
+        final index = counters[period] ?? 0;
+        counters[period] = index + 1;
+        await (_db.update(_db.budgets)..where((t) => t.id.equals(id)))
+            .write(BudgetsCompanion(sort: Value(sortBaseFor(period) + index)));
       }
     });
     await load();
@@ -341,13 +391,16 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
   }
 
   /// 当前账本现有预算的最大 sort + 1（新建预算追加在末尾）。
-  Future<int> _nextSort(int journalId) async {
-    final max = await (_db.selectOnly(_db.budgets)
-          ..addColumns([_db.budgets.sort.max()])
-          ..where(_db.budgets.journalId.equals(journalId)))
-        .map((row) => row.read(_db.budgets.sort.max()))
+  /// 新预算的 sort：落在**本周期分组**的末尾（基址 + 该组现有条数）。
+  Future<int> _nextSort(int journalId, BudgetPeriod period) async {
+    final base = sortBaseFor(period);
+    final count = await (_db.selectOnly(_db.budgets)
+          ..addColumns([_db.budgets.id.count()])
+          ..where(_db.budgets.journalId.equals(journalId) &
+              _db.budgets.period.equals(period.toStr())))
+        .map((row) => row.read(_db.budgets.id.count()))
         .getSingle();
-    return (max ?? -1) + 1;
+    return base + (count ?? 0);
   }
 
   Future<void> _requireCategory(int journalId, int categoryId) async {
