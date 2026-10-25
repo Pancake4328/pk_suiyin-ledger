@@ -88,24 +88,31 @@ class LedgerBudgetUsageData {
     final items = <LedgerBudgetUsage>[];
     var overallSpent = 0;
     for (final b in ordered) {
+      // 三十四期 F1：窗口唯一口径（循环预算滚动、非循环用自定义区间）。
+      final w = BudgetsController.windowOf(b);
       final spent = await BudgetsController.spentThisPeriod(
         db,
         journalId: b.journalId,
         categoryIds: b.categoryIds,
         period: b.period,
-        periodStart: b.periodStart,
+        periodStart: w.start,
+        periodEnd: w.end,
       );
       if (b.isOverall) overallSpent += spent;
       items.add(LedgerBudgetUsage(budget: b, spent: spent));
     }
-    // 无整体预算时，顶部「总预算（分类合计）」的已用仍取该周期全部支出。
+    // 无整体预算时，顶部「总预算（分类合计）」的已用仍取**同一窗口**的全部支出
+    // （三十四期 F1：原实现用"当月 1 号"另起一套口径，已收敛到 windowOf）。
     if (ordered.isNotEmpty && !ordered.any((b) => b.isOverall)) {
+      final first = ordered.first;
+      final w = BudgetsController.windowOf(first);
       overallSpent = await BudgetsController.spentThisPeriod(
         db,
-        journalId: ordered.first.journalId,
+        journalId: first.journalId,
         categoryIds: const [],
-        period: BudgetPeriod.month,
-        periodStart: BudgetsController.periodStartOf(BudgetPeriod.month),
+        period: first.period,
+        periodStart: w.start,
+        periodEnd: w.end,
       );
     }
     return LedgerBudgetUsageData(items: items, overallSpent: overallSpent);

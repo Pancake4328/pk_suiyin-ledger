@@ -43,12 +43,15 @@ class BudgetVsActualData {
         .toList();
     final items = <BudgetVsActualItem>[];
     for (final budget in monthBudgets) {
+      // 三十四期 F1：窗口唯一口径。
+      final w = BudgetsController.windowOf(budget);
       final spent = await BudgetsController.spentThisPeriod(
         db,
         journalId: budget.journalId,
         categoryIds: budget.categoryIds,
         period: budget.period,
-        periodStart: budget.periodStart,
+        periodStart: w.start,
+        periodEnd: w.end,
       );
       items.add(BudgetVsActualItem(budget: budget, spent: spent));
     }
