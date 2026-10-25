@@ -16,6 +16,7 @@ class BudgetCard extends StatelessWidget {
     required this.spent,
     this.onTap,
     this.embedded = false,
+    this.ended = false,
   });
 
   final BudgetBrief budget;
@@ -23,12 +24,20 @@ class BudgetCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool embedded;
 
+  /// 三十四期 F1 / D2=C：窗口已结束（非循环且过期）→ 收进「历史预算」分组灰显，
+  /// 不再用超支/预警色，也不显示超支徽标。
+  final bool ended;
+
   @override
   Widget build(BuildContext context) {
     final row = Row(
       children: [
         Expanded(
-          child: BudgetProgressCard(budget: budget, spent: spent),
+          child: BudgetProgressCard(
+            budget: budget,
+            spent: spent,
+            ended: ended,
+          ),
         ),
         if (onTap != null) ...[
           const SizedBox(width: 4),
@@ -70,20 +79,26 @@ class BudgetProgressCard extends StatelessWidget {
     super.key,
     required this.budget,
     required this.spent,
+    this.ended = false,
   });
 
   final BudgetBrief budget;
   final int spent;
 
+  /// 窗口已结束（历史预算）：灰显、不参与预警（三十四期 F1 / D2=C）。
+  final bool ended;
+
   int get _amount => budget.amount;
 
   BudgetStatus get _status => BudgetsController.statusOf(spent, _amount);
 
-  Color get _barColor => switch (_status) {
-        BudgetStatus.exceeded => Colors.red,
-        BudgetStatus.warning => Colors.orange,
-        BudgetStatus.healthy => Colors.blue,
-      };
+  Color get _barColor => ended
+      ? AppTokens.textTertiary
+      : switch (_status) {
+          BudgetStatus.exceeded => Colors.red,
+          BudgetStatus.warning => Colors.orange,
+          BudgetStatus.healthy => Colors.blue,
+        };
 
   String get _periodText => switch (budget.period) {
         BudgetPeriod.month => '月',
@@ -108,10 +123,24 @@ class BudgetProgressCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${budget.categoryName}预算（$_periodText）',
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: ended ? AppTokens.textSecondary : null,
+                      ),
                 ),
               ),
-              if (_status == BudgetStatus.exceeded)
+              if (ended)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    '已结束',
+                    style: TextStyle(
+                      color: AppTokens.textTertiary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                )
+              else if (_status == BudgetStatus.exceeded)
                 const Padding(
                   padding: EdgeInsets.only(left: 4),
                   child: Text(
@@ -134,7 +163,9 @@ class BudgetProgressCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '已用 ${formatFen(spent)} / 预算 ${formatFen(_amount)}（$_percent%）',
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: ended ? AppTokens.textTertiary : null,
+                ),
           ),
         ],
       ),

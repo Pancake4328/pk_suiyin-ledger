@@ -403,7 +403,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   /// 钻取（二十六期 F3）：子卡 [BudgetCard.embedded]，点击进入「预算流水」页。
   List<Widget> _buildBudgetSection(BuildContext context) {
     // 先排序（总预算置首、分类按 sort/id），此处无截断，全部展示。
-    final budgets = BudgetsController.orderedForDisplay(
+    final ordered = BudgetsController.orderedForDisplay(
       ref.watch(budgetsControllerProvider),
     );
     final settings = TextButton.icon(
@@ -415,7 +415,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       icon: const Icon(Icons.tune, size: 18),
       label: const Text('预算设置'),
     );
-    if (budgets.isEmpty) {
+    if (ordered.isEmpty) {
       return [
         SectionCard(
           title: '预算',
@@ -425,6 +425,45 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       ];
     }
     final db = ref.read(databaseProvider);
+    // 三十四期 F1 / D2=C：按 windowOf() 的唯一窗口口径把预算分为「进行中」与「历史」。
+    final now = DateTime.now();
+    final active = <BudgetBrief>[];
+    final ended = <BudgetBrief>[];
+    for (final b in ordered) {
+      (BudgetsController.windowOf(b, now: now).active ? active : ended).add(b);
+    }
+
+    Widget tile(BudgetBrief b, {required bool isEnded}) {
+      final w = BudgetsController.windowOf(b, now: now);
+      return FutureBuilder<int>(
+        future: BudgetsController.spentThisPeriod(
+          db,
+          journalId: b.journalId,
+          categoryIds: b.categoryIds,
+          period: b.period,
+          periodStart: w.start,
+          periodEnd: w.end,
+        ),
+        builder: (context, snapshot) {
+          final spent = snapshot.data ?? 0;
+          return BudgetCard(
+            budget: b,
+            spent: spent,
+            embedded: true,
+            ended: isEnded,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BudgetTransactionsScreen(
+                  budget: b,
+                  spent: spent,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
     return [
       SectionCard(
         title: '预算',
@@ -432,34 +471,30 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < budgets.length; i++) ...[
-              if (i > 0) const SizedBox(height: _budgetTileGap),
-              FutureBuilder<int>(
-                future: BudgetsController.spentThisPeriod(
-                  db,
-                  journalId: budgets[i].journalId,
-                  categoryIds: budgets[i].categoryIds,
-                  period: budgets[i].period,
-                  periodStart: budgets[i].periodStart,
-                ),
-                builder: (context, snapshot) {
-                  final b = budgets[i];
-                  final spent = snapshot.data ?? 0;
-                  return BudgetCard(
-                    budget: b,
-                    spent: spent,
-                    embedded: true,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => BudgetTransactionsScreen(
-                          budget: b,
-                          spent: spent,
-                        ),
-                      ),
+            if (active.isEmpty)
+              Text(
+                '当前没有进行中的预算',
+                style: Theme.of(context).textTheme.bodySmall,
+              )
+            else
+              for (var i = 0; i < active.length; i++) ...[
+                if (i > 0) const SizedBox(height: _budgetTileGap),
+                tile(active[i], isEnded: false),
+              ],
+            if (ended.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                '历史预算（${ended.length}）',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppTokens.textTertiary,
+                      fontWeight: FontWeight.w600,
                     ),
-                  );
-                },
               ),
+              const SizedBox(height: 6),
+              for (var i = 0; i < ended.length; i++) ...[
+                if (i > 0) const SizedBox(height: _budgetTileGap),
+                tile(ended[i], isEnded: true),
+              ],
             ],
           ],
         ),
