@@ -294,8 +294,13 @@ class HomeScreen extends ConsumerWidget {
         : transactions.sublist(0, 8);
 
     // 本月预算卡与预算管理页/洞察页共用同一排序口径（总预算恒首）。
+    // 三十四期 F1 / D2=C：主页只显示**进行中**的月预算；已结束的归入洞察页「历史预算」。
     final monthBudgets = BudgetsController.orderedForDisplay(
-      budgets.where((b) => b.period == BudgetPeriod.month).toList(),
+      budgets
+          .where((b) =>
+              b.period == BudgetPeriod.month &&
+              BudgetsController.isActiveNow(b))
+          .toList(),
     );
 
     return Scaffold(
@@ -454,19 +459,24 @@ class HomeScreen extends ConsumerWidget {
             )
           else
             ...monthBudgets.map(
-              (b) => FutureBuilder<int>(
-                future: BudgetsController.spentThisPeriod(
-                  db,
-                  journalId: b.journalId,
-                  categoryIds: b.categoryIds,
-                  period: b.period,
-                  periodStart: b.periodStart,
-                ),
-                builder: (context, snapshot) => BudgetProgressCard(
-                  budget: b,
-                  spent: snapshot.data ?? 0,
-                ),
-              ),
+              (b) {
+                // 三十四期 F1：统一按 windowOf() 的窗口统计（主页只显示进行中的预算）。
+                final w = BudgetsController.windowOf(b);
+                return FutureBuilder<int>(
+                  future: BudgetsController.spentThisPeriod(
+                    db,
+                    journalId: b.journalId,
+                    categoryIds: b.categoryIds,
+                    period: b.period,
+                    periodStart: w.start,
+                    periodEnd: w.end,
+                  ),
+                  builder: (context, snapshot) => BudgetProgressCard(
+                    budget: b,
+                    spent: snapshot.data ?? 0,
+                  ),
+                );
+              },
             ),
           const Divider(),
           Row(
