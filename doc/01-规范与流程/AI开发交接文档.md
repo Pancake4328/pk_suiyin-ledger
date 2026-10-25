@@ -251,13 +251,15 @@ git -C /home/pancake/code/suiyin-ledger worktree remove /home/pancake/code/.tmp/
   （正式版对比上一个正式版；公测版对比上一个公测版；如 `v1.5.2 → 1.5.8` 需含中间所有期次 ✓）。
 - **每条日志要点数**：测试要求 3~24 条（下限 3；上限已放宽至 24）。
 
-### 7.3 渠道日志机制（实现细节，原《渠道配置与更新日志切换》已并入）
+### 7.3 渠道日志机制（2026-10-25 口径修正；速查见《渠道配置与更新日志切换》）
 - 源文件三份：`app/lib/src/data/changelog_{alpha,beta,prod}.dart`；渠道配置三份：`app/lib/src/shared/channel_config_{alpha,beta,prod}.dart`（+ `channel_config_base.dart` 通用）。
 - **生效文件**：`app/lib/src/data/changelog.dart`、`app/lib/src/shared/channel_config.dart` —— **仓库内保持 = alpha 源文件**（不变式 ✓）。
 - **发布脚本在构建前**把对应渠道源文件**复制为生效文件**（`release_channel.sh <渠道>`），**不删改源文件**；文件缺失/为空则**中止发布**（`exit 9`）。
-- **不变式**：`alpha ⊇ beta ⊇ prod`（alpha 源文件含全部渠道记录；beta 含 beta+prod；prod 仅自身）。
-  ⚠️ 因此**新增任一条渠道日志时**：prod 条目要同时加进 **prod + beta + alpha** 三个源文件；beta 条目要加进 **beta + alpha**。否则 `changelog_test` 的包含断言失败。
-- 新增版本记录时记得同步 `changelog.dart`（= alpha 源），并更新 `app/test/changelog_test.dart` 中**硬编码的版本集合**。
+- ★ **渠道隔离（2026-10-25 用户纠错，旧口径作废）**：**每份源文件只含自己渠道的版本记录** —— alpha 只放内测发布过的版本、beta 只放公测、prod 只放正式；**不存在 `alpha ⊇ beta ⊇ prod` 的包含关系**。
+  - 内测发版 → 只在 `changelog_alpha.dart` 加一条（`channel` = `alpha`）；
+  - 公测发版 → 只在 `changelog_beta.dart` 加一条（`channel` = `beta`）；
+  - 正式发版 → 只在 `changelog_prod.dart` 加一条（`channel` = `prod`）。
+- 新增版本记录后记得：同步 `changelog.dart`（= alpha 源）+ 更新 `app/test/changelog_test.dart` 的**版本覆盖断言**；`changelog_test` 校验「每份文件只含自身渠道 + 版本降序 + 当前版本在本渠道文件中」。
 
 ### 7.4 发布铁律
 - 发布说明/脚本**禁用反引号**（会被 shell 当命令替换）。
