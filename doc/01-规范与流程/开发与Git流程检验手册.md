@@ -1,5 +1,9 @@
 # 开发与 Git 流程检验手册
 
+> ℹ️ **2026-09-30 更新**：分支命名已统一为 `feat|fix|perf|chore|docs/p<期>-F<n>-<desc>`；测试基线当前 **747** 项；三渠道均已发 `v1.5.8`。完整规范见 `AI开发交接文档.md`。
+
+---
+
 > **用途**：把「Hermes（编排者） + opencode（编码者）」的完整开发与 Git 流程摊开写清，供你逐项检验是否符合预期。
 > **权威性**：本手册是《项目开发约束与流程》与《记账软件Git版本控制规范》的**可检验视图**（同一套规则，这里额外给出「你怎么查」）；两者冲突时以那两份规范为准，并请指出让我修正。
 > **建立日期**：2026-09-16（第十九期开工前）
@@ -35,7 +39,7 @@ main  ← 唯一发布基线（只接受「验收通过的功能分支」合入�
 | 规则 | 说明 |
 |---|---|
 | 分支粒度 | **一个功能点 = 一条分支**（该功能点的多个子步骤都提交在这条分支内） |
-| 命名 | `feat/p19-F1-running-balance`；修复类 `fix/p19-F5-floating-nav` |
+| 命名 | `feat/p<期>-F<n>-running-balance`；修复类 `fix/p19-F5-floating-nav` |
 | 保留 | **合并后一律保留**（本地 + 远端），完整可追溯，不删除 |
 | 合并方式 | 一律 `--no-ff`（保留 merge 记录） |
 | 分支来源 | **永远从最新 main 切**（上一功能点合入 main 后，下一个功能点再拉新分支） |
@@ -53,7 +57,7 @@ git log --graph --oneline -15 main  # main 上的合并应成对出现（功能�
 | 步 | 谁 | 做什么 | 你能看到什么 | 你怎么核验 |
 |---|---|---|---|---|
 | ① | 我 | 从排期文档取**第一个**功能点，写任务 Prompt（含子步骤拆分、规格、验收点、禁止项） | 我在聊天里说明"开始 F1" | 排期文档 §三 的子步骤表 |
-| ② | opencode | 从 main 切功能分支 → **分支内分 ≥3 次提交**（每步一次会话） | 我逐步汇报每步的 diff 摘要 | `git log --oneline origin/main..feat/p19-F1-…` |
+| ② | opencode | 从 main 切功能分支 → **分支内分 ≥3 次提交**（每步一次会话） | 我逐步汇报每步的 diff 摘要 | `git log --oneline origin/main..feat/p<期>-F<n>-…` |
 | ③ | opencode | **在分支上自测**（analyze 零 + 相关测试） | 我转述并**独立重跑**结果 | 见 §六 门控 |
 | ④ | opencode→我 | 回报：分支名 + **各步提交哈希清单** + 自测结论 | 我逐条核对（diff 范围、删除行语义、analyze、测试） | `git show --stat <sha>` |
 | ⑤ | 我 | 把**该功能分支**合入 dev（`--no-ff`）→ push dev → **dev 上全量测试** | 我汇报测试数 | `git log --oneline -3 dev` |
@@ -68,7 +72,7 @@ git log --graph --oneline -15 main  # main 上的合并应成对出现（功能�
 **自检命令**（随时可查）：
 ```bash
 git log -1 --pretty=%P main | tr ' ' '\n' | while read h; do git log -1 --oneline $h; done
-# 期望：第一行 = 上一个 main 头；第二行 = 该功能分支的头（feat/p19-F1-… 的提交）
+# 期望：第一行 = 上一个 main 头；第二行 = 该功能分支的头（feat/p<期>-F<n>-… 的提交）
 # 若第二行是 dev 的合并提交 → 说明用了 dev→main ✗（违规，请指出）
 ```
 
@@ -104,11 +108,11 @@ ps aux | grep "[o]pencode run"      # 当前是否有任务在跑（正常应 �
 | 粒度 | **一个功能点分支内 ≥3 次分步提交**（每步一次会话、可单独 revert） |
 | 定位/验证类子步骤 | 以文档结论体现（不强行造假提交 ✓） |
 | 禁止 | `update`、`临时提交`、一次提交塞多个功能点、未复核就派下一步 |
-| merge 信息 | `merge feat/p19-F1-…: 功能点验收通过 -> main` / `-> dev 测试` |
+| merge 信息 | `merge feat/p<期>-F<n>-…: 功能点验收通过 -> main` / `-> dev 测试` |
 
 **你怎么查**
 ```bash
-git log --oneline origin/main..feat/p19-F1-running-balance   # 该功能点的分步提交
+git log --oneline origin/main..feat/p<期>-F<n>-running-balance   # 该功能点的分步提交
 git log --oneline -20 main                                    # 期内的提交与合并信息
 ```
 
@@ -226,7 +230,7 @@ curl -s -H "Authorization: token <你的token>" \
 
 以 **F1 逐笔余额** 为例，你会看到：
 
-1. 我发一句话：「开始 F1，分支 `feat/p19-F1-running-balance`，子步骤 1/3」→ 派发会话
+1. 我发一句话：「开始 F1，分支 `feat/p<期>-F<n>-running-balance`，子步骤 1/3」→ 派发会话
 2. 会话 1 结束 → 我汇报「`test(p19-F1-1)` + diff 摘要 + analyze/测试结果」→ 核对通过才派会话 2
 3. 三个子步骤都完成后 → 分支合 dev → 我汇报「dev 全量测试 246+N 项通过 + 副本复核通过」
 4. → **该分支合 main** → 我汇报「F1 验收通过，已合 main（附父提交证据）」→ 再开始 F2
