@@ -181,4 +181,22 @@ void main() {
     expect(await storedRecurrence(brief.id), isNull);
   });
 
+  test('源扫描：详情页不再自建周期对话框，三处入口共用共享编辑器', () {
+    final root = File('pubspec.yaml').existsSync() ? '.' : 'app';
+    final detail = File('$root/lib/src/features/transactions/tx_detail_screen.dart').readAsStringSync();
+    expect(detail.contains('showRecurrenceEditor('), isTrue);
+    expect(detail.contains('SimpleDialog'), isFalse, reason: '旧的两步对话框应已删除');
+
+    for (final path in [
+      'lib/src/features/transactions/quick_entry_screen.dart',
+      'lib/src/features/settings/recurrence_management_screen.dart',
+    ]) {
+      final src = File('$root/$path').readAsStringSync();
+      expect(
+        src.contains('showRecurrenceEditor(') || src.contains('RecurrenceEditorForm('),
+        isTrue,
+        reason: '$path 应复用共享周期编辑器',
+      );
+    }
+  });
 }
