@@ -17,7 +17,6 @@ import 'package:suiyin_ledger/src/features/accounts/account_balance_card.dart'
 import 'package:suiyin_ledger/src/features/accounts/card_face_maintenance.dart';
 import 'package:suiyin_ledger/src/features/accounts/card_face_crop_screen.dart';
 import 'package:suiyin_ledger/src/features/auth/auth_providers.dart';
-import 'package:suiyin_ledger/src/features/journals/journals_controller.dart';
 import 'package:suiyin_ledger/src/features/journals/journals_providers.dart';
 
 class FakePathProvider extends PathProviderPlatform {
