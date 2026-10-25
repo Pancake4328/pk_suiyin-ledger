@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
+
+import 'card_face_encoder.dart';
 
 import '../../shared/app_theme.dart';
 import '../../shared/ui/account_face_strip.dart' show lightFaceAdvice;
@@ -82,18 +85,23 @@ class CardFaceCropResult {
   final int cardFaceOpacity;
 }
 
-/// 把 [source] 中「取景框可见区域」裁成 [outHeight] 高、[aspectRatio] 比例的 PNG 字节。
+/// 把 [source] 中「取景框可见区域」裁成 [outHeight] 高、[aspectRatio] 比例的 **JPEG 字节**。
+///
+/// 三十四期 F3（技术债 2）：编码由 PNG 改为 JPEG（quality 80）——同一张卡面从
+/// 0.8~2 MB 降到百 KB 级；`dart:ui` 无 JPEG 编码器，故用纯 Dart 的 `package:image`
+/// （Web/Android 行为一致，不引入平台通道）。输出尺寸与比例**不变**，观感不变。
 ///
 /// 坐标换算：取景框（viewport）坐标 `[0,0,frameSize]` 经 [transform] 的**逆矩阵**
 /// 映射回图片像素坐标，得到源矩形 `srcRect`；因 [transform] 仅含等比缩放 + 平移，
 /// `srcRect` 与取景框保持同一比例（不拉伸、无变形）。再 `drawImageRect` 到固定
 /// 输出尺寸，**只取框内像素**（框外不参与）。
-Future<Uint8List> cropViewportToPng({
+Future<Uint8List> cropViewportToJpeg({
   required ui.Image source,
   required Size frameSize,
   required Matrix4 transform,
   int outHeight = cardFaceOutputHeight,
   double aspectRatio = cardFaceAspectRatio,
+  int quality = 80,
 }) async {
   final inverse = Matrix4.inverted(transform);
   final topLeft = MatrixUtils.transformPoint(inverse, Offset.zero);
@@ -126,9 +134,16 @@ Future<Uint8List> cropViewportToPng({
   try {
     final image = await picture.toImage(outWidth, outHeight);
     try {
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (data == null) throw StateError('裁剪编码失败');
-      return data.buffer.asUint8List();
+      final raster = img.Image.fromBytes(
+        width: outWidth,
+        height: outHeight,
+        bytes: data.buffer,
+        numChannels: 4,
+        order: img.ChannelOrder.rgba,
+      );
+      return encodeCardFaceJpeg(raster, quality: quality);
     } finally {
       image.dispose();
     }
@@ -181,7 +196,7 @@ class CardFaceCropScreen extends StatefulWidget {
 
   final Uint8List sourceBytes;
 
-  /// 测试注入：替换真实裁剪实现（真实实现见 [cropViewportToPng]）。
+  /// 测试注入：替换真实裁剪实现（真实实现见 [cropViewportToJpeg]）。
   /// 两步都会调用，可按 `frameSize` 宽高比区分。
   final Future<Uint8List> Function(
     ui.Image source,
@@ -413,7 +428,7 @@ class _CardFaceCropScreenState extends State<CardFaceCropScreen> {
   }) {
     final override = widget.cropOverride;
     if (override != null) return override(_image!, frameSize, transform);
-    return cropViewportToPng(
+    return cropViewportToJpeg(
       source: _image!,
       frameSize: frameSize,
       transform: transform,
