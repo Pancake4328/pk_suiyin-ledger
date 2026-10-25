@@ -80,6 +80,24 @@ void main() {
     expect('${statusAfter.stdout}', '${statusBefore.stdout}', reason: 'dry-run 不应改动工作区');
   });
 
+  test('脚本用 Basic Auth（账号口令不是 API token），且发布支持幂等重跑', () {
+    final root = repoRoot();
+    final release = File('$root/tools/release.sh').readAsStringSync();
+    final wiki = File('$root/tools/wiki_update.sh').readAsStringSync();
+    for (final src in [release, wiki]) {
+      expect(src.contains('Authorization: token'),
+          isFalse, reason: '账号口令不是 API token，不能走 Authorization: token（实测 401）');
+      expect(src.contains('AUTH=(-u') || src.contains('-u "{user}:{password}"'), isTrue,
+          reason: '应使用 curl -u 基本认证');
+    }
+    // 幂等：同提交不复写 tag；Release 附件一致时跳过重建；支持复用构建产物
+    expect(release.contains('tag 已指向当前提交'), isTrue);
+    expect(release.contains('跳过重建与重传'), isTrue);
+    expect(release.contains('--reuse-build'), isTrue);
+    // wiki slug 解析：不得使用会吞掉整串的 ".*\.git$" 写法（应只剥离后缀）
+    expect(wiki.contains(r'.*\.git$'), isFalse, reason: 'wiki slug 正则会吞掉整串');
+  });
+
   test('wiki_update.sh 缺参数时退出码 2', () async {
     final root = repoRoot();
     final r = await Process.run('bash', ['tools/wiki_update.sh'], workingDirectory: root);
