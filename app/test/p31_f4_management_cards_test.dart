@@ -136,7 +136,7 @@ void main() {
       await pump(tester, const BudgetsManagementScreen());
 
       expect(find.text('整体预算'), findsOneWidget);
-      expect(find.text('分类预算'), findsOneWidget);
+      expect(find.text('分类预算 · 月'), findsOneWidget);
       // 三条预算各一张卡片。
       expect(find.byType(SectionCard), findsNWidgets(3));
       // 只有两条分类预算有拖拽手柄。
