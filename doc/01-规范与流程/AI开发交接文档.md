@@ -47,7 +47,7 @@
 1. **执行者唯一**：`codeagent` 一人完成 **侦察 → 排期 → 编码 → 自测 → 验收 → 合并 → tag/发布 → 文档同步**；**不再派发 `opencode`，也不再由 `Hermes` 接手本项目**。
 2. **质量不降级**：原双角色刻意分离出的纪律，全部保留为硬门槛 ——
    一功能点一分支、分支内 **≥3 分步提交**、每步提交前自测、`analyze` 零 issue、全量测试全绿（主跑 + 副本复跑）、视觉项**亲自看图**、偏离**主动上报**、不虚构结果。
-3. **提交身份**：统一 `codeagent <hermes@hermes.com>`（Gitea 账号 `codeagent` 的注册邮箱，提交才有账号归属）。
+3. **提交身份**：统一 `codeagent <codeagent@gitea.local>`（Gitea 账号 `codeagent` 的已验证邮箱，提交才有账号归属；2026-10-25 由 `hermes@hermes.com` 切换）。
    历史 `hermes` / `opencode` 提交**保留不改**（`git log` 里出现两种历史作者属正常）。
 4. **工作区边界（★）**：**只在本工作区 `/home/pancake/code/suiyin-ledger` 内读写**。
    - 工作区**外**的数据（旧克隆 `~/suiyin-ledger`、旧提示词 `~/p<期>_prompts/`、旧日志、旧 worktree `~/bk-test`）**可能是错的，一律不读**；
@@ -65,6 +65,7 @@
 6. 下一个功能点**再从 main 拉新分支**，串行闭环，**禁止批量合并**。
 7. 分支**一律保留不删**；`main` 合流后**即时 push**。
 8. 2026-09-16 做过**全库历史重写**（作者归一 hermes、清除旧身份）；旧→新哈希见 `doc/04-归档/提交哈希对照表-20260916.md`。`.mailmap` 已入库。
+9. ★ **分支必须在提交图上形成分叉**（2026-10-25 用户补充，长期有效）：所有合并**一律 `--no-ff`**，merge 提交必须**有两个父**；⛔ **禁止** `squash` / `rebase` / `fast-forward` 把分支压平。任何被提及的分支都应是**图上可见的独立分叉**（能 `git log --graph` 看出来、能追溯到功能点），压平 = 违规。
 
 ---
 
@@ -368,7 +369,7 @@ git -C /home/pancake/code/suiyin-ledger worktree remove /home/pancake/code/.tmp/
 
 1. 读本文件（尤其 §1 铁律、§3 流程、§4 质量与验收、§6 术语口径）+ `doc/02-产品与现状/模块功能对照现状.md`。
 2. 确认环境：`flutter --version`（应 3.47.2）、`dart --version`、镜像变量（§2.1）。**不需要 opencode**。
-3. 确认仓库：`cd /home/pancake/code/suiyin-ledger` → `git status`、`git log --oneline -5 main`、`git branch --show-current`；身份应为 `codeagent <hermes@hermes.com>`，remote 指向 `codeagent/suiyin-ledger`。
+3. 确认仓库：`cd /home/pancake/code/suiyin-ledger` → `git status`、`git log --oneline -5 main`、`git branch --show-current`；身份应为 `codeagent <codeagent@gitea.local>`，remote 指向 `codeagent/suiyin-ledger`。
 4. 确认测试基线：`cd app && flutter test --concurrency=1 2>&1 | tail -1`（当前应为 **747** 项全过）。
 5. 查看是否有**未结的期**：`ls doc/03-排期记录/ | tail`、`git branch -r | grep -E 'p3[0-9]-F'` 是否还有未合 main 的功能分支。
 6. 与用户确认：继续某期 or 等新反馈；然后按 §3.1 工作。

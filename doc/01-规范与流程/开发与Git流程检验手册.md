@@ -14,7 +14,7 @@
 
 | 角色 | 谁 | Gitea 账号 | Git 提交作者 | 推送凭据 | 做什么 |
 |---|---|---|---|---|---|
-| **唯一执行者**（2026-10-25 起） | `codeagent` | `codeagent`（仓库 owner） | `codeagent <hermes@hermes.com>` | 本地仓库 remote 内嵌凭据 | 侦察 / 排期 / **编码** / 自测 / 验收 / 合 dev·main / tag·Release / 文档同步 |
+| **唯一执行者**（2026-10-25 起） | `codeagent` | `codeagent`（仓库 owner） | `codeagent <codeagent@gitea.local>` | 本地仓库 remote 内嵌凭据 | 侦察 / 排期 / **编码** / 自测 / 验收 / 合 dev·main / tag·Release / 文档同步 |
 | （历史）编排者 | Hermes | `hermes` | `hermes <hermes@hermes.com>` | — | 已退役，仅历史提交留痕 |
 | （历史）编码者 | opencode | `opencode` | `opencode <opencode@gitea.local>` | — | 已退役，仅历史提交留痕 |
 
@@ -22,7 +22,7 @@
 ```bash
 cd /home/pancake/code/suiyin-ledger
 git log -3 --pretty='%h | 作者:%an <%ae> | 提交者:%cn <%ce> | %s'
-# 期望：2026-10-25 起的提交 = codeagent <hermes@hermes.com>；更早的为 hermes / opencode（历史留痕）
+# 期望：2026-10-25 起的提交 = codeagent <codeagent@gitea.local>；更早的为 hermes / opencode（历史留痕）
 ```
 Gitea 网页上，提交应能**归属到账号**（显示头像/昵称而非裸邮箱）。
 
@@ -42,7 +42,7 @@ main  ← 唯一发布基线（只接受「验收通过的功能分支」合入�
 | 分支粒度 | **一个功能点 = 一条分支**（该功能点的多个子步骤都提交在这条分支内） |
 | 命名 | `feat/p<期>-F<n>-running-balance`；修复类 `fix/p19-F5-floating-nav` |
 | 保留 | **合并后一律保留**（本地 + 远端），完整可追溯，不删除 |
-| 合并方式 | 一律 `--no-ff`（保留 merge 记录） |
+| 合并方式 | 一律 `--no-ff`（保留 merge 记录）；★ **分支必须在提交图上形成分叉**——禁 squash / rebase / fast-forward 压平 |
 | 分支来源 | **永远从最新 main 切**（上一功能点合入 main 后，下一个功能点再拉新分支） |
 
 **你怎么查**
@@ -185,7 +185,7 @@ curl -s -H "Authorization: token <你的token>" \
 
 | # | 检查项 | 怎么看 | 期望结果 |
 |---|---|---|---|
-| 1 | 提交身份是否正确 | `git log -5 --pretty='%an <%ae>'` | 2026-10-25 起 = `codeagent <hermes@hermes.com>`；更早的为 `hermes` / `opencode`（历史留痕） |
+| 1 | 提交身份是否正确 | `git log -5 --pretty='%an <%ae>'` | 2026-10-25 起 = `codeagent <codeagent@gitea.local>`；更早的为 `hermes` / `opencode`（历史留痕） |
 | 2 | 一个功能点是否一条分支 | `git branch -a \| grep p34` | 每个功能点一条 `feat/p34-F<n>-…` |
 | 3 | 分支内是否 ≥3 次分步提交 | `git log --oneline origin/main..<分支>` | ≥3 条带步号的提交（`-1` `-2` `-3`） |
 | 4 | 合并方向是否正确 | `git log -1 --pretty=%P main` | 第二个父提交 = **功能分支头**（不是 dev 头 ✗） |
@@ -198,6 +198,7 @@ curl -s -H "Authorization: token <你的token>" \
 | 11 | Wiki 是否同步 | `/codeagent/suiyin-ledger/wiki` | 版本、下载表、功能一览与最新发布一致 |
 | 12 | 现状文档是否更新 | `doc/02-产品与现状/模块功能对照现状.md` 头部 | 基线 = 当前 main / 最新 Release |
 | 13 | 有无"直改 main" | `git log --first-parent --oneline -20 main` | 每笔都是 merge（无裸 commit 直接落在 main） |
+| 14 | 分支是否在图上形成分叉 | `git log --graph --oneline -20 main` | 每条功能分支都能看到**分叉 + merge 提交（两个父）**；无 squash/FF 压平痕迹 |
 
 > 发现任何一项不符 → 直接指出，我立即纠正并把该条写进规范防复发。
 

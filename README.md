@@ -110,7 +110,7 @@ flutter build web --release           # 构建 Web
 - **版本规则**：版本号写在 `app/pubspec.yaml` 的 `version:` 字段（`语义版本+构建号`，如 `1.5.8+130`），每个任务同步更新；Tag 与 Release 同名（如 `v1.5.8-alpha`）；**只进末尾第三位**，不进中位
 - **版本阶段**：`-alpha` 内测（自用验证）→ `-beta` 公测（对外试用）→ 正式版
 - **发布流程**：`feat/*` 从 `main` 切出 → 合入 `dev` 完成全量测试（`flutter analyze` 零 issue + 全量测试 + 副本复跑）→ 通过后**把该功能分支合入 `main`** → 打 Tag → 在 Gitea 创建 Release 并上传双附件（APK + Web）
-- **红线**：**禁止直接改动 `main`**；一个功能点一条分支；⛔ **严禁 `dev→main`**（只能把功能分支合 main）；分支一律保留
+- **红线**：**禁止直接改动 `main`**；一个功能点一条分支；⛔ **严禁 `dev→main`**（只能把功能分支合 main）；分支一律保留；★ **合并一律 `--no-ff`，分支必须在提交图上形成分叉**（禁 squash / rebase / fast-forward）
 - 细节见 [AI开发交接文档](doc/01-规范与流程/AI开发交接文档.md) §1.3 / §3
 
 ---
