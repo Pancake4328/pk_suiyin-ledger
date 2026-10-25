@@ -93,7 +93,7 @@ flutter build web --release           # 构建 Web
 
 ## 六、文档索引
 
-> 全部项目文档按类别存放在 **`doc/`** 的子目录中（根目录只保留本 README）。**导航入口**：[`doc/README.md`](doc/README.md)
+> 全部项目文档按类别存放在 **`doc/`** 的子目录中（根目录只保留本 README 与发布辅助脚本 `release_channel.sh`；`handover/` 为交接资料）。**导航入口**：[`doc/README.md`](doc/README.md)
 
 | 目录 | 内容 |
 |---|---|
