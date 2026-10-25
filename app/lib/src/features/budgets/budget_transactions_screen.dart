@@ -57,24 +57,28 @@ class _BudgetTransactionsScreenState
 
   Future<List<Transaction>> _compute() {
     final b = widget.budget;
+    final w = BudgetsController.windowOf(b);
     return BudgetsController.transactionsThisPeriod(
       ref.read(databaseProvider),
       journalId: b.journalId,
       categoryIds: b.categoryIds,
       period: b.period,
-      periodStart: b.periodStart,
+      periodStart: w.start,
+      periodEnd: w.end,
     );
   }
 
   /// 从详情页返回后刷新：流水可能被编辑/删除，重算列表与已用额度。
   Future<void> _reload() async {
     final b = widget.budget;
+    final w = BudgetsController.windowOf(b);
     final spent = await BudgetsController.spentThisPeriod(
       ref.read(databaseProvider),
       journalId: b.journalId,
       categoryIds: b.categoryIds,
       period: b.period,
-      periodStart: b.periodStart,
+      periodStart: w.start,
+      periodEnd: w.end,
     );
     if (!mounted) return;
     setState(() {
@@ -289,13 +293,10 @@ class _BudgetTransactionsScreenState
       };
 
   String _rangeText(BudgetBrief b) {
-    final start = b.periodStart;
-    final end = switch (b.period) {
-      BudgetPeriod.month => DateTime(start.year, start.month + 1, start.day),
-      BudgetPeriod.quarter => DateTime(start.year, start.month + 3, start.day),
-      BudgetPeriod.year => DateTime(start.year + 1, start.month, start.day),
-    };
-    final lastDay = end.subtract(const Duration(days: 1));
+    // 三十四期 F1：区间文案与统计窗口同源（不再本地拼 end）。
+    final w = BudgetsController.windowOf(b);
+    final start = w.start;
+    final lastDay = w.end.subtract(const Duration(days: 1));
     return '${DateFormat('yyyy-MM-dd').format(start)} ~ '
         '${DateFormat('yyyy-MM-dd').format(lastDay)}';
   }

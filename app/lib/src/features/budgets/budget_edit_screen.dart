@@ -92,6 +92,18 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
       showAppToast(context, '请至少选择一个分类');
       return;
     }
+    // 三十四期 F1：非循环预算必须显式给出起止日期（旧实现会把"开始日期"丢掉、
+    // 并用"结束日期缺省=开始日期"拼出零长度窗口）。
+    if (!_recurring) {
+      if (_customStart == null || _customEnd == null) {
+        showAppToast(context, '非循环预算请选择开始与结束日期');
+        return;
+      }
+      if (_customEnd!.isBefore(_customStart!)) {
+        showAppToast(context, '结束日期不能早于开始日期');
+        return;
+      }
+    }
     setState(() => _saving = true);
     try {
       final c = ref.read(budgetsControllerProvider.notifier);
@@ -103,7 +115,8 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
           period: _period,
           amount: amountFen,
           recurring: _recurring,
-          endDate: _recurring ? null : (_customEnd ?? _customStart),
+          periodStart: _recurring ? null : _customStart,
+          endDate: _recurring ? null : _customEnd,
         );
       } else {
         await c.update(
@@ -112,7 +125,8 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
           period: _period,
           categoryIds: _selectedCats.toList(),
           recurring: _recurring,
-          endDate: _recurring ? null : (_customEnd ?? _customStart),
+          periodStart: _recurring ? null : _customStart,
+          endDate: _recurring ? null : _customEnd,
         );
       }
       if (mounted) Navigator.of(context).pop();
