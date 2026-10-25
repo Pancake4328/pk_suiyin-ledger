@@ -60,41 +60,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('更新日志条目无空文本且全部渲染出来', (tester) async {
-    // 视口需覆盖全部渠道日志总高，否则懒加载不会构建末尾条目。
-    tester.view.physicalSize = const Size(400, 12000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
+  testWidgets('更新日志：全部要点（新增/修复）逐条可达', (tester) async {
+    usePhoneViewport(tester);
     await tester.pumpWidget(
       wrap(const VersionInfoScreen(versionOverride: '9.9.9')),
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('新增'), findsWidgets);
+    expect(find.text('修复'), findsWidgets);
+
     for (final release in kChangelog) {
       for (final item in [...release.added, ...release.fixed]) {
         expect(item.trim(), isNotEmpty, reason: '${release.version} 存在空要点');
-        // 同版本多渠道可能存在相同要点，故用 findsWidgets（至少渲染一次）。
-        expect(find.text('· $item'), findsWidgets,
-            reason: '${release.version} 未渲染要点：$item');
+        await scrollTo(
+          tester,
+          find.text('· $item'),
+          reason: '${release.version} 未渲染要点：$item',
+        );
       }
     }
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('当前版本存在时高亮「当前版本」', (tester) async {
-    // 1.3.0 卡片位于 1.5.5 完整日志之后，视口需足够大才会被构建。
-    tester.view.physicalSize = const Size(400, 12000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
+  testWidgets('当前版本卡片高亮「当前版本」', (tester) async {
+    usePhoneViewport(tester);
     await tester.pumpWidget(
       wrap(const VersionInfoScreen(versionOverride: '1.3.0', buildOverride: '119')),
     );
     await tester.pumpAndSettle();
 
-    // 顶部区块标题 + 1.3.0 卡片高亮徽标 = 2 处。
-    expect(find.text('当前版本'), findsNWidgets(2));
-    expect(find.text('v1.3.0'), findsOneWidget, reason: '顶部当前版本号');
+    final cardTitle = find.textContaining('v1.3.0 · 内测版');
+    await scrollTo(tester, cardTitle, reason: '1.3.0 卡片不可达');
+
+    final card = find.ancestor(of: cardTitle, matching: find.byType(SectionCard)).first;
+    expect(
+      find.descendant(of: card, matching: find.text('当前版本')),
+      findsOneWidget,
+      reason: '当前版本卡片应带「当前版本」徽标',
+    );
   });
 
   testWidgets('当前版本不在日志中时不显示高亮徽标', (tester) async {
