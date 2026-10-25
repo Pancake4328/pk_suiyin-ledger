@@ -98,16 +98,16 @@ void main() {
   });
 
   testWidgets('当前版本不在日志中时不显示高亮徽标', (tester) async {
-    tester.view.physicalSize = const Size(400, 4000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
+    usePhoneViewport(tester);
     await tester.pumpWidget(
       wrap(const VersionInfoScreen(versionOverride: '9.9.9')),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('当前版本'), findsOneWidget, reason: '仅顶部区块标题，无徽标');
+    // 顶部区块标题「当前版本」= 1 处；没有任何卡片的 action 徽标。
+    expect(find.text('当前版本'), findsOneWidget);
+    expect(find.text('9.9.9'), findsNothing);
+    expect(find.text('v9.9.9'), findsOneWidget, reason: '顶部当前版本号');
   });
 
   testWidgets('关于页「版本号」可点进入版本信息页', (tester) async {
