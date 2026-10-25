@@ -20,14 +20,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-CH="${1:-}"; VER="${2:-}"; NOTES="${3:-}"; MODE="${4:-}"
+CH="${1:-}"; VER="${2:-}"; NOTES="${3:-}"; MODE="${4:-}"; REUSE="${REUSE_BUILD:-0}"
 case "$CH" in alpha|beta|prod) ;; *)
   echo "用法: tools/release.sh <alpha|beta|prod> <版本号> <发布说明.md> [--dry-run]" >&2
   exit 2 ;;
 esac
 [[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "版本号格式应为 X.Y.Z（收到：$VER）" >&2; exit 2; }
 [ -f "$NOTES" ] || { echo "找不到发布说明文件：$NOTES" >&2; exit 2; }
-[ "$MODE" = "--dry-run" ] || [ -z "$MODE" ] || { echo "未知参数：$MODE" >&2; exit 2; }
+case "$MODE" in --dry-run|--reuse-build) ;; "") ;; *) echo "未知参数：$MODE" >&2; exit 2 ;; esac
+[ "$MODE" = "--reuse-build" ] && REUSE=1
 
 case "$CH" in alpha|beta) SUF="-$CH" ;; prod) SUF="" ;; esac
 TAG="v$VER$SUF"
@@ -73,6 +74,9 @@ WEB_ZIP="$ROOT/app/build/suiyin-ledger-web-$TAG.zip"
 if [ "$MODE" = "--dry-run" ]; then
   echo "  [dry-run] cd app && flutter build apk --release --flavor $CH --dart-define=APP_CHANNEL=$CH"
   echo "  [dry-run] cd app && flutter build web --release --dart-define=APP_CHANNEL=$CH && zip -qr $WEB_ZIP build/web"
+elif [ "$REUSE" = "1" ] && [ -f "$APK" ] && [ -f "$WEB_ZIP" ]; then
+  echo "-- 复用已有构建产物（--reuse-build）"
+  echo "  ✓ APK $(stat -c%s "$APK") bytes / Web zip $(stat -c%s "$WEB_ZIP") bytes"
 else
   echo "-- 构建 APK"
   (cd app && flutter build apk --release --flavor "$CH" --dart-define=APP_CHANNEL="$CH" 2>&1 | tail -3)
@@ -85,17 +89,29 @@ else
 fi
 
 # ④ tag
-TOKEN="$(git remote get-url origin | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')"
-[ -n "$TOKEN" ] || { echo "✗ 无法从 remote URL 解析凭据" >&2; exit 5; }
-HOST="$(git remote get-url origin | sed -E 's#.*://[^@]+@([^/]+)/.*#\1#')"
-SLUG="$(git remote get-url origin | sed -E 's#\.git$##' | sed -E 's#.*/([^/]+/[^/]+)$#\1#')"
+REMOTE_URL="$(git remote get-url origin)"
+API_USER="$(printf '%s' "$REMOTE_URL" | sed -E 's#.*://([^:]+):[^@]+@.*#\1#')"
+API_PASS="$(printf '%s' "$REMOTE_URL" | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')"
+if [ -z "$API_PASS" ] || [ "$API_USER" = "$REMOTE_URL" ]; then
+  echo "✗ 无法从 remote URL 解析凭据（需 http://<用户>:<口令或token>@host/...）" >&2; exit 5
+fi
+# 账号口令用 Basic Auth；若给的是 API token（40 位十六进制）也可当口令用，Gitea 同样接受。
+AUTH=(-u "$API_USER:$API_PASS")
+HOST="$(printf '%s' "$REMOTE_URL" | sed -E 's#.*://[^@]+@([^/]+)/.*#\1#')"
+SLUG="$(printf '%s' "$REMOTE_URL" | sed -E 's#\.git$##' | sed -E 's#.*/([^/]+/[^/]+)$#\1#')"
 BASE="http://$HOST/api/v1/repos/$SLUG"
 echo "-- tag $TAG"
 if [ "$MODE" = "--dry-run" ]; then
   echo "  [dry-run] git tag -f $TAG && git push -f origin $TAG"
 else
-  git tag -f "$TAG" -m "碎银本 $TAG（$CHANNEL_NAME）" >/dev/null
-  git push -f origin "$TAG" 2>&1 | tail -1
+  EXISTING_COMMIT="$(git rev-parse -q --verify "$TAG^{commit}" 2>/dev/null || true)"
+  HEAD_COMMIT="$(git rev-parse HEAD)"
+  if [ "$EXISTING_COMMIT" = "$HEAD_COMMIT" ]; then
+    echo "  ✓ tag 已指向当前提交，跳过重打（避免标签对象变动牵连 Release）"
+  else
+    git tag -f "$TAG" -m "碎银本 $TAG（$CHANNEL_NAME）" >/dev/null
+    git push -f origin "$TAG" 2>&1 | tail -1
+  fi
 fi
 
 # ⑤ 建 Release（同名先删）
@@ -103,11 +119,28 @@ echo "-- Release"
 if [ "$MODE" = "--dry-run" ]; then
   echo "  [dry-run] 删除同名 Release（若有）→ POST $BASE/releases → 上传 2 个附件"
 else
-  OLD_ID="$(curl -s -H "Authorization: token $TOKEN" "$BASE/releases/tags/$TAG" \
-    | python3 -c 'import sys,json;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)"
+  OLD_JSON="$(curl -s "${AUTH[@]}" "$BASE/releases/tags/$TAG")"
+  OLD_ID="$(printf '%s' "$OLD_JSON" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)"
   if [ -n "$OLD_ID" ]; then
-    echo "  同名 Release 已存在(id=$OLD_ID)，先删除"
-    curl -s -o /dev/null -X DELETE -H "Authorization: token $TOKEN" "$BASE/releases/$OLD_ID"
+    APK_SZ="$(stat -c%s "$APK")"; WEB_SZ="$(stat -c%s "$WEB_ZIP")"
+    SAME="$(printf '%s' "$OLD_JSON" | APK_SZ="$APK_SZ" WEB_SZ="$WEB_SZ" python3 -c '
+import json, os, sys
+d = json.load(sys.stdin)
+apk, web = int(os.environ["APK_SZ"]), int(os.environ["WEB_SZ"])
+tag = d["tag_name"]
+assets = {a["name"]: a["size"] for a in d.get("assets", [])}
+ok = (assets.get("suiyin-ledger-" + tag + ".apk") == apk
+      and assets.get("suiyin-ledger-web-" + tag + ".zip") == web
+      and len(d.get("assets", [])) == 2)
+print("1" if ok else "0")
+')"
+    if [ "$SAME" = "1" ]; then
+      echo "  ✓ Release 已存在且两个附件字节数一致(id=$OLD_ID)，跳过重建与重传"
+      echo "== 完成：$TAG（$CHANNEL_NAME） =="
+      exit 0
+    fi
+    echo "  同名 Release 需重建(id=$OLD_ID)，先删除"
+    curl -s -o /dev/null -X DELETE "${AUTH[@]}" "$BASE/releases/$OLD_ID"
   fi
   python3 - "$TAG" "$NOTES" "$CHANNEL_NAME" <<'PY'
 import json, sys
@@ -124,7 +157,7 @@ open('app/build/p34_payload.json', 'w', encoding='utf-8').write(json.dumps(paylo
 PY
   RID=""
   for i in 1 2 3; do
-    RID="$(curl -s -X POST "$BASE/releases" -H "Authorization: token $TOKEN" \
+    RID="$(curl -s -X POST "$BASE/releases" "${AUTH[@]}" \
       -H 'Content-Type: application/json' --data-binary @app/build/p34_payload.json \
       | python3 -c 'import sys,json;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)"
     [ -n "$RID" ] && break
@@ -133,14 +166,14 @@ PY
   [ -n "$RID" ] || { echo "✗ Release 创建失败（tag 已推送，需手工补建）" >&2; exit 6; }
   echo "  ✓ Release id=$RID"
   curl -s -X POST "$BASE/releases/$RID/assets?name=suiyin-ledger-$TAG.apk" \
-    -H "Authorization: token $TOKEN" -F "attachment=@$APK" -o /dev/null -w '  apk 上传 HTTP %{http_code}\n'
+    "${AUTH[@]}" -F "attachment=@$APK" -o /dev/null -w '  apk 上传 HTTP %{http_code}\n'
   curl -s -X POST "$BASE/releases/$RID/assets?name=suiyin-ledger-web-$TAG.zip" \
-    -H "Authorization: token $TOKEN" -F "attachment=@$WEB_ZIP" -o /dev/null -w '  web 上传 HTTP %{http_code}\n'
+    "${AUTH[@]}" -F "attachment=@$WEB_ZIP" -o /dev/null -w '  web 上传 HTTP %{http_code}\n'
 
   # ⑥ 附件字节数回读比对
   echo "-- 校验附件字节数"
   LOCAL_APK="$(stat -c%s "$APK")"; LOCAL_WEB="$(stat -c%s "$WEB_ZIP")"
-  ACTUAL="$(curl -s -H "Authorization: token $TOKEN" "$BASE/releases/$RID/assets")"
+  ACTUAL="$(curl -s "${AUTH[@]}" "$BASE/releases/$RID/assets")"
   python3 - "$ACTUAL" "$LOCAL_APK" "$LOCAL_WEB" <<'PY'
 import json, sys
 assets = {a['name']: a['size'] for a in json.loads(sys.argv[1])}

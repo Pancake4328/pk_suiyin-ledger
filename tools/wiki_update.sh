@@ -21,13 +21,16 @@ def sh(cmd):
     return subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
 
 url = sh('git remote get-url origin').strip()
-token = re.sub(r'.*://[^:]+:([^@]+)@.*', r'\1', url)
+user = re.sub(r'.*://([^:]+):[^@]+@.*', r'\1', url)
+password = re.sub(r'.*://[^:]+:([^@]+)@.*', r'\1', url)
 host = re.sub(r'.*://[^@]+@([^/]+)/.*', r'\1', url)
-slug = re.sub(r'.*/([^/]+/[^/]+?)(\.git)?$', r'\1', url)
+slug = re.sub(r'\.git$', '', url)
+slug = re.sub(r'.*/([^/]+/[^/]+)$', r'\1', slug)
+auth = f'-u "{user}:{password}"' 
 base = f'http://{host}/api/v1/repos/{slug}'
 
 def get_home():
-    raw = sh(f'curl -s -H "Authorization: token {token}" "{base}/wiki/page/Home"')
+    raw = sh(f'curl -s {auth} "{base}/wiki/page/Home"')
     return base64.b64decode(json.loads(raw)['content_base64']).decode('utf-8')
 
 old = get_home()
@@ -47,7 +50,7 @@ payload = {
 }
 open('app/build/wiki_payload.json', 'w', encoding='utf-8').write(json.dumps(payload, ensure_ascii=False))
 code = sh(f'curl -s -o /dev/null -w "%{{http_code}}" -X PATCH '
-          f'-H "Authorization: token {token}" -H "Content-Type: application/json" '
+          f'{auth} -H "Content-Type: application/json" '
           f'--data-binary @app/build/wiki_payload.json "{base}/wiki/page/Home"').strip()
 back = get_home()
 print(f'  Wiki PATCH -> HTTP {code} | 回读含 {ver}: {ver in back}')
