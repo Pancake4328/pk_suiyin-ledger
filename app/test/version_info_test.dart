@@ -32,10 +32,12 @@ void main() {
     expect(find.text('新增'), findsWidgets);
     expect(find.text('修复'), findsWidgets);
 
-    // 倒序：1.3.0 卡片应排在 1.0.0 正式版卡片之前。
+    // 倒序：1.3.0 卡片应排在最早的 1.0.1 卡片之前
+    // （2026-10-25 渠道日志口径修正：生效文件 = alpha 源，只含 alpha 记录，
+    //  最早一条为 1.0.1 内测版；原断言取 1.0.0 正式版，已随口径调整）。
     final y130 = tester.getTopLeft(find.textContaining('v1.3.0 · 内测版')).dy;
-    final y100 = tester.getTopLeft(find.textContaining('v1.0.0 · 正式版')).dy;
-    expect(y130, lessThan(y100));
+    final y101 = tester.getTopLeft(find.textContaining('v1.0.1 · 内测版')).dy;
+    expect(y130, lessThan(y101));
 
     expect(tester.takeException(), isNull);
   });

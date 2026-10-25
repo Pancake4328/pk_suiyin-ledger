@@ -2,3 +2,5 @@
 # 与 Gitea 账号 hermes <hermes@hermes.com> 对齐
 hermes <hermes@hermes.com> Hermes Commander <hermes@local>
 hermes <hermes@hermes.com> hermes <hermes@local>
+# 2026-10-25 起的接手 Agent 身份（codeagent 账号已验证邮箱）
+codeagent <codeagent@gitea.local> codeagent <hermes@hermes.com>
