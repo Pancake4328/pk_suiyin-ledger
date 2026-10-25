@@ -61,7 +61,7 @@ suiyin-ledger/
 │   │       ├── features/     # 功能模块：auth / shell / transactions / accounts / categories /
 │   │       │                 #   reports / budgets / goals / journals / settings / tags / import_export
 │   │       └── shared/       # 共享组件（主题令牌、自绘饼图、槽位布局、聚合器、图标包）
-│   ├── test/                 # 单元/组件测试（148 个文件、779 项，含布局与几何不变量测试）
+│   ├── test/                 # 单元/组件测试（148 个文件、780 项，含布局与几何不变量测试）
 │   └── pubspec.yaml          # 版本号与依赖
 ├── doc/                      # 全部项目文档（规范 / 现状 / 排期 / 归档）
 ├── handover/                 # 机器级 + 项目级交接资料（环境 / 恢复 / 踩坑 / 待办）
@@ -82,7 +82,7 @@ export PUB_HOSTED_URL=https://pub.flutter-io.cn
 cd app
 flutter pub get
 flutter analyze                       # 必须零 issue（含 warning）
-flutter test --concurrency=1          # 全量测试（基线 779 项，必须全绿）
+flutter test --concurrency=1          # 全量测试（基线 780 项，必须全绿）
 flutter run                           # 开发运行
 flutter build apk --release           # 构建 Android
 flutter build web --release           # 构建 Web
