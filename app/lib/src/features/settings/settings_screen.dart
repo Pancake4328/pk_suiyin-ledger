@@ -7,6 +7,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import '../../data/database_provider.dart';
+import '../accounts/card_face_maintenance.dart';
 import '../auth/auth_providers.dart';
 import '../categories/categories_management_screen.dart';
 import '../tags/tags_management_screen.dart';
@@ -256,6 +257,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     builder: (_) => const BalanceCheckScreen(),
                   ),
                 ),
+              ),
+              SoftListTile(
+                title: '压缩卡面图片',
+                subtitle: '把已有账户卡面重新压成 JPEG，释放空间（可选，重复执行无副作用）',
+                icon: Icons.compress,
+                showChevron: true,
+                onTap: () async {
+                  final result = await CardFaceMaintenance(db).recompressAll();
+                  if (!context.mounted) return;
+                  if (!result.changed) {
+                    showAppToast(context, '没有需要压缩的卡面');
+                    return;
+                  }
+                  final kb = (result.savedBytes / 1024).round();
+                  showAppToast(
+                    context,
+                    '已压缩 ${result.recompressed} 张卡面，释放约 $kb KB',
+                  );
+                },
               ),
               SoftListTile(
                 title: '备份与恢复',

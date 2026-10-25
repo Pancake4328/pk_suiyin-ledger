@@ -9,6 +9,7 @@ import 'package:suiyin_ledger/src/features/accounts/account_balance_card.dart'
 import 'package:suiyin_ledger/src/features/accounts/card_face_crop_screen.dart';
 
 /// 二十八期 F2：自研裁剪——坐标换算 / 输出尺寸比例 / 无黑边 + 裁剪页交互。
+/// 三十四期 F3：编码改为 JPEG（尺寸/比例/观感不变），断言仍按解码后像素校验。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -46,14 +47,14 @@ void main() {
     return rgba;
   }
 
-  testWidgets('cropViewportToPng：输出 680 高、卡面统一比例、无黑边、左右方向正确',
+  testWidgets('cropViewportToJpeg：输出 680 高、卡面统一比例、无黑边、左右方向正确',
       (tester) async {
     final source = await makeImage(tester, w: 400, h: 400);
     final frame = Size(400, 400 / cardFaceAspectRatio);
 
     late Uint8List out;
     await tester.runAsync(() async {
-      out = await cropViewportToPng(
+      out = await cropViewportToJpeg(
         source: source,
         frameSize: frame,
         transform: Matrix4.identity(),
@@ -99,13 +100,13 @@ void main() {
     source.dispose();
   });
 
-  testWidgets('cropViewportToPng：4:1 列表行横条输出（800×200，F8/D12）', (tester) async {
+  testWidgets('cropViewportToJpeg：4:1 列表行横条输出（800×200，F8/D12）', (tester) async {
     final source = await makeImage(tester, w: 800, h: 800);
     final frame = Size(800, 800 / cardFaceStripAspectRatio);
 
     late Uint8List out;
     await tester.runAsync(() async {
-      out = await cropViewportToPng(
+      out = await cropViewportToJpeg(
         source: source,
         frameSize: frame,
         transform: Matrix4.identity(),
