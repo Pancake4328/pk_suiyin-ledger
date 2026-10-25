@@ -83,6 +83,29 @@ class BudgetBrief {
   bool get isOverall => categoryIds.isEmpty;
 }
 
+/// 预算的**统计窗口**（三十四期 F1：唯一口径）。
+///
+/// - [start] 含、[end] 不含（半开区间），口径与 [BudgetsController.transactionsThisPeriod] 一致；
+/// - [active] 表示"此刻是否落在该窗口内"：循环预算滚动后恒为当前段；
+///   非循环预算过期后为 false（由 UI 收进「历史预算」分组，D2=C）。
+class BudgetWindow {
+  const BudgetWindow({
+    required this.start,
+    required this.end,
+    required this.active,
+  });
+
+  final DateTime start;
+  final DateTime end;
+  final bool active;
+
+  bool contains(DateTime t) => !t.isBefore(start) && t.isBefore(end);
+
+  @override
+  String toString() =>
+      'BudgetWindow(${start.toIso8601String()} ~ ${end.toIso8601String()}, active: $active)';
+}
+
 class BudgetsController extends Notifier<List<BudgetBrief>> {
   static const int _maxAmount = 999999999;
 
@@ -190,6 +213,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     List<int>? categoryIds,
     bool? recurring,
     DateTime? endDate,
+    DateTime? periodStart,
   }) async {
     final budget = await (_db.select(_db.budgets)
           ..where((t) => t.id.equals(id)))
@@ -220,7 +244,11 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
         .write(BudgetsCompanion(
       amount: amount == null ? const Value.absent() : Value(newAmount),
       period: period == null ? const Value.absent() : Value(newPeriod.toStr()),
-      periodStart: periodChanged ? Value(periodStartOf(newPeriod)) : const Value.absent(),
+      periodStart: periodStart != null
+          ? Value(periodStart)
+          : (periodChanged
+              ? Value(periodStartOf(newPeriod))
+              : const Value.absent()),
       recurring: recurring == null ? const Value.absent() : Value(recurring),
       endDate: endDate == null
           ? const Value.absent()
@@ -442,13 +470,60 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     };
   }
 
-  static DateTime _periodEnd(BudgetPeriod period, DateTime start) =>
+  /// 周期终点（不含）：一律按**首日锚**推进，避免月末/闰年溢出。
+  static DateTime _periodEndOf(BudgetPeriod period, DateTime start) =>
       switch (period) {
-        BudgetPeriod.month => DateTime(start.year, start.month + 1, start.day),
-        BudgetPeriod.quarter =>
-          DateTime(start.year, start.month + 3, start.day),
-        BudgetPeriod.year => DateTime(start.year + 1, start.month, start.day),
+        BudgetPeriod.month => DateTime(start.year, start.month + 1, 1),
+        BudgetPeriod.quarter => DateTime(start.year, start.month + 3, 1),
+        BudgetPeriod.year => DateTime(start.year + 1, 1, 1),
       };
+
+  /// 次日零点（用于把"结束日期（含当天）"转成半开区间终点）。
+  static DateTime _nextDay(DateTime d) => DateTime(d.year, d.month, d.day + 1);
+
+  /// 预算的**统计窗口唯一口径**（三十四期 F1）。
+  ///
+  /// - **循环预算**（`recurring == true`）：以落库 [BudgetBrief.periodStart] 为锚，
+  ///   按整周期**滚动**到"包含今天"的那一段（月/季/年各自滚动）→ 换月/换季/换年自动清零 ✓；
+  ///   若锚点在未来（尚未开始的预算），窗口停在锚点段且 `active == false`。
+  /// - **非循环预算**（`recurring == false`）：固定窗口 `[periodStart, endDate]`；
+  ///   `endDate` 缺失时按一个周期长；`endDate` **含当天**（内部转成次日零点）。
+  ///   今天不在窗口内 → `active == false`（UI 收进「历史预算」）。
+  static BudgetWindow windowOf(BudgetBrief budget, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    if (budget.recurring) {
+      var start = periodStartOf(budget.period, budget.periodStart);
+      // 向前滚动到包含 today 的周期段（上限保护：约 200 年）。
+      var guard = 0;
+      while (!at.isBefore(_periodEndOf(budget.period, start)) && guard < 2400) {
+        start = _periodEndOf(budget.period, start);
+        guard++;
+      }
+      final end = _periodEndOf(budget.period, start);
+      return BudgetWindow(
+        start: start,
+        end: end,
+        active: !at.isBefore(start),
+      );
+    }
+    final start = DateTime(
+      budget.periodStart.year,
+      budget.periodStart.month,
+      budget.periodStart.day,
+    );
+    final end = budget.endDate == null
+        ? _periodEndOf(budget.period, start)
+        : _nextDay(budget.endDate!);
+    return BudgetWindow(
+      start: start,
+      end: end,
+      active: !at.isBefore(start) && at.isBefore(end),
+    );
+  }
+
+  /// 当前是否处于预算窗口内（供 UI 分组 / 预警判断复用 [windowOf]）。
+  static bool isActiveNow(BudgetBrief budget, {DateTime? now}) =>
+      windowOf(budget, now: now).active;
 
   /// 当前周期内覆盖分类集合的**支出流水**（时间倒序）。
   ///
@@ -466,8 +541,9 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     required List<int> categoryIds,
     required BudgetPeriod period,
     required DateTime periodStart,
+    DateTime? periodEnd,
   }) async {
-    final end = _periodEnd(period, periodStart);
+    final end = periodEnd ?? _periodEndOf(period, periodStart);
 
     // 分类预算：先把覆盖分类向下展开为「自身 + 全部后代」集合；整体预算不过滤。
     Set<int>? scope;
@@ -503,6 +579,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     required List<int> categoryIds,
     required BudgetPeriod period,
     required DateTime periodStart,
+    DateTime? periodEnd,
   }) async {
     final rows = await transactionsThisPeriod(
       db,
@@ -510,6 +587,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       categoryIds: categoryIds,
       period: period,
       periodStart: periodStart,
+      periodEnd: periodEnd,
     );
     var sum = 0;
     for (final row in rows) {
