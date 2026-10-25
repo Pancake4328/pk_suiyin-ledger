@@ -20,7 +20,7 @@
 | 本地 | `/home/pancake/code/suiyin-ledger` —— **唯一工作区**（工作区外一律不读不写，见 §1.2） |
 | 当前版本 | `1.5.9+131`；`v1.5.9-alpha` 已发（内测）；上一正式/公测为 `v1.5.8` / `v1.5.8-beta` |
 | 技术栈 | Flutter 3.47.2 ＋ Riverpod ＋ drift(SQLite, **schemaVersion 11**) ＋ fl_chart |
-| 测试规模 | **774 项**（`flutter test --concurrency=1`），**150 个测试文件** |
+| 测试规模 | **779 项**（`flutter test --concurrency=1`），**148 个测试文件** |
 | 分工 | **用户（产品/验收）↔ `codeagent`（唯一执行者：侦察/编码/验收/合并/发布/文档）** —— 不再派 opencode，不再由 Hermes 接手 |
 | 期次 | 已交付 **三十四期**（每期 = 一批反馈 → 排期 → 逐功能点闭环 → 发版）；当前**无进行中期** |
 | 分支/标签 | 分支**全部保留**（`feat\|fix\|perf\|chore\|docs/p<期>-F<n>-…`，远端 **326** 条）；tag 全量保留（**125** 个） |
