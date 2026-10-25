@@ -29,7 +29,11 @@ String _budgetSubtitle(BudgetBrief b) {
   ].join(' · ');
 }
 
-/// 预算管理页：列表（范围/周期/额度）+ 新建/编辑/删除。
+/// 预算管理页（三十四期 F7）：**按周期分组**（月 → 季 → 年）+ **组内拖拽排序**，
+/// 已结束的非循环预算统一归入「历史预算」（D2=C）。
+///
+/// 排序持久化口径：`sort = 分组基址 + 组内序号`（[BudgetsController.sortBaseFor]），
+/// 单列 sort 同时表达"组内顺序"与"分组先后"，不升 schema；洞察页沿用同一 sort 口径。
 class BudgetsManagementScreen extends ConsumerWidget {
   const BudgetsManagementScreen({super.key});
 
@@ -65,27 +69,45 @@ class BudgetsManagementScreen extends ConsumerWidget {
     final budgets = ref.watch(budgetsControllerProvider);
     final ordered = BudgetsController.orderedForDisplay(budgets);
     final overall = ordered.where((b) => b.isOverall).toList();
-    final category = ordered.where((b) => !b.isOverall).toList();
     final controller = ref.read(budgetsControllerProvider.notifier);
+
+    final now = DateTime.now();
+    final active = ordered
+        .where((b) => !b.isOverall && BudgetsController.isActiveNow(b, now: now))
+        .toList();
+    final ended = ordered
+        .where((b) => !b.isOverall && !BudgetsController.isActiveNow(b, now: now))
+        .toList();
+    final grouped = BudgetsController.groupedByPeriod(active);
+
+    // 扁平化行：组标题（不可拖） + 预算卡（可拖，仅组内）。
+    final rows = <Object>[
+      for (final entry in grouped.entries) ...[
+        _GroupRow('分类预算 · ${_periodLabel(entry.key)}'),
+        ...entry.value,
+      ],
+      if (ended.isNotEmpty) ...[
+        _GroupRow('历史预算（${ended.length}）'),
+        ...ended,
+      ],
+    ];
+
     return Scaffold(
       appBar: AppBar(title: const Text('预算管理')),
       body: ReorderableListView.builder(
-        // 长按 ≡ 手柄拖拽（与分类管理一致）；整体预算不放列表项、固定第一。
         buildDefaultDragHandles: false,
         padding: const EdgeInsets.fromLTRB(
           AppTokens.gapPage,
           12,
           AppTokens.gapPage,
-          12,
+          96,
         ),
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 三十一期 F4（D7=A）：每条预算一张卡片承载其信息（周期/额度/覆盖）。
             if (overall.isNotEmpty) const _GroupLabel('整体预算'),
             for (final b in overall)
               _budgetCard(context, ref, b, draggable: false),
-            if (category.isNotEmpty) const _GroupLabel('分类预算'),
             if (budgets.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 32),
@@ -98,23 +120,54 @@ class BudgetsManagementScreen extends ConsumerWidget {
               ),
           ],
         ),
-        itemCount: category.length,
+        itemCount: rows.length,
         itemBuilder: (context, index) {
-          final b = category[index];
+          final row = rows[index];
+          if (row is _GroupRow) {
+            return Padding(
+              key: ValueKey<String>('group-${row.text}-$index'),
+              padding: const EdgeInsets.only(top: 6),
+              child: _GroupLabel(row.text),
+            );
+          }
+          final b = row as BudgetBrief;
+          final isActive = BudgetsController.isActiveNow(b, now: now);
           return _budgetCard(
             context,
             ref,
             b,
-            draggable: true,
+            draggable: isActive,
             dragIndex: index,
+            ended: !isActive,
           );
         },
-        // 整体预算不在可拖拽项中，故不会出现「拖到总预算上方」；
-        // 越界索引一律夹取到合法区间，不产生错误数据。
         onReorderItem: (oldIndex, newIndex) {
-          final ids = category.map((b) => b.id).toList();
-          controller.reorder(
-            BudgetsController.moveCategoryOrder(ids, oldIndex, newIndex),
+          if (oldIndex < 0 || oldIndex >= rows.length) return;
+          final moved = rows[oldIndex];
+          if (moved is! BudgetBrief) return; // 组标题不可拖
+          final period = moved.period;
+          final groupIndices = <int>[
+            for (var i = 0; i < rows.length; i++)
+              if (rows[i] is BudgetBrief &&
+                  (rows[i] as BudgetBrief).period == period &&
+                  BudgetsController.isActiveNow(rows[i] as BudgetBrief, now: now))
+                i,
+          ];
+          if (groupIndices.isEmpty) return;
+          final first = groupIndices.first;
+          final last = groupIndices.last;
+          // 只允许在本组范围内落位（跨组拖动视为无效，视觉上会回弹）。
+          final target = newIndex.clamp(first, last + 1);
+          final ids = [
+            for (final i in groupIndices)
+              (rows[i] as BudgetBrief).id,
+          ];
+          final localOld = groupIndices.indexOf(oldIndex);
+          final localNew = target - first;
+          if (localOld < 0 || localNew == localOld) return;
+          controller.reorderWithinPeriod(
+            BudgetsController.moveCategoryOrder(ids, localOld, localNew),
+            period,
           );
         },
       ),
@@ -130,14 +183,14 @@ class BudgetsManagementScreen extends ConsumerWidget {
     );
   }
 
-  /// 单条预算卡片（三十一期 F4 / D7=A）：外层 [SectionCard] 承载，
-  /// 内嵌既有预算行；整体预算不显示拖拽手柄。
+  /// 单条预算卡片（三十一期 F4 / D7=A）：外层 [SectionCard] 承载，内嵌既有预算行。
   Widget _budgetCard(
     BuildContext context,
     WidgetRef ref,
     BudgetBrief b, {
     required bool draggable,
     int? dragIndex,
+    bool ended = false,
   }) {
     return SectionCard(
       key: ValueKey<int>(b.id),
@@ -149,20 +202,22 @@ class BudgetsManagementScreen extends ConsumerWidget {
         b,
         draggable: draggable,
         dragIndex: dragIndex,
+        ended: ended,
       ),
     );
   }
 
-  /// 单条预算行；[draggable] 为 true 时显示长按拖拽手柄（整体预算不显示）。
+  /// 单条预算行；[draggable] 为 true 时显示长按拖拽手柄。
   Widget _budgetTile(
     BuildContext context,
     WidgetRef ref,
     BudgetBrief b, {
     required bool draggable,
     int? dragIndex,
+    bool ended = false,
   }) {
     return SoftListTile(
-      title: b.categoryName,
+      title: ended ? '${b.categoryName}（已结束）' : b.categoryName,
       subtitle: _budgetSubtitle(b),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -193,6 +248,12 @@ class BudgetsManagementScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 可拖拽列表里的"组标题行"标记（不参与拖拽）。
+class _GroupRow {
+  const _GroupRow(this.text);
+  final String text;
 }
 
 /// 预算管理内的分组小标题（「整体预算 / 分类预算」），沿用分组标题令牌。
