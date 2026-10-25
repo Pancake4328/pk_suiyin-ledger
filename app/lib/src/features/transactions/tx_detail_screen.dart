@@ -17,6 +17,7 @@ import '../accounts/accounts_providers.dart';
 import '../categories/categories_providers.dart';
 import 'attachment_store.dart';
 import 'recurrence.dart';
+import 'recurrence_editor.dart';
 import 'recurrence_service.dart';
 import 'transactions_controller.dart';
 import 'transactions_providers.dart';
@@ -335,6 +336,8 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     );
   }
 
+  /// 三十四期 F4：改为调用共享周期编辑器 [showRecurrenceEditor]，
+  /// 与「设置 → 周期规则」保持**同一字段与同一校验**（旧的两步对话框已删除）。
   Future<void> _setRecurrence() async {
     final t = _brief!;
     Recurrence? existing;
@@ -348,92 +351,32 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
       // 读取既有规则失败时按新建处理
     }
     if (!mounted) return;
-    final freq = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('设为周期'),
-        children: [
-          for (final f in const [
-            ('daily', '每天'),
-            ('monthly', '每月'),
-            ('weekly', '每周'),
-            ('yearly', '每年'),
-          ])
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(ctx).pop(f.$1),
-              child: Text(f.$2),
-            ),
-        ],
-      ),
+    final draft = await showRecurrenceEditor(
+      context,
+      title: existing == null ? '设为周期' : '修改周期',
+      freq: existing?.freq ?? 'monthly',
+      day: existing?.day ?? 0,
+      auto: existing?.auto ?? true,
     );
-    if (freq == null || !mounted) return;
-    final isDaily = freq == 'daily';
-    final dayCtrl = TextEditingController(
-      text: !isDaily && existing != null && existing.freq == freq
-          ? '${existing.day}'
-          : '',
-    );
-    final hint = isDaily
-        ? '每天都生成一笔'
-        : freq == 'weekly'
-        ? '星期几（1-7，周一=1）'
-        : freq == 'yearly'
-        ? '月日（如 815）'
-        : '每月第几天（1-31）';
-    var auto = existing?.auto ?? true; // 新建规则默认开启
-    final result = await showDialog<({int day, bool auto})>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(hint),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!isDaily)
-                TextField(
-                  controller: dayCtrl,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('自动生成'),
-                subtitle: const Text('每次进入 App 自动补齐到期记录'),
-                value: auto,
-                onChanged: (v) => setLocal(() => auto = v),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop((
-                day: isDaily ? 0 : int.tryParse(dayCtrl.text) ?? -1,
-                auto: auto,
-              )),
-              child: const Text('确定'),
-            ),
-          ],
-        ),
-      ),
-    );
-    dayCtrl.dispose();
-    if (result == null || !mounted) return;
-    if (result.day < 0) {
-      showAppToast(context, '请输入有效的日期');
-      return;
-    }
+    if (draft == null || !mounted) return;
     try {
       await RecurrenceService(ref.read(databaseProvider)).setRecurrence(
         t.id,
-        Recurrence(freq: freq, day: result.day, auto: result.auto),
+        Recurrence(
+          freq: draft.freq,
+          day: draft.day,
+          enabled: existing?.enabled ?? true,
+          auto: draft.auto,
+          sid: existing?.sid,
+        ),
       );
-      if (mounted) { showAppToast(context, '已设为周期'); }
+      if (mounted) {
+        showAppToast(context, existing == null ? '已设为周期' : '周期已更新');
+      }
     } on StateError catch (e) {
-      if (mounted) { showAppToast(context, e.message); }
+      if (mounted) {
+        showAppToast(context, e.message);
+      }
     }
   }
 
