@@ -59,7 +59,7 @@ void main() {
     test('月预算：9 月建的，10 月看到的是 10/1–11/1（自动清零）', () {
       final w = BudgetsController.windowOf(
         brief(period: BudgetPeriod.month, periodStart: DateTime(2026, 9, 1)),
-        now: DateTime(2026, 10, 15),
+        reference: DateTime(2026, 10, 15),
       );
       expect(w.start, DateTime(2026, 10, 1));
       expect(w.end, DateTime(2026, 11, 1));
@@ -69,7 +69,7 @@ void main() {
     test('月预算：同月内窗口不变', () {
       final w = BudgetsController.windowOf(
         brief(period: BudgetPeriod.month, periodStart: DateTime(2026, 9, 1)),
-        now: DateTime(2026, 9, 15),
+        reference: DateTime(2026, 9, 15),
       );
       expect(w.start, DateTime(2026, 9, 1));
       expect(w.end, DateTime(2026, 10, 1));
@@ -78,7 +78,7 @@ void main() {
     test('月预算：跨年也能正确滚动（12 月锚 → 次年 2 月）', () {
       final w = BudgetsController.windowOf(
         brief(period: BudgetPeriod.month, periodStart: DateTime(2026, 12, 1)),
-        now: DateTime(2027, 2, 10),
+        reference: DateTime(2027, 2, 10),
       );
       expect(w.start, DateTime(2027, 2, 1));
       expect(w.end, DateTime(2027, 3, 1));
@@ -87,7 +87,7 @@ void main() {
     test('季预算：7 月锚 → 11 月落在 10/1–次年 1/1', () {
       final w = BudgetsController.windowOf(
         brief(period: BudgetPeriod.quarter, periodStart: DateTime(2026, 7, 1)),
-        now: DateTime(2026, 11, 5),
+        reference: DateTime(2026, 11, 5),
       );
       expect(w.start, DateTime(2026, 10, 1));
       expect(w.end, DateTime(2027, 1, 1));
@@ -96,7 +96,7 @@ void main() {
     test('年预算：2025 锚 → 2026 年看到的是 2026/1/1–2027/1/1', () {
       final w = BudgetsController.windowOf(
         brief(period: BudgetPeriod.year, periodStart: DateTime(2025, 1, 1)),
-        now: DateTime(2026, 5, 20),
+        reference: DateTime(2026, 5, 20),
       );
       expect(w.start, DateTime(2026, 1, 1));
       expect(w.end, DateTime(2027, 1, 1));
@@ -105,7 +105,7 @@ void main() {
     test('未来锚点：尚未开始的预算不滚动，状态为未激活', () {
       final w = BudgetsController.windowOf(
         brief(period: BudgetPeriod.month, periodStart: DateTime(2026, 12, 1)),
-        now: DateTime(2026, 10, 15),
+        reference: DateTime(2026, 10, 15),
       );
       expect(w.start, DateTime(2026, 12, 1));
       expect(w.end, DateTime(2027, 1, 1));
@@ -115,7 +115,7 @@ void main() {
     test('半开区间：周期终点那一刻已属于下一段', () {
       final w = BudgetsController.windowOf(
         brief(period: BudgetPeriod.month, periodStart: DateTime(2026, 10, 1)),
-        now: DateTime(2026, 11, 1),
+        reference: DateTime(2026, 11, 1),
       );
       expect(w.start, DateTime(2026, 11, 1));
       expect(w.end, DateTime(2026, 12, 1));
@@ -131,7 +131,7 @@ void main() {
           recurring: false,
           endDate: DateTime(2026, 9, 9),
         ),
-        now: DateTime(2026, 9, 9, 23, 59),
+        reference: DateTime(2026, 9, 9, 23, 59),
       );
       expect(w.start, DateTime(2026, 8, 10));
       expect(w.end, DateTime(2026, 9, 10));
@@ -146,7 +146,7 @@ void main() {
           recurring: false,
           endDate: DateTime(2026, 9, 9),
         ),
-        now: DateTime(2026, 10, 1),
+        reference: DateTime(2026, 10, 1),
       );
       expect(w.active, isFalse);
     });
@@ -159,7 +159,7 @@ void main() {
           recurring: false,
           endDate: DateTime(2026, 12, 31),
         ),
-        now: DateTime(2026, 10, 1),
+        reference: DateTime(2026, 10, 1),
       );
       expect(w.active, isFalse);
     });
@@ -241,7 +241,7 @@ void main() {
       await expense(acc, 10000, DateTime(2026, 9, 20)); // 9 月
       await expense(acc, 30000, DateTime(2026, 10, 5)); // 10 月
 
-      final oct = BudgetsController.windowOf(b, now: DateTime(2026, 10, 15));
+      final oct = BudgetsController.windowOf(b, reference: DateTime(2026, 10, 15));
       final spentOct = await BudgetsController.spentThisPeriod(
         db,
         journalId: b.journalId,
@@ -252,7 +252,7 @@ void main() {
       );
       expect(spentOct, 30000, reason: '10 月只应统计 10 月那笔');
 
-      final sep = BudgetsController.windowOf(b, now: DateTime(2026, 9, 25));
+      final sep = BudgetsController.windowOf(b, reference: DateTime(2026, 9, 25));
       final spentSep = await BudgetsController.spentThisPeriod(
         db,
         journalId: b.journalId,
@@ -287,7 +287,7 @@ void main() {
       await expense(acc, 5000, DateTime(2026, 9, 9, 23, 59), categoryId: cat.id);
       await expense(acc, 7000, DateTime(2026, 9, 10), categoryId: cat.id); // 区间外
 
-      final w = BudgetsController.windowOf(b, now: DateTime(2026, 9, 1));
+      final w = BudgetsController.windowOf(b, reference: DateTime(2026, 9, 1));
       final spent = await BudgetsController.spentThisPeriod(
         db,
         journalId: b.journalId,
