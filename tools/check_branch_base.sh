@@ -15,7 +15,7 @@
 #   4) 分支领先基线 ≥1 个提交
 #   5) 合入后确实是双父合并（基线不能是分支的祖先）
 #
-# 退出码：0 通过｜2 参数错｜3 分支不存在/即基线｜4 已合入｜5 基点不是最新｜6 无新增提交
+# 退出码：0 通过｜2 参数错｜3 分支不存在/即基线｜4 已合入（分支是基线祖先）｜5 基点不是最新｜6 无新增提交（含空分支）
 set -euo pipefail
 
 BRANCH="${1:-}"; shift || true
@@ -40,12 +40,15 @@ BRANCH_HEAD="$(git rev-parse "$BRANCH")"
 
 AHEAD="$(git rev-list --count "$BASE_HEAD..$BRANCH_HEAD")"
 if [ "$AHEAD" -eq 0 ]; then
-  echo "✗ $BRANCH 相对 $BASE 没有新增提交（还没开始写，或已经合过）" >&2; exit 6
-fi
-
-if git merge-base --is-ancestor "$BRANCH_HEAD" "$BASE_HEAD"; then
-  echo "✗ $BRANCH 已合入 $BASE（无需再合；若刚合过请直接继续下一功能点）" >&2
-  exit 4
+  # 已合入（--no-ff 合并后分支相对基线必然 0 领先）→ 明确报"已合入"，不要误报成"还没开始写"
+  if [ "$BRANCH_HEAD" = "$BASE_HEAD" ]; then
+    echo "✗ $BRANCH 与 $BASE 指向同一提交：还没开始写（空分支）" >&2; exit 6
+  fi
+  if git merge-base --is-ancestor "$BRANCH_HEAD" "$BASE_HEAD"; then
+    echo "✗ $BRANCH 已合入 $BASE（无需再合；若刚合过请直接继续下一功能点）" >&2
+    exit 4
+  fi
+  echo "✗ $BRANCH 相对 $BASE 没有新增提交（还没开始写）" >&2; exit 6
 fi
 
 FORK="$(git merge-base "$BASE_HEAD" "$BRANCH_HEAD")"

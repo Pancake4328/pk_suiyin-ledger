@@ -46,6 +46,13 @@ void main() {
     expect('${r.stderr}', contains('分支不存在'));
   });
 
+  test('已合入的分支 → 退出码 4（不误报为"没有新增提交"）', () async {
+    // chore/p35-git-topology 已合入 main，是稳定的"已合入"样本
+    final r = await run(['chore/p35-git-topology', '--base', 'main']);
+    expect(r.exitCode, 4, reason: 'stdout=${r.stdout}\nstderr=${r.stderr}');
+    expect('${r.stderr}', contains('已合入'));
+  });
+
   test('从旧基点拉的分支（且有自己的提交）→ 退出码 5，并给出修法', () async {
     final root = repoRoot();
     final name = '__test_old_base_${DateTime.now().microsecondsSinceEpoch}';
