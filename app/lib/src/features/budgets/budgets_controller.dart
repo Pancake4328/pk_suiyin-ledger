@@ -653,6 +653,34 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
   /// - [month] 季/年=起始月。
   ///
   /// 构造出的锚点保证 **≤ [reference]**（即 [reference] 落在该锚点开启的那一期里）。
+  /// 三十五期 F3：在"某个月份上下文"里构造锚点 —— 保证锚点**落在该月内**。
+  ///
+  /// 与 [anchorFor] 的区别：那边以"参考日"为准（规则日可能落到上一个月/上一期），
+  /// 这里以"该月最后一天"为准，用于"在 8 月页面新增 → 从 8 月的规则日起算"。
+  static DateTime anchorInMonth(
+    BudgetPeriod period,
+    DateTime month, {
+    int? dayOfMonth,
+    int? weekday,
+    int? startMonth,
+  }) {
+    final lastDay = DateTime(month.year, month.month + 1, 0);
+    if (period == BudgetPeriod.week) {
+      // 周规则：取"该月内最后一个指定周几"（从月末回退，不会溢出到下个月）
+      final wd = (weekday ?? DateTime.monday).clamp(1, 7);
+      final delta = (lastDay.weekday - wd + 7) % 7;
+      return lastDay.subtract(Duration(days: delta));
+    }
+    if (period == BudgetPeriod.day) return lastDay;
+    return anchorFor(
+      period,
+      lastDay,
+      dayOfMonth: dayOfMonth,
+      weekday: weekday,
+      month: startMonth,
+    );
+  }
+
   static DateTime anchorFor(
     BudgetPeriod period,
     DateTime reference, {
@@ -755,14 +783,12 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     final anchor = DateTime(budget.periodStart.year, budget.periodStart.month,
         budget.periodStart.day);
     if (budget.recurring) {
-      if (at.isBefore(anchor)) {
-        return BudgetWindow(
-          start: anchor,
-          end: advanceAnchor(budget.period, anchor, 1),
-          active: false,
-        );
-      }
-      final start = windowStartAt(budget.period, anchor, at);
+      // 三十五期 F3：窗口**不得早于锚点**——预算只在锚点之后才存在，
+      // 因此"在 8 月新增的预算"在 8 月之前的期不显示（也不会把额度借到上个月）。
+      final rolled = at.isBefore(anchor)
+          ? anchor
+          : windowStartAt(budget.period, anchor, at);
+      final start = rolled.isBefore(anchor) ? anchor : rolled;
       final end = advanceAnchor(budget.period, start, 1);
       return BudgetWindow(
         start: start,
