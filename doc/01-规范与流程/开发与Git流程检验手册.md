@@ -228,6 +228,7 @@ curl -s -H "Authorization: token <你的token>" \
 | 2026-09-15 | 我的 git 邮箱是 `hermes@local` ✗（与 Gitea 账号 `hermes@hermes.com` 不一致 → 提交无账号归属） | 身份对齐 + `.mailmap` 归一 + **全库历史重写**（878 条归一，内容零变化，tree 哈希一致）✓ |
 | 2026-09-15 | 环境变量泄漏导致我的推送一度走了 opencode 凭据 ✗ | 已清理并把该坑写进技能；后续一律 `env VAR=… cmd` 或同命令内 unset ✓ |
 | 2026-10-25 | 双角色（Hermes + opencode）随交接退役 | 改为**单 Agent `codeagent`**：编码/验收/合并/发布/文档全包，门槛不减；工作区收敛到 `/home/pancake/code/suiyin-ledger` ✓ |
+| 2026-10-26 | 合并前置自检的**测试用例**用 `git stash` + `checkout` 造分支 ✗ | 与真实贮藏互相弹出（dev 全量测试期间实际发生）→ 改用 `git commit-tree` 造提交（零工作区副作用），并在 §11 踩坑补两条；原分支不二次合并，另开 `fix/p35-guard-test-safety` ✓ |
 | 2026-10-26 | **三十四期把 5 条功能分支从同一旧基点切出，并批量合 main** ✗ —— `git log --graph` 呈扇形 + 交叉线（历史各期基本 100% 串行阶梯：十九期 5/5、二十九期 9/9、三十三期 12/14；本期仅 3/11） | 用户当场指出 → 规则补「严格串行 + 禁止批量合并 + 同一功能点只合一次」；新增机械自检 `tools/check_branch_base.sh`（分叉点 ≠ main 头即拒绝合并）✓ |
 | 2026-09-15 | 发布正式版时被网关重启打断（tag 未推、Release 未建） | 只读核查定位缺口 → 快路径补齐（复用已构建 APK）✓ Release 109 |
 
