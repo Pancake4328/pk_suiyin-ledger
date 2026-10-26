@@ -14,16 +14,21 @@ import 'budgets_providers.dart';
 String _periodLabel(BudgetPeriod period) => period.label;
 
 String _budgetSubtitle(BudgetBrief b) {
-  final detailNotes = [
-    if (!b.recurring)
-      '至 ${b.endDate == null ? '?' : b.endDate!.toString().substring(0, 10)}',
-    if (!b.isOverall) '覆盖${b.categoryIds.length}个分类',
+  final w = BudgetsController.windowOf(b);
+  // 三十五期 F4：副标题去掉与分组重复的周期字样，优先显示「金额 · 实际区间 · 覆盖」，
+  // 保证周/日预算的区间不被截断。
+  final parts = <String>[
+    formatFen(b.amount),
+    if (b.recurring)
+      '区间 ${w.rangeLabel}'
+    else
+      '一次性 · 至 ${b.endDate == null ? '?' : _shortDate(b.endDate!)}',
+    if (!b.isOverall) '覆盖${b.categoryIds.length}类',
   ];
-  return [
-    '${_periodLabel(b.period)} · ${formatFen(b.amount)}',
-    if (detailNotes.isNotEmpty) detailNotes.join(' · '),
-  ].join(' · ');
+  return parts.join(' · ');
 }
+
+String _shortDate(DateTime d) => '${d.month}/${d.day}';
 
 /// 预算管理页（三十四期 F7）：**按周期分组**（月 → 季 → 年）+ **组内拖拽排序**，
 /// 已结束的非循环预算统一归入「历史预算」（D2=C）。

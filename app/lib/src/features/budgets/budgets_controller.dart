@@ -806,6 +806,16 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     );
   }
 
+  /// 主页「本月预算」的展示范围（三十五期 F4 / D6=A）：
+  /// 只显示**进行中**的 日 / 周 / 月 预算；季/年预算放洞察页看。
+  static bool showsOnHome(BudgetBrief budget, {DateTime? now}) =>
+      const {
+        BudgetPeriod.day,
+        BudgetPeriod.week,
+        BudgetPeriod.month,
+      }.contains(budget.period) &&
+      isActiveNow(budget, now: now);
+
   /// 当前是否处于预算窗口内（供 UI 分组 / 预警判断复用 [windowOf]）。
   static bool isActiveNow(BudgetBrief budget, {DateTime? now}) =>
       windowOf(budget, reference: now).active;

@@ -294,13 +294,10 @@ class HomeScreen extends ConsumerWidget {
         : transactions.sublist(0, 8);
 
     // 本月预算卡与预算管理页/洞察页共用同一排序口径（总预算恒首）。
-    // 三十四期 F1 / D2=C：主页只显示**进行中**的月预算；已结束的归入洞察页「历史预算」。
+    // 三十四期 F1 / D2=C：主页只显示**进行中**的预算；已结束的归入洞察页「历史预算」。
+    // 三十五期 F4 / D6=A：主页只显示 日/周/月 三档（季/年预算体量大，放洞察页看）。
     final monthBudgets = BudgetsController.orderedForDisplay(
-      budgets
-          .where((b) =>
-              b.period == BudgetPeriod.month &&
-              BudgetsController.isActiveNow(b))
-          .toList(),
+      budgets.where((b) => BudgetsController.showsOnHome(b)).toList(),
     );
 
     return Scaffold(
@@ -474,6 +471,7 @@ class HomeScreen extends ConsumerWidget {
                   builder: (context, snapshot) => BudgetProgressCard(
                     budget: b,
                     spent: snapshot.data ?? 0,
+                    rangeText: w.rangeLabel,
                   ),
                 );
               },
