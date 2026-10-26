@@ -430,11 +430,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final active = <BudgetBrief>[];
     final ended = <BudgetBrief>[];
     for (final b in ordered) {
-      (BudgetsController.windowOf(b, now: now).active ? active : ended).add(b);
+      (BudgetsController.windowOf(b, reference: now).active ? active : ended).add(b);
     }
 
     Widget tile(BudgetBrief b, {required bool isEnded}) {
-      final w = BudgetsController.windowOf(b, now: now);
+      final w = BudgetsController.windowOf(b, reference: now);
       return FutureBuilder<int>(
         future: BudgetsController.spentThisPeriod(
           db,

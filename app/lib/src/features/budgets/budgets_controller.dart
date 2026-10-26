@@ -8,7 +8,13 @@ import '../../shared/category_display.dart';
 import '../categories/categories_controller.dart' show CategoryNode;
 import '../journals/journals_providers.dart';
 
+/// 预算周期（三十五期 F1：扩展为 日 / 周 / 月 / 季 / 年）。
+///
+/// 语义：`period_start` 是**锚点日期**（anchor）。循环预算的每一期 = 从锚点按日历推进的第 n 期；
+/// 因此「每月 5 号」「每周三」「每年 3/1」都由锚点自然表达，**无需额外列、无需迁移**。
 enum BudgetPeriod {
+  day('day'),
+  week('week'),
   month('month'),
   quarter('quarter'),
   year('year');
@@ -17,7 +23,27 @@ enum BudgetPeriod {
 
   final String storage;
 
+  /// 展示顺序（细 → 粗，D10=A：日 → 周 → 月 → 季 → 年）。
+  int get displayOrder => switch (this) {
+        BudgetPeriod.day => 0,
+        BudgetPeriod.week => 1,
+        BudgetPeriod.month => 2,
+        BudgetPeriod.quarter => 3,
+        BudgetPeriod.year => 4,
+      };
+
+  /// 中文单字标签（卡片/管理页共用）。
+  String get label => switch (this) {
+        BudgetPeriod.day => '日',
+        BudgetPeriod.week => '周',
+        BudgetPeriod.month => '月',
+        BudgetPeriod.quarter => '季',
+        BudgetPeriod.year => '年',
+      };
+
   static BudgetPeriod parse(String value) => switch (value) {
+        'day' => BudgetPeriod.day,
+        'week' => BudgetPeriod.week,
         'month' => BudgetPeriod.month,
         'quarter' => BudgetPeriod.quarter,
         'year' => BudgetPeriod.year,
@@ -293,6 +319,10 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       ..sort((a, b) => a.id.compareTo(b.id));
     final category = budgets.where((b) => !b.isOverall).toList()
       ..sort((a, b) {
+        // 三十五期 F1：先按周期组序（日→周→月→季→年），组内再按 sort、id。
+        final byPeriod =
+            a.period.displayOrder.compareTo(b.period.displayOrder);
+        if (byPeriod != 0) return byPeriod;
         final bySort = a.sort.compareTo(b.sort);
         return bySort != 0 ? bySort : a.id.compareTo(b.id);
       });
@@ -305,17 +335,23 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
   /// 无需升 schema。每个分组最多容纳 1000 条预算，远超实际使用。
   static const int periodSortStride = 1000;
 
+  /// 基址保持与三十四期一致（月 0 / 季 1000 / 年 2000），新增 日 3000 / 周 4000，
+  /// 避免影响既有数据的 sort 值；跨组展示顺序由 [BudgetPeriod.displayOrder] 决定。
   static int sortBaseFor(BudgetPeriod period) => switch (period) {
         BudgetPeriod.month => 0,
         BudgetPeriod.quarter => periodSortStride,
         BudgetPeriod.year => periodSortStride * 2,
+        BudgetPeriod.day => periodSortStride * 3,
+        BudgetPeriod.week => periodSortStride * 4,
       };
 
-  /// 按固定周期顺序（月 → 季 → 年）分组；空组不返回。
+  /// 按固定周期顺序（日 → 周 → 月 → 季 → 年，D10=A）分组；空组不返回。
   static Map<BudgetPeriod, List<BudgetBrief>> groupedByPeriod(
       List<BudgetBrief> budgets) {
     final result = <BudgetPeriod, List<BudgetBrief>>{};
-    for (final period in BudgetPeriod.values) {
+    final orderedPeriods = [...BudgetPeriod.values]
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    for (final period in orderedPeriods) {
       final list = budgets.where((b) => b.period == period).toList()
         ..sort((a, b) {
           final bySort = a.sort.compareTo(b.sort);
@@ -512,27 +548,182 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
         : v.toStringAsFixed(2);
   }
 
-  /// 指定周期的当前段起点：月=当月1日、季=当季首月1日、年=当年1月1日。
-  static DateTime periodStartOf(BudgetPeriod period, [DateTime? now]) {
-    final today = now ?? DateTime.now();
-    return switch (period) {
-      BudgetPeriod.month => DateTime(today.year, today.month, 1),
-      BudgetPeriod.quarter =>
-        DateTime(today.year, ((today.month - 1) ~/ 3) * 3 + 1, 1),
-      BudgetPeriod.year => DateTime(today.year, 1, 1),
-    };
+  /// 指定周期的"当前段起点"（**默认规则**，兼容既有调用与测试）：
+  /// 日=今天、周=本周一、月=当月 1 日、季=当季首日、年=当年 1 月 1 日。
+  static DateTime periodStartOf(BudgetPeriod period, [DateTime? now]) =>
+      anchorFor(period, now ?? DateTime.now());
+
+  static int _daysInMonth(int year, int month) =>
+      DateTime(year, month + 1, 0).day;
+
+  /// 次日零点（把"结束日期（含当天）"转成半开区间终点）。
+  static DateTime _nextDay(DateTime d) => DateTime(d.year, d.month, d.day + 1);
+
+  /// 把 [day] 夹取到该月的合法天数（31 号在 2 月 → 28/29）。
+  static int _clampDay(int year, int month, int day) =>
+      day.clamp(1, _daysInMonth(year, month));
+
+  /// 从锚点推进 [n] 个周期（n 可为负）；月/季/年**保留锚点日**并做月末夹取。
+  static DateTime advanceAnchor(BudgetPeriod period, DateTime anchor, int n) {
+    switch (period) {
+      case BudgetPeriod.day:
+        return DateTime(anchor.year, anchor.month, anchor.day + n);
+      case BudgetPeriod.week:
+        return DateTime(anchor.year, anchor.month, anchor.day + 7 * n);
+      case BudgetPeriod.month:
+      case BudgetPeriod.quarter:
+      case BudgetPeriod.year:
+        final monthsPer = switch (period) {
+          BudgetPeriod.month => 1,
+          BudgetPeriod.quarter => 3,
+          _ => 12,
+        };
+        final total = anchor.year * 12 + (anchor.month - 1) + monthsPer * n;
+        final y = total ~/ 12;
+        final m = total % 12 + 1;
+        // 锚点日恰为"当月最后一天"时按月末规则推进（31 号跨 2 月 → 2/28 → 3/31 不退化）。
+        final anchorIsMonthEnd = anchor.day == _daysInMonth(anchor.year, anchor.month);
+        final day = (anchor.day == 31 || anchorIsMonthEnd)
+            ? _daysInMonth(y, m)
+            : _clampDay(y, m, anchor.day);
+        return DateTime(y, m, day);
+    }
   }
 
-  /// 周期终点（不含）：一律按**首日锚**推进，避免月末/闰年溢出。
-  static DateTime _periodEndOf(BudgetPeriod period, DateTime start) =>
-      switch (period) {
-        BudgetPeriod.month => DateTime(start.year, start.month + 1, 1),
-        BudgetPeriod.quarter => DateTime(start.year, start.month + 3, 1),
-        BudgetPeriod.year => DateTime(start.year + 1, 1, 1),
-      };
+  /// 包含 [reference] 的那一期起点（从锚点起算，支持 reference 早于锚点）。
+  static DateTime windowStartAt(
+      BudgetPeriod period, DateTime anchor, DateTime reference) {
+    final a = DateTime(anchor.year, anchor.month, anchor.day);
+    final r = DateTime(reference.year, reference.month, reference.day);
+    if (r.isBefore(a)) {
+      var n = -1;
+      var start = advanceAnchor(period, a, n);
+      var guard = 0;
+      while (start.isAfter(r) && guard++ < 4000) {
+        n -= 1;
+        start = advanceAnchor(period, a, n);
+      }
+      return start;
+    }
+    switch (period) {
+      case BudgetPeriod.day:
+        return r;
+      case BudgetPeriod.week:
+        final days = r.difference(a).inDays;
+        return advanceAnchor(BudgetPeriod.week, a, days ~/ 7);
+      case BudgetPeriod.month:
+      case BudgetPeriod.quarter:
+      case BudgetPeriod.year:
+        final monthsPer = switch (period) {
+          BudgetPeriod.month => 1,
+          BudgetPeriod.quarter => 3,
+          _ => 12,
+        };
+        var n = ((r.year - a.year) * 12 + (r.month - a.month)) ~/ monthsPer;
+        var start = advanceAnchor(period, a, n);
+        var guard = 0;
+        while (start.isAfter(r) && guard++ < 400) {
+          n -= 1;
+          start = advanceAnchor(period, a, n);
+        }
+        while (!advanceAnchor(period, a, n + 1).isAfter(r) && guard++ < 800) {
+          n += 1;
+          start = advanceAnchor(period, a, n);
+        }
+        return start;
+    }
+  }
 
-  /// 次日零点（用于把"结束日期（含当天）"转成半开区间终点）。
-  static DateTime _nextDay(DateTime d) => DateTime(d.year, d.month, d.day + 1);
+  /// 由「参考日期 + 起始规则」构造**锚点**（新建预算时用）。
+  ///
+  /// 默认规则与旧行为一致：日=当天、周=本周一、月=当月 1 号、季=当季首日、年=1/1，
+  /// 因此旧测试与旧数据语义不变。自定义规则：
+  /// - [dayOfMonth] 月=每月第几天；季/年=起始日；
+  /// - [weekday] 周=周几（1=周一 … 7=周日）；
+  /// - [month] 季/年=起始月。
+  ///
+  /// 构造出的锚点保证 **≤ [reference]**（即 [reference] 落在该锚点开启的那一期里）。
+  static DateTime anchorFor(
+    BudgetPeriod period,
+    DateTime reference, {
+    int? dayOfMonth,
+    int? weekday,
+    int? month,
+  }) {
+    final r = DateTime(reference.year, reference.month, reference.day);
+    switch (period) {
+      case BudgetPeriod.day:
+        return r;
+      case BudgetPeriod.week:
+        final wd = (weekday ?? DateTime.monday).clamp(1, 7);
+        return DateTime(r.year, r.month, r.day - (r.weekday - wd));
+      case BudgetPeriod.month:
+        var y = r.year, m = r.month;
+        var cand = _ruleDate(y, m, dayOfMonth);
+        if (cand.isAfter(r)) {
+          m -= 1;
+          if (m == 0) {
+            m = 12;
+            y -= 1;
+          }
+          cand = _ruleDate(y, m, dayOfMonth);
+        }
+        return cand;
+      case BudgetPeriod.quarter:
+        final startMonth = month ?? (((r.month - 1) ~/ 3) * 3 + 1);
+        var y = r.year, m = startMonth;
+        var cand = _ruleDate(y, m, dayOfMonth);
+        var guard = 0;
+        while (cand.isAfter(r) && guard++ < 16) {
+          m -= 3;
+          if (m <= 0) {
+            m += 12;
+            y -= 1;
+          }
+          cand = _ruleDate(y, m, dayOfMonth);
+        }
+        // 季是"多个月一份"，还要前进到**包含 reference 的那一期**（否则锚点落在更早的季度）
+        return _stepToContaining(period, cand, r);
+      case BudgetPeriod.year:
+        final m = month ?? 1;
+        var y = r.year;
+        var cand = _ruleDate(y, m, dayOfMonth);
+        var guard = 0;
+        while (cand.isAfter(r) && guard++ < 8) {
+          y -= 1;
+          cand = _ruleDate(y, m, dayOfMonth);
+        }
+        return _stepToContaining(period, cand, r);
+    }
+  }
+
+  /// 把候选锚点推进到**包含 [reference] 的那一期**的起点（季/年这类多个月一份的周期需要）。
+  static DateTime _stepToContaining(
+      BudgetPeriod period, DateTime candidate, DateTime reference) {
+    var cur = candidate;
+    var guard = 0;
+    while (!advanceAnchor(period, cur, 1).isAfter(reference) && guard++ < 40) {
+      cur = advanceAnchor(period, cur, 1);
+    }
+    return cur;
+  }
+
+  /// 按"规则日"构造某年某月的锚点日期：
+  /// - 未指定 → 该月 1 号（默认规则，与旧行为一致）；
+  /// - 指定 31 → **月末规则**（2 月取 28/29、4 月取 30），避免"31 号"退化成固定日；
+  /// - 其它 → 固定日，超出该月天数时夹取。
+  static DateTime _ruleDate(int year, int month, int? ruleDay) {
+    final dim = _daysInMonth(year, month);
+    final int day;
+    if (ruleDay == null) {
+      day = 1;
+    } else if (ruleDay == 31) {
+      day = dim;
+    } else {
+      day = ruleDay.clamp(1, dim);
+    }
+    return DateTime(year, month, day);
+  }
 
   /// 预算的**统计窗口唯一口径**（三十四期 F1）。
   ///
@@ -542,41 +733,46 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
   /// - **非循环预算**（`recurring == false`）：固定窗口 `[periodStart, endDate]`；
   ///   `endDate` 缺失时按一个周期长；`endDate` **含当天**（内部转成次日零点）。
   ///   今天不在窗口内 → `active == false`（UI 收进「历史预算」）。
-  static BudgetWindow windowOf(BudgetBrief budget, {DateTime? now}) {
-    final at = now ?? DateTime.now();
+  /// 预算的**统计窗口唯一口径**（三十四期 F1 建立，三十五期 F1 升级为锚点模型）。
+  ///
+  /// - [reference]：以哪一天为"参考时刻"定位窗口（默认 now）。洞察页/账单页传**所选月**的
+  ///   参考点，即可让预算随切月变化；主页/管理页不传 → 跟随真实今天。
+  /// - **循环预算**：锚点 = `periodStart`（不再归一化），窗口 = 包含 reference 的那一期；
+  ///   reference 早于锚点时窗口停在锚点段且 `active=false`（尚未开始）。
+  /// - **非循环预算**：固定窗口 `[periodStart, endDate]`（endDate 含当天），与本期无关。
+  static BudgetWindow windowOf(BudgetBrief budget, {DateTime? reference}) {
+    final at = reference ?? DateTime.now();
+    final anchor = DateTime(budget.periodStart.year, budget.periodStart.month,
+        budget.periodStart.day);
     if (budget.recurring) {
-      var start = periodStartOf(budget.period, budget.periodStart);
-      // 向前滚动到包含 today 的周期段（上限保护：约 200 年）。
-      var guard = 0;
-      while (!at.isBefore(_periodEndOf(budget.period, start)) && guard < 2400) {
-        start = _periodEndOf(budget.period, start);
-        guard++;
+      if (at.isBefore(anchor)) {
+        return BudgetWindow(
+          start: anchor,
+          end: advanceAnchor(budget.period, anchor, 1),
+          active: false,
+        );
       }
-      final end = _periodEndOf(budget.period, start);
+      final start = windowStartAt(budget.period, anchor, at);
+      final end = advanceAnchor(budget.period, start, 1);
       return BudgetWindow(
         start: start,
         end: end,
-        active: !at.isBefore(start),
+        active: !at.isBefore(start) && at.isBefore(end),
       );
     }
-    final start = DateTime(
-      budget.periodStart.year,
-      budget.periodStart.month,
-      budget.periodStart.day,
-    );
     final end = budget.endDate == null
-        ? _periodEndOf(budget.period, start)
+        ? advanceAnchor(budget.period, anchor, 1)
         : _nextDay(budget.endDate!);
     return BudgetWindow(
-      start: start,
+      start: anchor,
       end: end,
-      active: !at.isBefore(start) && at.isBefore(end),
+      active: !at.isBefore(anchor) && at.isBefore(end),
     );
   }
 
   /// 当前是否处于预算窗口内（供 UI 分组 / 预警判断复用 [windowOf]）。
   static bool isActiveNow(BudgetBrief budget, {DateTime? now}) =>
-      windowOf(budget, now: now).active;
+      windowOf(budget, reference: now).active;
 
   /// 当前周期内覆盖分类集合的**支出流水**（时间倒序）。
   ///
@@ -596,7 +792,7 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     required DateTime periodStart,
     DateTime? periodEnd,
   }) async {
-    final end = periodEnd ?? _periodEndOf(period, periodStart);
+    final end = periodEnd ?? advanceAnchor(period, periodStart, 1);
 
     // 分类预算：先把覆盖分类向下展开为「自身 + 全部后代」集合；整体预算不过滤。
     Set<int>? scope;

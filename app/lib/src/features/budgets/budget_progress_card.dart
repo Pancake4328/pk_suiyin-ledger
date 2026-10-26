@@ -100,11 +100,7 @@ class BudgetProgressCard extends StatelessWidget {
           BudgetStatus.healthy => Colors.blue,
         };
 
-  String get _periodText => switch (budget.period) {
-        BudgetPeriod.month => '月',
-        BudgetPeriod.quarter => '季',
-        BudgetPeriod.year => '年',
-      };
+  String get _periodText => budget.period.label;
 
   int get _percent {
     if (_amount <= 0) return 100;
