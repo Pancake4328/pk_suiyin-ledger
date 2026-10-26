@@ -83,13 +83,14 @@ class LedgerBudgetUsageData {
   static Future<LedgerBudgetUsageData> compute(
     AppDatabase db, {
     required List<BudgetBrief> budgets,
+    DateTime? reference,
   }) async {
     final ordered = BudgetsController.orderedForDisplay(budgets);
     final items = <LedgerBudgetUsage>[];
     var overallSpent = 0;
     for (final b in ordered) {
-      // 三十四期 F1：窗口唯一口径（循环预算滚动、非循环用自定义区间）。
-      final w = BudgetsController.windowOf(b);
+      // 三十四期 F1：窗口唯一口径；三十五期 F2：reference = 所选月 1 号。
+      final w = BudgetsController.windowOf(b, reference: reference);
       final spent = await BudgetsController.spentThisPeriod(
         db,
         journalId: b.journalId,
@@ -105,7 +106,7 @@ class LedgerBudgetUsageData {
     // （三十四期 F1：原实现用"当月 1 号"另起一套口径，已收敛到 windowOf）。
     if (ordered.isNotEmpty && !ordered.any((b) => b.isOverall)) {
       final first = ordered.first;
-      final w = BudgetsController.windowOf(first);
+      final w = BudgetsController.windowOf(first, reference: reference);
       overallSpent = await BudgetsController.spentThisPeriod(
         db,
         journalId: first.journalId,
@@ -125,7 +126,10 @@ class LedgerBudgetUsageData {
 /// [LedgerBudgetUsageData.compute] 调用 [BudgetsController.spentThisPeriod] 得到，
 /// 与洞察页 / 主页逐项一致；已无本地口径函数。
 class LedgerBudgetCard extends ConsumerWidget {
-  const LedgerBudgetCard({super.key});
+  const LedgerBudgetCard({super.key, this.reference});
+
+  /// 三十五期 F2：页面所选月的参考日（null = 今天所在月）。
+  final DateTime? reference;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -137,7 +141,9 @@ class LedgerBudgetCard extends ConsumerWidget {
     );
     final db = ref.read(databaseProvider);
     final now = DateTime.now();
-    final lastDay = DateTime(now.year, now.month + 1, 0).day;
+    final ref0 = reference ?? DateTime(now.year, now.month, 1);
+    final isCurrentMonth = ref0.year == now.year && ref0.month == now.month;
+    final lastDay = DateTime(ref0.year, ref0.month + 1, 0).day;
     final remainDays = lastDay - now.day + 1;
     final hasOverall = budgets.any((b) => b.isOverall);
     // 有整体预算：总预算=整体额度（不叠加分类）；无整体：总预算=分类合计
@@ -164,11 +170,15 @@ class LedgerBudgetCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Text('本月预算',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
+              Text(
+                isCurrentMonth ? '本月预算' : '${ref0.month} 月预算',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
               const Spacer(),
-              Text('剩余 $remainDays 天',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(
+                isCurrentMonth ? '剩余 $remainDays 天' : '${ref0.year}/${ref0.month}',
+                style: const TextStyle(fontSize: 12, color: Colors.grey),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -177,7 +187,11 @@ class LedgerBudgetCard extends ConsumerWidget {
                 style: TextStyle(fontSize: 12, color: Colors.grey))
           else
             FutureBuilder<LedgerBudgetUsageData>(
-              future: LedgerBudgetUsageData.compute(db, budgets: budgets),
+              future: LedgerBudgetUsageData.compute(
+                db,
+                budgets: budgets,
+                reference: reference,
+              ),
               builder: (context, snapshot) {
                 final expenseUsed = snapshot.data?.overallSpent ?? 0;
                 final spentByBudgetId =
@@ -691,7 +705,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                   ),
                 ),
               ),
-            const SliverToBoxAdapter(child: LedgerBudgetCard()),
+            SliverToBoxAdapter(
+              child: LedgerBudgetCard(reference: DateTime(_month.year, _month.month, 1)),
+            ),
             if (visibleTx.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,

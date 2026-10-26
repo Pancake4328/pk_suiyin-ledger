@@ -31,12 +31,17 @@ class BudgetTransactionsScreen extends ConsumerStatefulWidget {
     super.key,
     required this.budget,
     required this.spent,
+    this.window,
   });
 
   final BudgetBrief budget;
 
   /// 卡片已算出的消耗（来自 [BudgetsController.spentThisPeriod]，保证口径一致）。
   final int spent;
+
+  /// 三十五期 F2：由调用方（洞察页/账单页）传入**当前所选月对应的窗口**。
+  /// 为空时退回"按今天算窗口"（兼容旧入口）。
+  final BudgetWindow? window;
 
   @override
   ConsumerState<BudgetTransactionsScreen> createState() =>
@@ -55,9 +60,12 @@ class _BudgetTransactionsScreenState
     _future = _compute();
   }
 
+  BudgetWindow get _window =>
+      widget.window ?? BudgetsController.windowOf(widget.budget);
+
   Future<List<Transaction>> _compute() {
     final b = widget.budget;
-    final w = BudgetsController.windowOf(b);
+    final w = _window;
     return BudgetsController.transactionsThisPeriod(
       ref.read(databaseProvider),
       journalId: b.journalId,
@@ -71,7 +79,7 @@ class _BudgetTransactionsScreenState
   /// 从详情页返回后刷新：流水可能被编辑/删除，重算列表与已用额度。
   Future<void> _reload() async {
     final b = widget.budget;
-    final w = BudgetsController.windowOf(b);
+    final w = _window;
     final spent = await BudgetsController.spentThisPeriod(
       ref.read(databaseProvider),
       journalId: b.journalId,
@@ -289,8 +297,8 @@ class _BudgetTransactionsScreenState
   String _periodLabel(BudgetPeriod period) => period.label;
 
   String _rangeText(BudgetBrief b) {
-    // 三十四期 F1：区间文案与统计窗口同源（不再本地拼 end）。
-    final w = BudgetsController.windowOf(b);
+    // 三十四期 F1：区间文案与统计窗口同源；三十五期 F2：窗口由调用方传入（随所选月）。
+    final w = _window;
     final start = w.start;
     final lastDay = w.end.subtract(const Duration(days: 1));
     return '${DateFormat('yyyy-MM-dd').format(start)} ~ '
