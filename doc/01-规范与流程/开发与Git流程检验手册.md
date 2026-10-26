@@ -43,7 +43,8 @@ main  ← 唯一发布基线（只接受「验收通过的功能分支」合入�
 | 命名 | `feat/p<期>-F<n>-running-balance`；修复类 `fix/p19-F5-floating-nav` |
 | 保留 | **合并后一律保留**（本地 + 远端），完整可追溯，不删除 |
 | 合并方式 | 一律 `--no-ff`（保留 merge 记录）；★ **分支必须在提交图上形成分叉**——禁 squash / rebase / fast-forward 压平 |
-| 分支来源 | **永远从最新 main 切**（上一功能点合入 main 后，下一个功能点再拉新分支） |
+| 分支来源 | ★ **永远从最新 main 切**（上一功能点合入 main 后，下一个功能点再拉新分支）；合并前必须 `tools/check_branch_base.sh <分支>` 返回 0 |
+| 并行度 | ★ **一次只让一条功能分支处于在途/合并状态**；可并行写，但必须串行合；⛔ 禁止批量合并 |
 
 **你怎么查**
 ```bash
@@ -61,7 +62,7 @@ git log --graph --oneline -15 main  # main 上的合并应成对出现（功能�
 | ② | 从 main 切功能分支 → **分支内分 ≥3 次提交**（每步一次） | 我汇报每步 diff 摘要 | `git log --oneline origin/main..<分支>` |
 | ③ | **在分支上自测**（analyze 零 + 相关/全量测试） | 我贴真实输出 | 见 §六 门控 |
 | ④ | 汇报：分支名 + **各步提交哈希** + 自测结论 | 我逐条核对（diff 范围、删除行语义、测试） | `git show --stat <sha>` |
-| ⑤ | 把**该功能分支**合入 dev（`--no-ff`）→ push dev → **dev 上全量测试** | 我汇报测试数 | `git log --oneline -3 dev` |
+| ⑤ | 先跑 `tools/check_branch_base.sh <分支>`（基点 = main 头才通过）→ 把**该功能分支**合入 dev（`--no-ff`）→ push dev → **dev 上全量测试** | 我汇报检查结果与测试数 | `git log --oneline -3 dev` |
 | ⑥ | **双复核**：工作区内 worktree 检出同一提交再跑一遍全量 | 我汇报两份结果一致 | `git -C /home/pancake/code/.tmp/verify log --oneline -1` |
 | ⑦ | ❌ 失败 → **回滚 dev** + 在**原功能分支**纠错 → 重走 ⑤<br>✅ 通过 → **把该功能分支合入 main**（`--no-ff`）→ push main | 我汇报"F1 合入 main" | `git log -1 --pretty=%P main`（见下） |
 | ⑧ | 下一个功能点：**再从 main 拉新分支**，回到 ② | — | — |
@@ -199,6 +200,8 @@ curl -s -H "Authorization: token <你的token>" \
 | 12 | 现状文档是否更新 | `doc/02-产品与现状/模块功能对照现状.md` 头部 | 基线 = 当前 main / 最新 Release |
 | 13 | 有无"直改 main" | `git log --first-parent --oneline -20 main` | 每笔都是 merge（无裸 commit 直接落在 main） |
 | 14 | 分支是否在图上形成分叉 | `git log --graph --oneline -20 main` | 每条功能分支都能看到**分叉 + merge 提交（两个父）**；无 squash/FF 压平痕迹 |
+| 15 | **分叉点是否 = 合入时 main 头** | `tools/check_branch_base.sh <分支>` | 输出 `✓ 可合入`；若报"从旧基点拉分支"则该功能点违规（三十四期就是这么出现并行泳道的） |
+| 16 | 是否批量合并 | `git log --first-parent --oneline -15 main` | 合并应当**逐个**发生（做完一个合一个），不是攒到最后连着一串 |
 
 > 发现任何一项不符 → 直接指出，我立即纠正并把该条写进规范防复发。
 
@@ -223,6 +226,7 @@ curl -s -H "Authorization: token <你的token>" \
 | 2026-09-15 | 我的 git 邮箱是 `hermes@local` ✗（与 Gitea 账号 `hermes@hermes.com` 不一致 → 提交无账号归属） | 身份对齐 + `.mailmap` 归一 + **全库历史重写**（878 条归一，内容零变化，tree 哈希一致）✓ |
 | 2026-09-15 | 环境变量泄漏导致我的推送一度走了 opencode 凭据 ✗ | 已清理并把该坑写进技能；后续一律 `env VAR=… cmd` 或同命令内 unset ✓ |
 | 2026-10-25 | 双角色（Hermes + opencode）随交接退役 | 改为**单 Agent `codeagent`**：编码/验收/合并/发布/文档全包，门槛不减；工作区收敛到 `/home/pancake/code/suiyin-ledger` ✓ |
+| 2026-10-26 | **三十四期把 5 条功能分支从同一旧基点切出，并批量合 main** ✗ —— `git log --graph` 呈扇形 + 交叉线（历史各期基本 100% 串行阶梯：十九期 5/5、二十九期 9/9、三十三期 12/14；本期仅 3/11） | 用户当场指出 → 规则补「严格串行 + 禁止批量合并 + 同一功能点只合一次」；新增机械自检 `tools/check_branch_base.sh`（分叉点 ≠ main 头即拒绝合并）✓ |
 | 2026-09-15 | 发布正式版时被网关重启打断（tag 未推、Release 未建） | 只读核查定位缺口 → 快路径补齐（复用已构建 APK）✓ Release 109 |
 
 ---
