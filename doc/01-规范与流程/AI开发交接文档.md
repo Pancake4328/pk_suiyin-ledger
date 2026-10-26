@@ -318,7 +318,7 @@ git -C /home/pancake/code/suiyin-ledger worktree remove /home/pancake/code/.tmp/
 
 ### 9.3 当前仓库状态（2026-10-27）
 - `main f850386`（含 `docs/cleanup-20260930` 合并）｜`dev 228d0c4`｜工作区干净 ✓
-- 版本 `1.5.8+130`｜`schemaVersion 11`｜测试 **747** 项全过（143 个测试文件）
+- 版本 `1.6.0+132`｜`schemaVersion 11`｜测试 **819** 项全过（153 个测试文件）
 - 远端分支 **326** 条全部保留｜tag **125** 个全量保留｜仓库已转归 `codeagent`
 
 ---

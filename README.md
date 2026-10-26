@@ -61,7 +61,7 @@ suiyin-ledger/
 │   │       ├── features/     # 功能模块：auth / shell / transactions / accounts / categories /
 │   │       │                 #   reports / budgets / goals / journals / settings / tags / import_export
 │   │       └── shared/       # 共享组件（主题令牌、自绘饼图、槽位布局、聚合器、图标包）
-│   ├── test/                 # 单元/组件测试（151 个文件、819 项，含布局与几何不变量测试）
+│   ├── test/                 # 单元/组件测试（153 个文件、819 项，含布局与几何不变量测试）
 │   └── pubspec.yaml          # 版本号与依赖
 ├── doc/                      # 全部项目文档（规范 / 现状 / 排期 / 归档）
 ├── handover/                 # 机器级 + 项目级交接资料（环境 / 恢复 / 踩坑 / 待办）
