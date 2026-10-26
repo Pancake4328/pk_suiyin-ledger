@@ -11,11 +11,7 @@ import 'budget_edit_screen.dart';
 import 'budgets_controller.dart';
 import 'budgets_providers.dart';
 
-String _periodLabel(BudgetPeriod period) => switch (period) {
-      BudgetPeriod.month => '月',
-      BudgetPeriod.quarter => '季',
-      BudgetPeriod.year => '年',
-    };
+String _periodLabel(BudgetPeriod period) => period.label;
 
 String _budgetSubtitle(BudgetBrief b) {
   final detailNotes = [

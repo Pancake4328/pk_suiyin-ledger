@@ -286,11 +286,7 @@ class _BudgetTransactionsScreenState
     );
   }
 
-  String _periodLabel(BudgetPeriod period) => switch (period) {
-        BudgetPeriod.month => '月',
-        BudgetPeriod.quarter => '季',
-        BudgetPeriod.year => '年',
-      };
+  String _periodLabel(BudgetPeriod period) => period.label;
 
   String _rangeText(BudgetBrief b) {
     // 三十四期 F1：区间文案与统计窗口同源（不再本地拼 end）。
