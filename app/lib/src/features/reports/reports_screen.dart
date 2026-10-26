@@ -415,7 +415,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final settings = TextButton.icon(
       onPressed: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => const BudgetsManagementScreen(),
+          builder: (_) => BudgetsManagementScreen(
+            referenceDate: DateTime(_month.year, _month.month, 1),
+          ),
         ),
       ),
       icon: const Icon(Icons.tune, size: 18),

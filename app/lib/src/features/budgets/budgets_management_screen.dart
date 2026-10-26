@@ -31,7 +31,10 @@ String _budgetSubtitle(BudgetBrief b) {
 /// 排序持久化口径：`sort = 分组基址 + 组内序号`（[BudgetsController.sortBaseFor]），
 /// 单列 sort 同时表达"组内顺序"与"分组先后"，不升 schema；洞察页沿用同一 sort 口径。
 class BudgetsManagementScreen extends ConsumerWidget {
-  const BudgetsManagementScreen({super.key});
+  const BudgetsManagementScreen({super.key, this.referenceDate});
+
+  /// 三十五期 F3：从洞察页/账单页进入时带上所选月，新建预算的锚点落在该月。
+  final DateTime? referenceDate;
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref, int id) async {
     final ok = await showDialog<bool>(
@@ -170,7 +173,7 @@ class BudgetsManagementScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => const BudgetEditScreen(),
+            builder: (_) => BudgetEditScreen(referenceDate: referenceDate),
           ),
         ),
         icon: const Icon(Icons.add),
