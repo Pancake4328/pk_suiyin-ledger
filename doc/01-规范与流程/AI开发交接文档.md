@@ -365,6 +365,8 @@ git -C /home/pancake/code/suiyin-ledger worktree remove /home/pancake/code/.tmp/
 | （历史）网关看门狗重启杀掉后台任务 | Hermes 网关特有；现用 `setsid nohup` 独立会话仍是最稳做法 |
 | 发布中途被杀（EXIT=143） | **重跑整个发布脚本**（不可只补建 Release） |
 | 渠道文件构建后被切走 | 发布后 `git checkout -- changelog.dart channel_config.dart` 恢复 |
+| 测试里造临时分支把工作区搞乱 | 测试若用 `git stash` + `checkout` 造分支，会与他人/其它测试的贮藏**互相弹出**（三十四期实测踩到）→ 造提交用 `git commit-tree <tree> -p <parent> -m msg` + `git branch -f`，**不碰工作区** |
+| 全量测试运行期间 `git stash` / 切分支 | 测试内部可能也在 stash/checkout → 贮藏会被"抢"；**测试运行期间不要动工作区**，等它结束再操作 |
 | `changelog_test` 因新增条目失败 | 检查 `alpha ⊇ beta ⊇ prod` 是否都加了 + 硬编码版本集合是否同步 |
 | 渲染图是方框（中文不可读） | 没用 `render_helper`（须加载中文字体 + 图标字体） |
 | 视觉改动"改错了方向" | 先**从 git 历史取原值** + 出**新旧并排对比图** + 我亲自看图再交付 |
