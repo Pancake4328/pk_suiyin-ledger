@@ -127,6 +127,16 @@ class BudgetWindow {
 
   bool contains(DateTime t) => !t.isBefore(start) && t.isBefore(end);
 
+  /// 区间文案（`10/5–11/5`；跨年时带年份 `2026/12/20–2027/1/20`）。
+  String get rangeLabel {
+    final last = end.subtract(const Duration(days: 1));
+    final crossYear = start.year != last.year;
+    String fmt(DateTime d) => crossYear
+        ? '${d.year}/${d.month}/${d.day}'
+        : '${d.month}/${d.day}';
+    return '${fmt(start)}–${fmt(last)}';
+  }
+
   @override
   String toString() =>
       'BudgetWindow(${start.toIso8601String()} ~ ${end.toIso8601String()}, active: $active)';
