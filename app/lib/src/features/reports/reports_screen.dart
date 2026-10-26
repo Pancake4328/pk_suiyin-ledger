@@ -34,7 +34,10 @@ import '../../shared/ui/section_card.dart';
 
 /// 简易报表页：当前只展示月度收支总览卡片，后续 M2.2-M2.6 逐步加卡片。
 class ReportsScreen extends ConsumerStatefulWidget {
-  const ReportsScreen({super.key});
+  const ReportsScreen({super.key, this.initialMonth});
+
+  /// 测试用：固定初始月份（如 `DateTime(2026, 8)`），并关闭"自动跳到最近有流水月"。
+  final DateTime? initialMonth;
 
   @override
   ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
@@ -45,7 +48,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   static const double _budgetTileGap = 6;
 
   bool _journalsLoaded = false;
-  DateTime _month = DateTime.now();
+  late DateTime _month = widget.initialMonth != null
+      ? DateTime(widget.initialMonth!.year, widget.initialMonth!.month)
+      : DateTime.now();
   String _granularity = 'month'; // week / month / year / custom
   DateTime _weekStart = DateTime.now();
   int _year = DateTime.now().year;
@@ -131,7 +136,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final journalId = journalController.currentJournalId;
 
     // 打开时若默认月（当月）无流水，自动跳到最近有流水的月份（仅一次）
-    if (!_autoJumpedToRecent) {
+    // 测试注入 initialMonth 时不跳，保证断言稳定。
+    if (!_autoJumpedToRecent && widget.initialMonth == null) {
       _autoJumpedToRecent = true;
       final txs = ref.read(transactionsControllerProvider);
       if (txs.isNotEmpty) {
@@ -425,16 +431,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       ];
     }
     final db = ref.read(databaseProvider);
-    // 三十四期 F1 / D2=C：按 windowOf() 的唯一窗口口径把预算分为「进行中」与「历史」。
-    final now = DateTime.now();
+    // 三十五期 F2 / D1=A：预算窗口以**所选月 1 号**为参考点（切月即切窗口）。
+    final reference = DateTime(_month.year, _month.month, 1);
     final active = <BudgetBrief>[];
     final ended = <BudgetBrief>[];
     for (final b in ordered) {
-      (BudgetsController.windowOf(b, reference: now).active ? active : ended).add(b);
+      (BudgetsController.windowOf(b, reference: reference).active ? active : ended)
+          .add(b);
     }
 
     Widget tile(BudgetBrief b, {required bool isEnded}) {
-      final w = BudgetsController.windowOf(b, reference: now);
+      final w = BudgetsController.windowOf(b, reference: reference);
       return FutureBuilder<int>(
         future: BudgetsController.spentThisPeriod(
           db,
@@ -451,11 +458,13 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             spent: spent,
             embedded: true,
             ended: isEnded,
+            rangeText: w.rangeLabel,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => BudgetTransactionsScreen(
                   budget: b,
                   spent: spent,
+                  window: w,
                 ),
               ),
             ),

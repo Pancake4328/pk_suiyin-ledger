@@ -17,6 +17,7 @@ class BudgetCard extends StatelessWidget {
     this.onTap,
     this.embedded = false,
     this.ended = false,
+    this.rangeText,
   });
 
   final BudgetBrief budget;
@@ -28,6 +29,10 @@ class BudgetCard extends StatelessWidget {
   /// 不再用超支/预警色，也不显示超支徽标。
   final bool ended;
 
+  /// 三十五期 F2：该卡当前统计窗口的区间文案（如 `10/5–11/5`）。
+  /// 洞察页/账单页切月时随窗口变化；为空则不显示。
+  final String? rangeText;
+
   @override
   Widget build(BuildContext context) {
     final row = Row(
@@ -37,6 +42,7 @@ class BudgetCard extends StatelessWidget {
             budget: budget,
             spent: spent,
             ended: ended,
+            rangeText: rangeText,
           ),
         ),
         if (onTap != null) ...[
@@ -80,10 +86,14 @@ class BudgetProgressCard extends StatelessWidget {
     required this.budget,
     required this.spent,
     this.ended = false,
+    this.rangeText,
   });
 
   final BudgetBrief budget;
   final int spent;
+
+  /// 统计窗口区间文案（切月时变化）。
+  final String? rangeText;
 
   /// 窗口已结束（历史预算）：灰显、不参与预警（三十四期 F1 / D2=C）。
   final bool ended;
@@ -150,6 +160,16 @@ class BudgetProgressCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (rangeText != null && rangeText!.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              '区间 $rangeText',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppTokens.textTertiary,
+                    fontSize: AppTokens.fontGroupSubtitle,
+                  ),
+            ),
+          ],
           const SizedBox(height: 4),
           LinearProgressIndicator(
             value: _amount <= 0 ? 1 : (spent / _amount).clamp(0.0, 1.0),
