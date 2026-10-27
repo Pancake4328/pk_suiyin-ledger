@@ -343,14 +343,31 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   int? _filterTagId;
   Set<int> _filterTxIds = const {};
 
-  /// 三十七期 F2：当前月流水改为**按需查库**（首屏只加载最近 N 条，不再全量驻留内存）。
+  /// 三十七期 F2/F3：当前月流水按需查库 + **keyset 分页**（滚到底继续加载）。
   List<TransactionBrief> _monthTx = const [];
   bool _monthLoading = false;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  final ScrollController _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadMonth());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_loadingMore || !_hasMore || !_scroll.hasClients) return;
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 240) {
+      _loadMoreMonth();
+    }
   }
 
   Future<void> _loadMonth() async {
@@ -365,13 +382,45 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       ref.read(databaseProvider),
       journalId: journalId,
       month: _month,
+      limit: _pageSize,
     );
     if (!mounted) return;
     setState(() {
       _monthTx = rows;
+      _hasMore = rows.length >= _pageSize;
       _monthLoading = false;
     });
   }
+
+  Future<void> _loadMoreMonth() async {
+    if (_monthTx.isEmpty) return;
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) return;
+    setState(() => _loadingMore = true);
+    final last = _monthTx.last;
+    final rows = await TxQueryService.query(
+      ref.read(databaseProvider),
+      journalId: journalId,
+      start: DateTime(_month.year, _month.month),
+      end: DateTime(_month.year, _month.month + 1),
+      cursorDatetime: last.datetime,
+      cursorId: last.id,
+      limit: _pageSize,
+    );
+    if (!mounted) return;
+    final existing = {for (final r in _monthTx) r.id};
+    setState(() {
+      _monthTx = [
+        ..._monthTx,
+        ...rows.where((r) => !existing.contains(r.id)),
+      ];
+      _hasMore = rows.length >= _pageSize;
+      _loadingMore = false;
+    });
+  }
+
+  static const int _pageSize = 200;
 
   Future<void> _pickMonth() async {
     final now = DateTime.now();
@@ -623,6 +672,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       body: RefreshIndicator(
         onRefresh: _refresh,
         child: CustomScrollView(
+          controller: _scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
@@ -738,6 +788,19 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
             SliverToBoxAdapter(
               child: LedgerBudgetCard(reference: DateTime(_month.year, _month.month, 1)),
             ),
+            if (_loadingMore)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                ),
+              ),
             if (_monthLoading && visibleTx.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
