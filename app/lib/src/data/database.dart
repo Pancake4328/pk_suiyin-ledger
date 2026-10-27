@@ -20,7 +20,8 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTestingWith(super.executor);
 
   @override
-  int get schemaVersion => 11;
+  /// 三十七期 F1：11 → 12（**只加索引，不动任何数据**）。
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -102,8 +103,53 @@ FROM attachments_old''');
           if (details.hadUpgrade) {
             await backfillRunningBalances(this);
           }
+          // 三十七期 F1：建索引（幂等；新建库与升级库都覆盖）。
+          // 只加索引，不改表结构、不动数据 —— 老库升级即受益。
+          await _ensurePerfIndexes(this);
         },
       );
+}
+
+/// 三十七期 F1：高频查询索引（幂等创建）。
+///
+/// 依据（三十七期根因）：
+/// - 启动/分页/聚合都按 `(journal_id, datetime)` 过滤与排序 → 复合索引避免全表扫 + 临时排序；
+/// - 分类 / 账户 / 类型维度的统计各自需要一条复合索引；
+/// - 关联表按外键列建索引（`tx_tags`、`budget_categories`、`attachments`）。
+///
+/// 只加索引、不改表结构、不动数据；`IF NOT EXISTS` 保证重复打开无副作用。
+/// 说明：`transactions` 上原本已有 `@TableIndex`（idx_tx_journal_dt / idx_tx_category /
+/// idx_tx_account），但**老库升级时 drift 不会补建新增索引**，这里一并幂等补齐。
+Future<void> _ensurePerfIndexes(AppDatabase db) async {
+  const statements = [
+    // 既有索引（新库由 drift onCreate 建；老库由这里补）
+    'CREATE INDEX IF NOT EXISTS idx_tx_journal_dt '
+        'ON transactions (journal_id, datetime)',
+    'CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions (category_id)',
+    'CREATE INDEX IF NOT EXISTS idx_tx_account ON transactions (account_id)',
+    // 三十七期新增：复合索引（按维度统计 + 时间序）
+    'CREATE INDEX IF NOT EXISTS idx_tx_journal_cat_dt '
+        'ON transactions (journal_id, category_id, datetime)',
+    'CREATE INDEX IF NOT EXISTS idx_tx_journal_account_dt '
+        'ON transactions (journal_id, account_id, datetime)',
+    'CREATE INDEX IF NOT EXISTS idx_tx_journal_type_dt '
+        'ON transactions (journal_id, type, datetime)',
+    // 关联表外键索引
+    'CREATE INDEX IF NOT EXISTS idx_tx_tags_tx ON tx_tags (tx_id)',
+    'CREATE INDEX IF NOT EXISTS idx_tx_tags_tag ON tx_tags (tag_id)',
+    'CREATE INDEX IF NOT EXISTS idx_budget_cats_budget '
+        'ON budget_categories (budget_id)',
+    'CREATE INDEX IF NOT EXISTS idx_budget_cats_category '
+        'ON budget_categories (category_id)',
+    'CREATE INDEX IF NOT EXISTS idx_attach_tx ON attachments (tx_id)',
+  ];
+  for (final sql in statements) {
+    try {
+      await db.customStatement(sql);
+    } catch (_) {
+      // 表/列不存在（极旧库）时跳过：索引缺失不影响正确性，只影响速度。
+    }
+  }
 }
 
 QueryExecutor _openConnection() {
