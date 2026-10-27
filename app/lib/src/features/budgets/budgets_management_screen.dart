@@ -8,6 +8,7 @@ import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import 'budget_edit_screen.dart';
+import '../journals/journals_providers.dart';
 import 'budgets_controller.dart';
 import 'budgets_providers.dart';
 
@@ -70,6 +71,16 @@ class BudgetsManagementScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 三十六期 F3：账本切换后自动刷新预算（避免"已打开本页仍显示旧账本"）。
+    ref.listen(journalsControllerProvider, (prev, next) {
+      ref.read(budgetsControllerProvider.notifier).load();
+    });
+    final journalName = ref
+        .watch(journalsControllerProvider)
+        .where((j) => j.id ==
+            ref.read(journalsControllerProvider.notifier).currentJournalId)
+        .map((j) => j.name)
+        .firstOrNull;
     final budgets = ref.watch(budgetsControllerProvider);
     final ordered = BudgetsController.orderedForDisplay(budgets);
     final overall = ordered.where((b) => b.isOverall).toList();
@@ -97,7 +108,9 @@ class BudgetsManagementScreen extends ConsumerWidget {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('预算管理')),
+      appBar: AppBar(
+        title: Text(journalName == null ? '预算管理' : '预算管理 · $journalName'),
+      ),
       body: ReorderableListView.builder(
         buildDefaultDragHandles: false,
         padding: const EdgeInsets.fromLTRB(
