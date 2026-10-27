@@ -883,20 +883,22 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
       scope = descendantCategoryIds(categoryIds, parentOf);
     }
 
-    final rows = await (db.select(db.transactions)
-          ..where((t) => t.journalId.equals(journalId))
-          ..orderBy([
-            (t) => OrderingTerm.desc(t.datetime),
-            (t) => OrderingTerm.desc(t.id),
-          ]))
-        .get();
+    // 三十七期 F1：类型 / 时间范围下推 SQL（分类集合仍在 Dart 侧过滤，
+    // 因为后代分类集合是运行时展开的；行数已被时间窗收敛）。
+    final query = db.select(db.transactions)
+      ..where((t) => t.journalId.equals(journalId))
+      ..where((t) => t.type.equals('expense'))
+      ..where((t) => t.datetime.isBiggerOrEqualValue(periodStart))
+      ..where((t) => t.datetime.isSmallerThanValue(end))
+      ..orderBy([
+        (t) => OrderingTerm.desc(t.datetime),
+        (t) => OrderingTerm.desc(t.id),
+      ]);
+    final rows = await query.get();
+    if (scope == null) return rows;
     return [
       for (final row in rows)
-        if (row.type == 'expense' &&
-            (scope == null || scope.contains(row.categoryId)) &&
-            !row.datetime.isBefore(periodStart) &&
-            row.datetime.isBefore(end))
-          row,
+        if (scope.contains(row.categoryId)) row,
     ];
   }
 

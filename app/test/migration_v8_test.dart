@@ -88,7 +88,8 @@ CREATE TABLE accounts (
     expect(rows.map((r) => r.id).toList(), [3, 7]);
     // 旧数据按 id 回填 sort，顺序不变。
     expect(rows.map((r) => r.sort).toList(), [3, 7]);
-    expect(await userVersion(db), 11);
+    // 三十七期 F1：schemaVersion 升到 12（只加索引）；这里断言"升级到当前版本"而不写死数字
+    expect(await userVersion(db), db.schemaVersion);
 
     await db.close();
   });
@@ -111,7 +112,8 @@ CREATE TABLE accounts (
     final row = await second.select(second.budgets).getSingle();
     expect(row.id, 5);
     expect(row.sort, 5);
-    expect(await userVersion(second), 11);
+    // 三十七期 F1：schemaVersion 升到 12（只加索引）；这里断言"升级到当前版本"而不写死数字
+    expect(await userVersion(second), second.schemaVersion);
     await second.close();
   });
 }
