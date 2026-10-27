@@ -114,7 +114,7 @@ void main() {
       });
     }
 
-    test('版本覆盖：alpha 自 1.0.1 起各期；beta 1.0.0/1.4.0/1.5.2/1.5.8；prod 1.0.0/1.5.2/1.5.8/1.6.0', () {
+    test('版本覆盖：alpha 自 1.0.1 起各期；beta 1.0.0/1.4.0/1.5.2/1.5.8；prod 1.0.0/1.5.2/1.5.8/1.6.0/1.6.1', () {
       final alphaVersions = alpha.kChangelog.map((e) => e.version).toSet();
       for (final v in [
         '1.0.1',
@@ -147,6 +147,7 @@ void main() {
         '1.5.2',
         '1.5.8',
         '1.6.0',
+        '1.6.1',
       });
     });
 
