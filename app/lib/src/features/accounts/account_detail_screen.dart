@@ -22,6 +22,7 @@ import '../transactions/transactions_controller.dart' show TransactionBrief;
 import '../categories/categories_controller.dart' show CategoryNode;
 import '../categories/categories_providers.dart';
 import 'account_form_screen.dart';
+import '../journals/journals_providers.dart';
 import 'accounts_providers.dart';
 import 'account_tx_sort.dart';
 import '../../shared/day_group_header.dart';
@@ -88,7 +89,13 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
         ),
       );
     }
-    final txs = ref.watch(transactionsControllerProvider);
+    // 三十七期 F2：本账户流水按需查库（全历史 + 本账户过滤）。
+    final journalId =
+        ref.watch(journalsControllerProvider.notifier).currentJournalId;
+    final txs = journalId == null
+        ? const <TransactionBrief>[]
+        : (ref.watch(fullHistoryTransactionsProvider(journalId)).valueOrNull ??
+            const <TransactionBrief>[]);
     final accountTxs = sortAccountTransactions(
       txs.where((t) => t.accountId == widget.accountId).toList(),
     );

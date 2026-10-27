@@ -53,13 +53,21 @@ class _MainShellState extends ConsumerState<MainShell> {
     final j = ref.read(journalsControllerProvider.notifier);
     await j.load(); // 先定当前账本
     await ref.read(accountsControllerProvider.notifier).load();
-    await ref.read(transactionsControllerProvider.notifier).load();
+    // 三十七期 F2：首屏只取"最近 N 条 + 当月"，不再全量加载（大账本启动卡顿的根因之一）。
+    await ref.read(transactionsControllerProvider.notifier).loadInitial();
     await ref.read(budgetsControllerProvider.notifier).load();
     await ref.read(goalsControllerProvider.notifier).load();
     await ref.read(categoriesControllerProvider.notifier).load();
     await ref.read(tagsControllerProvider.notifier).load();
-    await _checkRecurrence();
-    await _runAutoBackup();
+    // 三十七期 F2：周期生成与自动备份**移出首屏 await 链**，
+    // 首帧可交互后再在后台跑（失败静默，行为与原来一致）。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Future<void>(() async {
+        await _checkRecurrence();
+        await _runAutoBackup();
+      });
+    });
   }
 
   /// 进入主界面时检查周期规则并补齐到期记录（十三期 F4）。
