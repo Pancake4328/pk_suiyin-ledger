@@ -9,6 +9,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/time_range_selector.dart';
 import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/persistent_line_chart.dart';
 import '../../shared/ui/section_card.dart';
 import '../accounts/accounts_controller.dart';
 import '../accounts/accounts_providers.dart';
@@ -120,8 +121,8 @@ class _NetWorthTrendScreenState extends ConsumerState<NetWorthTrendScreen> {
             subtitle: '最新：${formatFen(series.last.netWorth)}',
             child: SizedBox(
               height: 320,
-              child: LineChart(
-                LineChartData(
+              child: PersistentLineChart(
+                data: LineChartData(
                   minX: 0,
                   maxX: (values.length - 1).toDouble(),
                   minY: minV,

@@ -10,6 +10,7 @@ import '../../shared/category_display.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/time_range_selector.dart';
 import '../../shared/ui/empty_state.dart';
+import '../../shared/ui/persistent_line_chart.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tx_list_tile.dart';
@@ -208,8 +209,8 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppTokens.gapPage,
                           ),
-                          child: LineChart(
-                            LineChartData(
+                          child: PersistentLineChart(
+                            data: LineChartData(
                               minX: 0,
                               maxX: (monthly.length - 1).toDouble(),
                               minY: 0,
@@ -252,6 +253,25 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
                                       );
                                     },
                                   ),
+                                ),
+                              ),
+                              // 三十六期 F5：点选常显（松手仍显示数值）
+                              lineTouchData: LineTouchData(
+                                touchTooltipData: LineTouchTooltipData(
+                                  getTooltipItems: (spots) => [
+                                    for (final s in spots)
+                                      LineTooltipItem(
+                                        '${labels.isEmpty ? '' : labels[s.spotIndex.clamp(0, labels.length - 1)]} '
+                                        '${_showIncome ? '收入' : '支出'} ${formatFen((s.y * 100).round())}',
+                                        TextStyle(
+                                          color: _showIncome
+                                              ? Colors.green
+                                              : Colors.blue,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                               lineBarsData: [
