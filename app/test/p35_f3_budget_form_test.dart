@@ -91,9 +91,10 @@ void main() {
     // 选"月"粒度并设第 5 天
     await tester.tap(find.widgetWithText(ChoiceChip, '月'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<int>).first);
+    // 三十六期 F2：起始日改为底部弹层选择器
+    await tester.tap(find.text('每月第几天'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('5').last);
+    await tester.tap(find.text('5 号').last);
     await tester.pumpAndSettle();
     // 预览应显示 8/5 起
     expect(find.textContaining('本期 2026-08-05'), findsOneWidget);
