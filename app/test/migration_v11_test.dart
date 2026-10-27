@@ -92,7 +92,8 @@ CREATE TABLE transactions (
     expect(txs.single.amount, 100);
     expect(txs.single.balanceAfter, 99900);
 
-    expect(await userVersion(db), 11);
+    // 三十七期 F1：schemaVersion 升到 12（只加索引）；这里断言"升级到当前版本"而不写死数字
+    expect(await userVersion(db), db.schemaVersion);
     await db.close();
   });
 
@@ -106,7 +107,8 @@ CREATE TABLE transactions (
     final row = await second.select(second.accounts).getSingle();
     expect(row.id, 1);
     expect(row.cardFaceStrip, isNull);
-    expect(await userVersion(second), 11);
+    // 三十七期 F1：schemaVersion 升到 12（只加索引）；这里断言"升级到当前版本"而不写死数字
+    expect(await userVersion(second), second.schemaVersion);
     await second.close();
   });
 }

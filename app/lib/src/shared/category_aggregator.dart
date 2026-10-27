@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show ComparableExpr;
 import 'package:suiyin_ledger/src/data/database.dart';
 
 /// 分类占比聚合工具（报表公共基础，M2.2 饼图使用）。
@@ -13,15 +14,17 @@ class CategoryAggregator {
     required DateTime start,
     required DateTime end,
   }) async {
+    // 三十七期 F1：时间范围下推 SQL。
     final rows = await (db.select(db.transactions)
           ..where((t) => t.journalId.equals(journalId))
-          ..where((t) => t.type.equals(type)))
+          ..where((t) => t.type.equals(type))
+          ..where((t) => t.datetime.isBiggerOrEqualValue(start))
+          ..where((t) => t.datetime.isSmallerOrEqualValue(end)))
         .get();
     final result = <int, int>{};
     for (final row in rows) {
       final categoryId = row.categoryId;
       if (categoryId == null) continue;
-      if (row.datetime.isBefore(start) || row.datetime.isAfter(end)) continue;
       result.update(categoryId, (v) => v + row.amount, ifAbsent: () => row.amount);
     }
     return result;

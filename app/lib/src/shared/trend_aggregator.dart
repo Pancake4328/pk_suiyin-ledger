@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show ComparableExpr;
 import 'package:suiyin_ledger/src/data/database.dart';
 
 /// 聚合粒度：日 / 周（ISO 周一起点为桶起点，跨区间首尾的周按完整周输出）/ 月。
@@ -18,14 +19,14 @@ class TrendAggregator {
     required DateTime end,
     required TrendGranularity granularity,
   }) async {
+    // 三十七期 F1：时间范围下推 SQL（只把区间内的行读进内存分桶）。
     final rows = await (db.select(db.transactions)
-          ..where((t) => t.journalId.equals(journalId)))
+          ..where((t) => t.journalId.equals(journalId))
+          ..where((t) => t.datetime.isBiggerOrEqualValue(start))
+          ..where((t) => t.datetime.isSmallerOrEqualValue(end)))
         .get();
     final sums = <DateTime, _Sum>{};
     for (final row in rows) {
-      if (row.datetime.isBefore(start) || row.datetime.isAfter(end)) {
-        continue;
-      }
       final sum = sums.putIfAbsent(_bucketStart(row.datetime, granularity), _Sum.new);
       if (row.type == 'expense') sum.expense += row.amount;
       if (row.type == 'income') sum.income += row.amount;
