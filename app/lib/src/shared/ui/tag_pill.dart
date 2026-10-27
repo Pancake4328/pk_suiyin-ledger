@@ -14,6 +14,7 @@ class TagPill extends StatelessWidget {
     this.icon,
     this.leading,
     this.dense = false,
+    this.enabled = true,
   });
 
   final String label;
@@ -29,21 +30,28 @@ class TagPill extends StatelessWidget {
   final Widget? leading;
   final bool dense;
 
+  /// 禁用态（三十五期 F1：分类已被同周期预算占用时灰显不可点）。
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bg = selected
+    final bg = !enabled
+        ? AppTokens.surfaceSunk
+        : selected
         ? scheme.primary.withValues(alpha: 0.12)
         : AppTokens.surfaceSunk;
-    final fg = selected ? scheme.primary : AppTokens.textSecondary;
+    final fg = !enabled
+        ? AppTokens.textTertiary
+        : (selected ? scheme.primary : AppTokens.textSecondary);
 
-    return Material(
+    final pill = Material(
       color: bg,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        onLongPress: onLongPress,
+        onTap: enabled ? onTap : null,
+        onLongPress: enabled ? onLongPress : null,
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: dense ? 10 : 13,
@@ -92,5 +100,6 @@ class TagPill extends StatelessWidget {
         ),
       ),
     );
+    return enabled ? pill : Opacity(opacity: 0.45, child: pill);
   }
 }
