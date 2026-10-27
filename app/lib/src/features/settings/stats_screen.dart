@@ -5,13 +5,17 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/category_descendants.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
+import '../categories/categories_controller.dart';
+import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
+import '../transactions/tx_filter_list_screen.dart';
 import 'stats_service.dart';
 
 /// 统计信息页（三十三期 F5）：全部数据来自聚合查询，不加载流水明细。
@@ -103,6 +107,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           groups: s.expenseGroups,
           uncategorized: s.uncategorizedCount,
           showUncategorized: true,
+          type: 'expense',
         ),
         _categoryCard(
           s,
@@ -110,6 +115,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           groups: s.incomeGroups,
           uncategorized: 0,
           showUncategorized: false,
+          type: 'income',
         ),
         _incomeExpenseCard(s),
         if (s.accounts.isNotEmpty) _accountsCard(s),
@@ -168,7 +174,23 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             dense: true,
             title: _monthLabel(m.month),
             trailingText: '${m.count} 条',
-            showChevron: false,
+            showChevron: true,
+            onTap: () {
+              final parts = m.month.split('-');
+              final y = int.tryParse(parts.first) ?? 0;
+              final mo = int.tryParse(parts.length > 1 ? parts[1] : '') ?? 1;
+              final start = DateTime(y, mo, 1);
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => TxFilterListScreen(
+                    title: _monthLabel(m.month),
+                    description: '该月全部流水',
+                    start: start,
+                    end: DateTime(y, mo + 1, 1),
+                  ),
+                ),
+              );
+            },
           ),
       ],
     );
@@ -180,7 +202,18 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     required List<CategoryStatGroup> groups,
     required int uncategorized,
     required bool showUncategorized,
+    required String type,
   }) {
+    // 三十六期 F4：一级分类行可点开 → 该分类（含全部后代）的流水
+    final nodes = ref.watch(categoriesControllerProvider);
+    final parentOf = <int, int?>{};
+    void walk(List<CategoryNode> list) {
+      for (final n in list) {
+        parentOf[n.category.id] = n.category.parentId;
+        walk(n.children);
+      }
+    }
+    walk(nodes);
     final children = <Widget>[
       for (final g in groups)
         SoftListTile(
@@ -190,12 +223,35 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
               : g.children.map((c) => '${c.name} ${c.count} 条').join(' · '),
           leading: StoredIcon(g.icon, size: 24, fallback: AppIcons.fallbackCategory),
           trailingText: '${g.count} 条',
+          showChevron: true,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TxFilterListScreen(
+                title: g.name,
+                description: '${type == 'expense' ? '支出' : '收入'} · 含全部子分类',
+                categoryIds:
+                    descendantCategoryIds([g.categoryId], parentOf),
+                type: type,
+              ),
+            ),
+          ),
         ),
       if (showUncategorized && uncategorized > 0)
         SoftListTile(
           title: '未分类',
           leading: const Icon(Icons.help_outline, size: 22),
           trailingText: '$uncategorized 条',
+          showChevron: true,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TxFilterListScreen(
+                title: '未分类流水',
+                description: '无分类的支出流水',
+                onlyUncategorized: true,
+                type: 'expense',
+              ),
+            ),
+          ),
         ),
     ];
     if (children.isEmpty) {
@@ -250,7 +306,16 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             dense: true,
             title: a.name,
             trailingText: '${a.count} 条',
-            showChevron: false,
+            showChevron: true,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => TxFilterListScreen(
+                  title: a.name,
+                  description: '该账户全部流水',
+                  accountId: a.id,
+                ),
+              ),
+            ),
           ),
       ],
     );
