@@ -16,6 +16,7 @@ import 'stats_screen.dart';
 import 'balance_check_screen.dart';
 import 'icon_management_screen.dart';
 import 'wipe_service.dart';
+import '../budgets/budgets_management_screen.dart';
 import 'backup_page.dart';
 import 'about_screen.dart';
 import 'theme_providers.dart';
@@ -195,6 +196,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 showChevron: true,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const StatsScreen()),
+                ),
+              ),
+              SoftListTile(
+                title: '预算管理',
+                subtitle: '按 日 / 周 / 月 / 季 / 年 查看与管理预算（切换账本后随之切换）',
+                icon: Icons.savings_outlined,
+                showChevron: true,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => const BudgetsManagementScreen()),
                 ),
               ),
               SoftListTile(
