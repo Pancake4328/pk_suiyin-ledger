@@ -22,6 +22,8 @@ class FakePathProvider extends PathProviderPlatform {
 
 /// 设置页「数据」分组里的可跳转菜单项（应统一具备 图标 + 箭头）。
 const List<String> kNavigableTitles = [
+  // 三十六期 F3：预算管理并入设置
+  '预算管理',
   '分类管理',
   '标签管理',
   '图标管理',
