@@ -12,6 +12,7 @@ import '../../shared/time_range_selector.dart';
 import '../../shared/ui/account_card_row.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/metric_grid.dart';
+import '../../shared/ui/persistent_line_chart.dart';
 import '../../shared/ui/soft_button.dart';
 import '../transactions/transactions_controller.dart';
 import '../transactions/transactions_providers.dart';
@@ -276,8 +277,8 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
     minV -= pad;
     maxV += pad;
     final showZero = minV <= 0 && maxV >= 0;
-    return LineChart(
-      LineChartData(
+    return PersistentLineChart(
+      data: LineChartData(
         minX: 0,
         maxX: (values.length - 1).toDouble(),
         minY: minV,
@@ -322,6 +323,23 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
                 );
               },
             ),
+          ),
+        ),
+        // 三十六期 F5：点选常显（松手仍显示净值与日期）
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipItems: (spots) => [
+              for (final s in spots)
+                LineTooltipItem(
+                  '${labels.isEmpty ? '' : labels[s.spotIndex.clamp(0, labels.length - 1)]} '
+                  '${formatFen((s.y * 100).round())}',
+                  const TextStyle(
+                    color: Colors.teal,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
           ),
         ),
         lineBarsData: [
