@@ -109,8 +109,14 @@ class CategoryCount {
 
 /// 账户条数。
 class AccountStat {
-  const AccountStat({required this.name, required this.count});
+  const AccountStat({
+    required this.id,
+    required this.name,
+    required this.count,
+  });
 
+  /// 账户 id（三十六期 F4：用于下钻到该账户的流水）。
+  final int id;
   final String name;
   final int count;
 }
@@ -153,7 +159,7 @@ class StatsService {
     final accountStat = <AccountStat>[];
     for (final a in accounts) {
       final c = accountCounts[a.id] ?? 0;
-      if (c > 0) accountStat.add(AccountStat(name: a.name, count: c));
+      if (c > 0) accountStat.add(AccountStat(id: a.id, name: a.name, count: c));
     }
     accountStat.sort((a, b) => b.count.compareTo(a.count));
 
