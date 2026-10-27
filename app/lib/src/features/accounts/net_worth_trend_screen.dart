@@ -9,12 +9,13 @@ import '../../shared/app_theme.dart';
 import '../../shared/net_worth_aggregator.dart';
 import '../../shared/time_range_selector.dart';
 import '../../shared/ui/empty_state.dart';
+import '../journals/journals_providers.dart';
+import '../transactions/transactions_controller.dart';
+import '../transactions/transactions_providers.dart';
 import '../../shared/ui/persistent_line_chart.dart';
 import '../../shared/ui/section_card.dart';
 import '../accounts/accounts_controller.dart';
 import '../accounts/accounts_providers.dart';
-import '../transactions/transactions_controller.dart';
-import '../transactions/transactions_providers.dart';
 
 /// 净值趋势页（T2）：可选 周/月/年/自定义 范围的真实净资产折线。
 ///
@@ -43,7 +44,13 @@ class _NetWorthTrendScreenState extends ConsumerState<NetWorthTrendScreen> {
   @override
   Widget build(BuildContext context) {
     final accountBriefs = ref.watch(accountsControllerProvider);
-    final txBriefs = ref.watch(transactionsControllerProvider);
+    // 三十七期 F2：历史净值需要全量历史 → 按需查库（autoDispose，离开即释放）。
+    final journalId =
+        ref.watch(journalsControllerProvider.notifier).currentJournalId;
+    final txBriefs = journalId == null
+        ? const <TransactionBrief>[]
+        : (ref.watch(fullHistoryTransactionsProvider(journalId)).valueOrNull ??
+            const <TransactionBrief>[]);
     final now = DateTime.now();
     final spanDays = _range.end.difference(_range.start).inDays;
     final monthly = _range.preset == RangePreset.year ||

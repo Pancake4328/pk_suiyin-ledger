@@ -11,9 +11,12 @@ import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/persistent_bar_chart.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
+import '../../data/database_provider.dart';
+import '../../shared/tx_query_service.dart';
 import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
-import '../transactions/transactions_providers.dart';
+import '../journals/journals_providers.dart';
+import '../transactions/transactions_controller.dart';
 import 'category_transactions_screen.dart';
 
 /// 三十六期 F6：一级分类点开后的「二级分类总览」。
@@ -40,10 +43,46 @@ class CategoryChildrenScreen extends ConsumerWidget {
   final DateTime start;
   final DateTime end;
 
+  /// 三十七期 F2：只查本页需要的区间（上期起点 ~ 本期终点），不再读全量内存 state。
+  Future<List<TransactionBrief>> _loadTxs(WidgetRef ref) {
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) return Future.value(const <TransactionBrief>[]);
+    final isWholeMonth = start.day == 1 &&
+        end.day == 1 &&
+        start.month + 1 == end.month &&
+        start.year == end.year;
+    final prevStart = isWholeMonth
+        ? DateTime(start.year, start.month - 1, 1)
+        : start.subtract(end.difference(start));
+    return TxQueryService.query(
+      ref.read(databaseProvider),
+      journalId: journalId,
+      start: prevStart,
+      end: end,
+      endInclusive: true,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    return FutureBuilder<List<TransactionBrief>>(
+      future: _loadTxs(ref),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Scaffold(
+            appBar: AppBar(title: Text(name)),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _body(context, ref, snapshot.data ?? const <TransactionBrief>[]);
+      },
+    );
+  }
+
+  Widget _body(
+      BuildContext context, WidgetRef ref, List<TransactionBrief> txs) {
     final nodes = ref.watch(categoriesControllerProvider);
-    final txs = ref.watch(transactionsControllerProvider);
 
     final parentOf = <int, int?>{};
     final names = <int, String>{};

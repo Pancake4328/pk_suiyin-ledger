@@ -16,6 +16,7 @@ import '../goals/goals_controller.dart';
 import '../goals/goals_providers.dart';
 import '../goals/goal_create_dialog.dart' show GoalCreateDialog;
 import '../../shared/report_cache.dart';
+import '../../shared/tx_query_service.dart';
 import '../import_export/alipay_import_panel.dart';
 import '../import_export/excel_import_panel.dart';
 import '../import_export/export_saver.dart';
@@ -139,19 +140,22 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     // 测试注入 initialMonth 时不跳，保证断言稳定。
     if (!_autoJumpedToRecent && widget.initialMonth == null) {
       _autoJumpedToRecent = true;
-      final txs = ref.read(transactionsControllerProvider);
-      if (txs.isNotEmpty) {
-        final nowM = DateTime.now();
-        final cur = DateTime(nowM.year, nowM.month);
-        final months = txs
-            .map((t) => DateTime(t.datetime.year, t.datetime.month))
-            .toSet()
-            .toList()
-          ..sort();
-        final recent = months.where((m) => !m.isAfter(cur)).toList();
-        if (recent.isNotEmpty && _month != recent.last) {
-          _month = recent.last;
-        }
+      // 三十七期 F2：只查"最近一条流水的时间"（SQL MAX 级），不再全量读流水判断月份。
+      if (journalId != null) {
+        final db = ref.read(databaseProvider);
+        Future(() async {
+          final latest = await TxQueryService.latestDatetime(
+            db,
+            journalId: journalId,
+          );
+          if (!mounted || latest == null) return;
+          final nowM = DateTime.now();
+          final cur = DateTime(nowM.year, nowM.month);
+          final target = DateTime(latest.year, latest.month);
+          if (!target.isAfter(cur) && _month != target) {
+            setState(() => _month = target);
+          }
+        });
       }
     }
 

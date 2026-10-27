@@ -614,8 +614,14 @@ class _Prefetch {
   final Set<int> categoryIds;
 
   /// 流水 / 账户 / 分类各查询一次。
+  ///
+  /// 三十七期 F2：流水查询**只取带周期规则的**（`recurrence IS NOT NULL`：
+  /// 规则源本身 + 已生成的实例）。生成幂等去重只需要这两类行，
+  /// 手工录入的普通流水不可能与"规则生成实例"键冲突（实例一定带 recurrence）。
   static Future<_Prefetch> load(AppDatabase db) async {
-    final rows = await db.select(db.transactions).get();
+    final rows = await (db.select(db.transactions)
+          ..where((t) => t.recurrence.isNotNull()))
+        .get();
     final byId = <int, Transaction>{};
     final childrenBySid = <int, List<Transaction>>{};
     final existingKeys = <String>{};

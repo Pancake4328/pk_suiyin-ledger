@@ -19,6 +19,7 @@ import '../transactions/transactions_providers.dart';
 import 'account_detail_screen.dart';
 import 'account_form_screen.dart';
 import 'accounts_controller.dart';
+import '../journals/journals_providers.dart';
 import 'accounts_providers.dart';
 
 /// 资产页（P4）：净资产卡（含总资产/总负债）→ 净值趋势/资产构成 就地切换图表 → 按类型分组账户卡片。
@@ -241,7 +242,13 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
   /// 显示的净值。
   Widget _netWorthChart(BuildContext context) {
     final accountBriefs = ref.watch(accountsControllerProvider);
-    final txBriefs = ref.watch(transactionsControllerProvider);
+    // 三十七期 F2：净值历史需要全量历史 → 按需查库（autoDispose）。
+    final journalId =
+        ref.watch(journalsControllerProvider.notifier).currentJournalId;
+    final txBriefs = journalId == null
+        ? const <TransactionBrief>[]
+        : (ref.watch(fullHistoryTransactionsProvider(journalId)).valueOrNull ??
+            const <TransactionBrief>[]);
     final now = DateTime.now();
     final spanDays = _range.end.difference(_range.start).inDays;
     final monthly = _range.preset == RangePreset.year ||
