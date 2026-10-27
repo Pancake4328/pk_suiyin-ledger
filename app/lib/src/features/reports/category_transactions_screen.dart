@@ -9,15 +9,17 @@ import '../../shared/day_group_header.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/tx_list_tile.dart';
+import '../../data/database_provider.dart';
+import '../../shared/tx_query_service.dart';
 import '../accounts/accounts_providers.dart';
 import '../categories/categories_providers.dart';
+import '../journals/journals_providers.dart';
 import '../transactions/tx_detail_screen.dart';
 import '../transactions/transactions_controller.dart';
-import '../transactions/transactions_providers.dart';
 
 /// 分类流水二级页（十一期 R4）：某一级分类（含其子分类）在洞察页时间区间内的流水，
 /// 按天分组展示（与账单页/账户页同款式），顶部显示区间与合计。
-class CategoryTransactionsScreen extends ConsumerWidget {
+class CategoryTransactionsScreen extends ConsumerStatefulWidget {
   const CategoryTransactionsScreen({
     super.key,
     required this.title,
@@ -34,8 +36,45 @@ class CategoryTransactionsScreen extends ConsumerWidget {
   final String type;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final all = ref.watch(transactionsControllerProvider);
+  ConsumerState<CategoryTransactionsScreen> createState() =>
+      _CategoryTransactionsScreenState();
+}
+
+class _CategoryTransactionsScreenState
+    extends ConsumerState<CategoryTransactionsScreen> {
+  late Future<List<TransactionBrief>> _future;
+
+  /// 三十七期 F2：改为**按需查库**（不再依赖全量内存 state，首屏只加载最近 N 条）。
+  Future<List<TransactionBrief>> _load() {
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) return Future.value(const []);
+    return TxQueryService.query(
+      ref.read(databaseProvider),
+      journalId: journalId,
+      start: widget.start,
+      end: widget.end,
+      // 旧实现为"含 end 端点"，这里保持一致
+      endInclusive: true,
+      categoryIds: widget.categoryIds,
+      type: widget.type,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<void> _reload() async {
+    final next = _load();
+    setState(() => _future = next);
+    await next;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final categoryNames = <int, String>{
       for (final node in ref.watch(categoriesControllerProvider))
         node.category.id: node.category.name,
@@ -45,29 +84,43 @@ class CategoryTransactionsScreen extends ConsumerWidget {
     final accountNames = <int, String>{
       for (final a in ref.watch(accountsControllerProvider)) a.id: a.name,
     };
-    final txs = all
-        .where((t) =>
-            t.type == type &&
-            t.categoryId != null &&
-            categoryIds.contains(t.categoryId) &&
-            !t.datetime.isBefore(start) &&
-            !t.datetime.isAfter(end))
-        .toList()
-      ..sort((a, b) {
-        final byTime = b.datetime.compareTo(a.datetime);
-        return byTime != 0 ? byTime : b.id.compareTo(a.id);
-      });
+    return FutureBuilder<List<TransactionBrief>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final txs = snapshot.data ?? const <TransactionBrief>[];
+        final total = txs.fold<int>(0, (s, t) => s + t.amount);
+        final byDay = <String, List<TransactionBrief>>{};
+        for (final t in txs) {
+          byDay
+              .putIfAbsent(DateFormat('yyyy-MM-dd').format(t.datetime), () => [])
+              .add(t);
+        }
+        return _buildBody(
+          context,
+          txs: txs,
+          total: total,
+          byDay: byDay,
+          categoryNames: categoryNames,
+          categoryPathNames: categoryPathNames,
+          accountNames: accountNames,
+          loading: snapshot.connectionState == ConnectionState.waiting,
+        );
+      },
+    );
+  }
 
-    final total = txs.fold<int>(0, (s, t) => s + t.amount);
-    final byDay = <String, List<TransactionBrief>>{};
-    for (final t in txs) {
-      byDay
-          .putIfAbsent(DateFormat('yyyy-MM-dd').format(t.datetime), () => [])
-          .add(t);
-    }
-
+  Widget _buildBody(
+    BuildContext context, {
+    required List<TransactionBrief> txs,
+    required int total,
+    required Map<String, List<TransactionBrief>> byDay,
+    required Map<int, String> categoryNames,
+    required Map<int, String> categoryPathNames,
+    required Map<int, String> accountNames,
+    required bool loading,
+  }) {
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(widget.title)),
       body: Column(
         children: [
           Padding(
@@ -80,13 +133,13 @@ class CategoryTransactionsScreen extends ConsumerWidget {
             child: Row(
               children: [
                 Text(
-                  '${DateFormat('yyyy-MM-dd').format(start)} ~ '
-                  '${DateFormat('yyyy-MM-dd').format(end)}',
+                  '${DateFormat('yyyy-MM-dd').format(widget.start)} ~ '
+                  '${DateFormat('yyyy-MM-dd').format(widget.end)}',
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 const Spacer(),
                 Text(
-                  '${type == 'expense' ? '支出' : '收入'}合计 ${formatFen(total)}',
+                  '${widget.type == 'expense' ? '支出' : '收入'}合计 ${formatFen(total)}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
@@ -94,7 +147,9 @@ class CategoryTransactionsScreen extends ConsumerWidget {
           ),
           const Divider(height: 1),
           Expanded(
-            child: txs.isEmpty
+            child: loading && txs.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : txs.isEmpty
                 ? const Center(
                     child: EmptyState(
                       icon: Icons.receipt_long_outlined,
@@ -138,11 +193,15 @@ class CategoryTransactionsScreen extends ConsumerWidget {
                                   ].where((s) => s.isNotEmpty).join(' '),
                                   amountColor: AppTokens.textPrimary,
                                 ),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => TxDetailScreen(brief: t),
-                                  ),
-                                ),
+                                onTap: () async {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => TxDetailScreen(brief: t),
+                                    ),
+                                  );
+                                  // 详情页可能改了金额/分类 → 回来自查一遍
+                                  await _reload();
+                                },
                               ),
                           ],
                         ),

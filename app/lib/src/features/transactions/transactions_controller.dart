@@ -62,6 +62,46 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
   List<TransactionBrief> build() => const [];
 
   /// 当前账本流水按 datetime 倒序（搜索 M2.6 实现）；limit/offset 可选分页，不传即全量。
+  /// 三十七期 F2：**首屏按需加载**。
+  ///
+  /// 只加载「最近 [limit] 条」∪「当月全部」（大账本下 30k 行不再一次性进内存）。
+  /// 其它范围由各页面按需查库（见 [TxQueryService]）。
+  Future<void> loadInitial({int limit = 300, DateTime? now}) async {
+    final journalId = _currentJournalId;
+    if (journalId == null) {
+      state = const [];
+      return;
+    }
+    final at = now ?? DateTime.now();
+    final monthStart = DateTime(at.year, at.month);
+    final recent = await (_db.select(_db.transactions)
+          ..where((t) => t.journalId.equals(journalId))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.datetime),
+            (t) => OrderingTerm.desc(t.id),
+          ])
+          ..limit(limit))
+        .get();
+    final thisMonth = await (_db.select(_db.transactions)
+          ..where((t) => t.journalId.equals(journalId))
+          ..where((t) => t.datetime.isBiggerOrEqualValue(monthStart))
+          ..orderBy([
+            (t) => OrderingTerm.desc(t.datetime),
+            (t) => OrderingTerm.desc(t.id),
+          ]))
+        .get();
+    final byId = <int, Transaction>{};
+    for (final row in [...recent, ...thisMonth]) {
+      byId[row.id] = row;
+    }
+    final merged = byId.values.toList()
+      ..sort((a, b) {
+        final byTime = b.datetime.compareTo(a.datetime);
+        return byTime != 0 ? byTime : b.id.compareTo(a.id);
+      });
+    state = merged.map(TransactionBrief.fromTransaction).toList();
+  }
+
   Future<void> load({int? limit, int? offset}) async {
     final journalId = _currentJournalId;
     if (journalId == null) {

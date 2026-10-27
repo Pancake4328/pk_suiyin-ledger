@@ -9,6 +9,7 @@ import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
+import '../../shared/tx_query_service.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/icons/icon_picker.dart';
 import '../../shared/ui/app_scaffold.dart';
@@ -342,6 +343,36 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   int? _filterTagId;
   Set<int> _filterTxIds = const {};
 
+  /// 三十七期 F2：当前月流水改为**按需查库**（首屏只加载最近 N 条，不再全量驻留内存）。
+  List<TransactionBrief> _monthTx = const [];
+  bool _monthLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadMonth());
+  }
+
+  Future<void> _loadMonth() async {
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) {
+      if (mounted) setState(() => _monthTx = const []);
+      return;
+    }
+    if (mounted) setState(() => _monthLoading = true);
+    final rows = await TxQueryService.byMonth(
+      ref.read(databaseProvider),
+      journalId: journalId,
+      month: _month,
+    );
+    if (!mounted) return;
+    setState(() {
+      _monthTx = rows;
+      _monthLoading = false;
+    });
+  }
+
   Future<void> _pickMonth() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
@@ -354,6 +385,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     );
     if (picked != null && mounted) {
       setState(() => _month = DateTime(picked.year, picked.month));
+      await _loadMonth();
     }
   }
 
@@ -432,6 +464,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   /// 下拉刷新：重新载入当前账本流水及关联数据（与账本切换同款）。
   Future<void> _refresh() async {
     await ref.read(transactionsControllerProvider.notifier).load();
+    await _loadMonth();
     await ref.read(accountsControllerProvider.notifier).load();
     await ref.read(budgetsControllerProvider.notifier).load();
     await ref.read(goalsControllerProvider.notifier).load();
@@ -442,7 +475,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   Widget build(BuildContext context) {
     final journals = ref.watch(journalsControllerProvider);
     final journalCtrl = ref.read(journalsControllerProvider.notifier);
-    final transactions = ref.watch(transactionsControllerProvider);
+    // 三十七期 F2：本月流水来自按需查询（_monthTx），不再过滤全量 state
     final categoryNodes = ref.watch(categoriesControllerProvider);
 
     final journalName = journals.isEmpty
@@ -462,10 +495,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         node.category.id: node.category.icon,
     };
 
-    final monthTx = transactions
-        .where((t) =>
-            t.datetime.year == _month.year && t.datetime.month == _month.month)
-        .toList();
+    final monthTx = _monthTx;
     final visibleTx = _filterTagId == null
         ? monthTx
         : monthTx.where((t) => _filterTxIds.contains(t.id)).toList();
@@ -708,7 +738,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
             SliverToBoxAdapter(
               child: LedgerBudgetCard(reference: DateTime(_month.year, _month.month, 1)),
             ),
-            if (visibleTx.isEmpty)
+            if (_monthLoading && visibleTx.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (visibleTx.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: EmptyState(

@@ -2,24 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../data/database_provider.dart';
 import '../../features/accounts/accounts_providers.dart';
 import '../../features/categories/categories_providers.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
+import '../../shared/tx_query_service.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/tx_list_tile.dart';
+import '../journals/journals_providers.dart';
 import 'transactions_controller.dart';
-import 'transactions_providers.dart';
 import 'tx_detail_screen.dart';
 
 /// 三十六期 F4：通用「按条件筛选的流水列表」页。
 ///
 /// 统计信息页的「逐月条数 / 分类条数 / 账户条数」点击后都进入本页，
 /// 保证"点开的明细条数 == 汇总里的条数"（同一份内存流水过滤，口径同源）。
-class TxFilterListScreen extends ConsumerWidget {
+class TxFilterListScreen extends ConsumerStatefulWidget {
   const TxFilterListScreen({
     super.key,
     required this.title,
@@ -54,31 +56,62 @@ class TxFilterListScreen extends ConsumerWidget {
   final bool onlyUncategorized;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final all = ref.watch(transactionsControllerProvider);
+  ConsumerState<TxFilterListScreen> createState() =>
+      _TxFilterListScreenState();
+}
+
+class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
+  late Future<List<TransactionBrief>> _future;
+
+  /// 三十七期 F2：按需查库（不再对全量内存 state 过滤）。
+  Future<List<TransactionBrief>> _load() {
+    final journalId =
+        ref.read(journalsControllerProvider.notifier).currentJournalId;
+    if (journalId == null) return Future.value(const []);
+    return TxQueryService.query(
+      ref.read(databaseProvider),
+      journalId: journalId,
+      start: widget.start,
+      end: widget.end,
+      categoryIds: widget.categoryIds,
+      accountId: widget.accountId,
+      type: widget.type,
+      onlyUncategorized: widget.onlyUncategorized,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final categoryPathNames =
         buildCategoryPathNames(ref.watch(categoriesControllerProvider));
     final accountNames = <int, String>{
       for (final a in ref.watch(accountsControllerProvider)) a.id: a.name,
     };
+    return FutureBuilder<List<TransactionBrief>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final rows = snapshot.data ?? const <TransactionBrief>[];
+        return _buildBody(context, rows,
+            categoryPathNames: categoryPathNames,
+            accountNames: accountNames,
+            loading: snapshot.connectionState == ConnectionState.waiting);
+      },
+    );
+  }
 
-    final rows = all.where((t) {
-      if (type != null && t.type != type) return false;
-      if (onlyUncategorized) {
-        if (t.categoryId != null) return false;
-      } else if (categoryIds != null &&
-          (t.categoryId == null || !categoryIds!.contains(t.categoryId))) {
-        return false;
-      }
-      if (accountId != null && t.accountId != accountId) return false;
-      if (start != null && t.datetime.isBefore(start!)) return false;
-      if (end != null && !t.datetime.isBefore(end!)) return false;
-      return true;
-    }).toList()
-      ..sort((a, b) {
-        final byTime = b.datetime.compareTo(a.datetime);
-        return byTime != 0 ? byTime : b.id.compareTo(a.id);
-      });
+  Widget _buildBody(
+    BuildContext context,
+    List<TransactionBrief> rows, {
+    required Map<int, String> categoryPathNames,
+    required Map<int, String> accountNames,
+    required bool loading,
+  }) {
 
     final expense = rows
         .where((t) => t.type == 'expense')
@@ -95,7 +128,7 @@ class TxFilterListScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(widget.title)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppTokens.gapPage,
@@ -116,9 +149,9 @@ class TxFilterListScreen extends ConsumerWidget {
               children: [
                 Text('共 ${rows.length} 笔',
                     style: Theme.of(context).textTheme.titleSmall),
-                if (description != null) ...[
+                if (widget.description != null) ...[
                   const SizedBox(height: 2),
-                  Text(description!,
+                  Text(widget.description!,
                       style: Theme.of(context).textTheme.bodySmall),
                 ],
                 if (rows.isNotEmpty) ...[
@@ -134,7 +167,12 @@ class TxFilterListScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-          if (rows.isEmpty)
+          if (loading && rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (rows.isEmpty)
             const SectionCard(
               child: EmptyState(
                 icon: Icons.receipt_long_outlined,
