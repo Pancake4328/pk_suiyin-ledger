@@ -8,7 +8,7 @@ import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/section_card.dart';
-import 'category_transactions_screen.dart';
+import 'category_children_screen.dart';
 
 /// 洞察页「一级分类统计」卡片（十一期 R4；UI v3 改进度条行）：
 /// 列出各一级分类（含其子分类）在区间内的支出/收入合计 + 占比条，
@@ -102,12 +102,14 @@ class _CategoryStatsCardState extends ConsumerState<CategoryStatsCard> {
                           ratio: total == 0 ? 0 : e.amount / total,
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) => CategoryTransactionsScreen(
-                                title: e.name,
-                                categoryIds: e.categoryIds,
+                              // 三十六期 F6：一级分类点开 → 二级分类总览（环比卡 + 环比图）
+                              builder: (_) => CategoryChildrenScreen(
+                                topCategoryId: e.topCategoryId,
+                                name: e.name,
+                                icon: e.icon,
+                                type: _type,
                                 start: widget.start,
                                 end: widget.end,
-                                type: _type,
                               ),
                             ),
                           ),
