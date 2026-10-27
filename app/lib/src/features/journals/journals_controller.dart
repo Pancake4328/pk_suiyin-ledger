@@ -63,7 +63,15 @@ class JournalsController extends Notifier<List<JournalBrief>> {
 
   int? get currentJournalId => _currentJournalId;
 
-  void setCurrentJournal(int id) => _currentJournalId = id;
+  /// 切换当前账本。
+  ///
+  /// 三十六期 F3：除更新字段外**主动换一次 state 的 identity**，
+  /// 让 `ref.listen`/`ref.watch` 的页面能感知"账本变了"并刷新
+  /// （预算、账户、流水等数据在各入口已显式 reload；这里补齐"已打开页面"的感知）。
+  void setCurrentJournal(int id) {
+    _currentJournalId = id;
+    state = [...state];
+  }
 
   Future<void> load() async {
     final userId = _currentUserId;
