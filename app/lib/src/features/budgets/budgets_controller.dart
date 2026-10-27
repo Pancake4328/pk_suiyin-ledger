@@ -806,6 +806,39 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     );
   }
 
+  /// 同周期内已被**其它分类预算**占用的分类 id 集合（三十六期 F1）。
+  ///
+  /// 口径：同一账本 + 同一周期（日/周/月/季/年 各自独立），排除正在编辑的那条预算；
+  /// 整体预算（无分类）不占用任何分类。
+  static Set<int> occupiedCategoryIds(
+    List<BudgetBrief> budgets, {
+    required BudgetPeriod period,
+    int? excludeBudgetId,
+  }) {
+    final result = <int>{};
+    for (final b in budgets) {
+      if (b.period != period) continue;
+      if (excludeBudgetId != null && b.id == excludeBudgetId) continue;
+      result.addAll(b.categoryIds);
+    }
+    return result;
+  }
+
+  /// 某分类被哪条预算占用（用于提示"已被『XX』预算占用"）；未占用返回 null。
+  static BudgetBrief? occupantOf(
+    List<BudgetBrief> budgets, {
+    required BudgetPeriod period,
+    required int categoryId,
+    int? excludeBudgetId,
+  }) {
+    for (final b in budgets) {
+      if (b.period != period) continue;
+      if (excludeBudgetId != null && b.id == excludeBudgetId) continue;
+      if (b.categoryIds.contains(categoryId)) return b;
+    }
+    return null;
+  }
+
   /// 主页「本月预算」的展示范围（三十五期 F4 / D6=A）：
   /// 只显示**进行中**的 日 / 周 / 月 预算；季/年预算放洞察页看。
   static bool showsOnHome(BudgetBrief budget, {DateTime? now}) =>

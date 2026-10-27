@@ -104,6 +104,18 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
     super.dispose();
   }
 
+  /// 保存/校验使用的周期：一次性预算固定按"月"参与唯一性口径。
+  BudgetPeriod get _effectivePeriod =>
+      _recurring ? _period : BudgetPeriod.month;
+
+  /// 同周期已被其它分类预算占用的分类（灰显不可选；编辑时排除自身）。
+  Set<int> _occupiedCats(List<BudgetBrief> budgets) =>
+      BudgetsController.occupiedCategoryIds(
+        budgets,
+        period: _effectivePeriod,
+        excludeBudgetId: widget.budget?.id,
+      );
+
   /// 该账本支出分类（平铺去父级两层级——只取叶子/全部平铺由 UI 多选）。
   List<Category> get _expenseCats {
     final nodes = ref.watch(categoriesControllerProvider);
@@ -206,6 +218,19 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
       showAppToast(context, '请至少选择一个分类');
       return;
     }
+    if (_byCategory) {
+      final occupied = _occupiedCats(ref.read(budgetsControllerProvider));
+      final conflicts = _selectedCats.where(occupied.contains).toList();
+      if (conflicts.isNotEmpty) {
+        final name = ref
+            .read(budgetsControllerProvider)
+            .where((b) => b.categoryIds.any(conflicts.contains))
+            .first
+            .categoryName;
+        showAppToast(context, '所选分类已被「$name」预算占用，请先取消');
+        return;
+      }
+    }
     if (!_recurring) {
       if (_customStart == null || _customEnd == null) {
         showAppToast(context, '一次性预算请选择开始与结束日期');
@@ -274,6 +299,7 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
     final cats = _expenseCats;
     final pathNames =
         buildCategoryPathNames(ref.watch(categoriesControllerProvider));
+    final occupied = _occupiedCats(ref.watch(budgetsControllerProvider));
     final preview = _preview;
     return Scaffold(
       appBar: AppBar(title: Text(widget.budget == null ? '新增预算' : '编辑预算')),
@@ -296,25 +322,42 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
             if (_byCategory) ...[
               Text('选择分类（可多选，多分类共享此预算额度）',
                   style: Theme.of(context).textTheme.bodySmall),
+              if (occupied.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '灰色分类已被同周期的其它预算占用，不能重复添加'
+                  '（${occupied.length} 个）',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppTokens.textTertiary,
+                      ),
+                ),
+              ],
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
                   for (final cat in cats)
-                    TagPill(
-                      label: pathNames[cat.id] ?? cat.name,
-                      leading: StoredIcon(cat.icon,
-                          size: 14, fallback: AppIcons.fallbackCategory),
-                      selected: _selectedCats.contains(cat.id),
-                      onTap: () => setState(() {
-                        if (_selectedCats.contains(cat.id)) {
-                          _selectedCats.remove(cat.id);
-                        } else {
-                          _selectedCats.add(cat.id);
-                        }
-                      }),
-                    ),
+                    Builder(builder: (context) {
+                      final isOccupied = occupied.contains(cat.id) &&
+                          !_selectedCats.contains(cat.id);
+                      return TagPill(
+                        label: pathNames[cat.id] ?? cat.name,
+                        leading: StoredIcon(cat.icon,
+                            size: 14, fallback: AppIcons.fallbackCategory),
+                        selected: _selectedCats.contains(cat.id),
+                        enabled: !isOccupied,
+                        onTap: isOccupied
+                            ? null
+                            : () => setState(() {
+                                  if (_selectedCats.contains(cat.id)) {
+                                    _selectedCats.remove(cat.id);
+                                  } else {
+                                    _selectedCats.add(cat.id);
+                                  }
+                                }),
+                      );
+                    }),
                 ],
               ),
               const SizedBox(height: 8),
