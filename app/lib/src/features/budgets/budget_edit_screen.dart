@@ -7,6 +7,7 @@ import '../../data/database.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
 import '../../shared/icons/app_icons.dart';
+import '../../shared/ui/picker_row.dart';
 import '../../shared/ui/soft_button.dart';
 import '../../shared/ui/tag_pill.dart';
 import '../categories/categories_providers.dart';
@@ -453,54 +454,63 @@ class _BudgetEditScreenState extends ConsumerState<BudgetEditScreen> {
     ];
   }
 
-  Widget _dayPicker(String label) {
-    return Row(
-      children: [
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(width: 10),
-        Expanded(
-          child: DropdownButtonFormField<int>(
-            initialValue: _dayOfMonth,
-            isExpanded: true,
-            decoration: const InputDecoration(isDense: true),
-            items: [
-              for (final d in _monthDays)
-                DropdownMenuItem(
-                  value: d,
-                  child: Text(d == 31 ? '31（含月末）' : '$d'),
-                ),
-            ],
-            onChanged: (v) => setState(() {
-              _dayOfMonth = v ?? 1;
-              _ruleTouched = true;
-            }),
+  Future<void> _pickDayOfMonth() async {
+    final picked = await showSoftPickerSheet<int>(
+      context: context,
+      title: '每月第几天开始',
+      current: _dayOfMonth,
+      options: [
+        for (final d in _monthDays)
+          SoftPickerOption(
+            value: d,
+            label: d == 31 ? '31（每月最后一天）' : '$d 号',
+            subtitle: d == 31 ? '2 月取 28/29，4 月取 30' : null,
           ),
-        ),
       ],
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _dayOfMonth = picked;
+        _ruleTouched = true;
+      });
+    }
+  }
+
+  Widget _dayPicker(String label) {
+    return PickerRow(
+      label: label,
+      icon: Icons.event_repeat,
+      boxed: true,
+      value: _dayOfMonth == 31 ? '31（月末）' : '$_dayOfMonth 号',
+      onTap: _pickDayOfMonth,
     );
   }
 
-  Widget _monthPicker() {
-    return Row(
-      children: [
-        Text('起始月', style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(width: 10),
-        Expanded(
-          child: DropdownButtonFormField<int>(
-            initialValue: _startMonth,
-            isExpanded: true,
-            decoration: const InputDecoration(isDense: true),
-            items: [
-              for (var m = 1; m <= 12; m++)
-                DropdownMenuItem(value: m, child: Text('$m 月')),
-            ],
-            onChanged: (v) => setState(() {
-              _startMonth = v ?? 1;
-              _ruleTouched = true;
-            }),
-          ),
-        ),
+  Future<void> _pickStartMonth() async {
+    final picked = await showSoftPickerSheet<int>(
+      context: context,
+      title: '起始月',
+      current: _startMonth,
+      options: [
+        for (var m = 1; m <= 12; m++)
+          SoftPickerOption(value: m, label: '$m 月'),
       ],
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _startMonth = picked;
+        _ruleTouched = true;
+      });
+    }
+  }
+
+  Widget _monthPicker() {
+    return PickerRow(
+      label: '起始月',
+      icon: Icons.calendar_month_outlined,
+      boxed: true,
+      value: '$_startMonth 月',
+      onTap: _pickStartMonth,
     );
   }
 
