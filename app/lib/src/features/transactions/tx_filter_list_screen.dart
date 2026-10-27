@@ -9,7 +9,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
-import '../../shared/tx_query_service.dart';
+import '../../shared/tx_pager.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/tx_list_tile.dart';
@@ -61,14 +61,21 @@ class TxFilterListScreen extends ConsumerStatefulWidget {
 }
 
 class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
-  late Future<List<TransactionBrief>> _future;
+  TxPager? _pager;
+  final ScrollController _scroll = ScrollController();
 
-  /// 三十七期 F2：按需查库（不再对全量内存 state 过滤）。
-  Future<List<TransactionBrief>> _load() {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initPager());
+    _scroll.addListener(_onScroll);
+  }
+
+  void _initPager() {
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
-    if (journalId == null) return Future.value(const []);
-    return TxQueryService.query(
+    if (journalId == null) return;
+    final pager = pagerForQuery(
       ref.read(databaseProvider),
       journalId: journalId,
       start: widget.start,
@@ -78,12 +85,28 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
       type: widget.type,
       onlyUncategorized: widget.onlyUncategorized,
     );
+    setState(() => _pager = pager);
+    pager.reset().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _onScroll() {
+    final pager = _pager;
+    if (pager == null || pager.loading || !pager.hasMore) return;
+    if (!_scroll.hasClients) return;
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 240) {
+      pager.loadMore().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
-  void initState() {
-    super.initState();
-    _future = _load();
+  void dispose() {
+    _scroll.dispose();
+    _pager?.dispose();
+    super.dispose();
   }
 
   @override
@@ -93,15 +116,15 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
     final accountNames = <int, String>{
       for (final a in ref.watch(accountsControllerProvider)) a.id: a.name,
     };
-    return FutureBuilder<List<TransactionBrief>>(
-      future: _future,
-      builder: (context, snapshot) {
-        final rows = snapshot.data ?? const <TransactionBrief>[];
-        return _buildBody(context, rows,
-            categoryPathNames: categoryPathNames,
-            accountNames: accountNames,
-            loading: snapshot.connectionState == ConnectionState.waiting);
-      },
+    final pager = _pager;
+    return _buildBody(
+      context,
+      pager?.rows ?? const <TransactionBrief>[],
+      categoryPathNames: categoryPathNames,
+      accountNames: accountNames,
+      loading: pager == null || (pager.loading && pager.rows.isEmpty),
+      loadingMore: pager?.loading == true && (pager?.rows.isNotEmpty ?? false),
+      hasMore: pager?.hasMore ?? false,
     );
   }
 
@@ -111,6 +134,8 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
     required Map<int, String> categoryPathNames,
     required Map<int, String> accountNames,
     required bool loading,
+    required bool loadingMore,
+    required bool hasMore,
   }) {
 
     final expense = rows
@@ -130,6 +155,7 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(
+        controller: _scroll,
         padding: const EdgeInsets.fromLTRB(
           AppTokens.gapPage,
           12,
@@ -180,7 +206,7 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
                 message: '换个条件或稍后再看',
               ),
             )
-          else
+          else ...[
             for (final day in byDay.keys) ...[
               DayGroupHeader(
                 day: day,
@@ -214,6 +240,27 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
                 ],
               ),
             ],
+          ],
+          if (loadingMore)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else if (!hasMore && rows.length >= 40)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Center(
+                child: Text('已加载全部 ${rows.length} 笔',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppTokens.textTertiary)),
+              ),
+            ),
         ],
       ),
     );

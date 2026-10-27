@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show ComparableExpr, OrderingTerm;
+import 'package:drift/drift.dart' show ComparableExpr, OrderingTerm, BooleanExpressionOperators;
 
 import '../data/database.dart';
 import '../features/transactions/transactions_controller.dart'
@@ -28,6 +28,9 @@ class TxQueryService {
     bool onlyUncategorized = false,
     /// 结束时间是否**含端点**（默认半开区间 `[start, end)`）。
     bool endInclusive = false,
+    /// keyset 游标：只取**严格早于** `(cursorDatetime, cursorId)` 的行（用于"加载更多"）。
+    DateTime? cursorDatetime,
+    int? cursorId,
     int? limit,
   }) async {
     final q = db.select(db.transactions)
@@ -48,6 +51,12 @@ class TxQueryService {
     }
     if (onlyUncategorized) {
       q.where((t) => t.categoryId.isNull());
+    }
+    if (cursorDatetime != null) {
+      final cid = cursorId ?? 0;
+      q.where((t) =>
+          t.datetime.isSmallerThanValue(cursorDatetime) |
+          (t.datetime.equals(cursorDatetime) & t.id.isSmallerThanValue(cid)));
     }
     q.orderBy([
       (t) => OrderingTerm.desc(t.datetime),
