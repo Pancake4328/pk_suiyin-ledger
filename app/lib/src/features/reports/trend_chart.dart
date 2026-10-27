@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/report_cache.dart';
+import '../../shared/ui/persistent_line_chart.dart';
 import '../../shared/trend_aggregator.dart';
 import '../../shared/ui/section_card.dart';
 
@@ -175,8 +176,8 @@ class _TrendChartState extends ConsumerState<TrendChart> {
     final maxXLabels = _granularity == TrendGranularity.month ? 7 : 5;
     final xInterval =
         (points.length / maxXLabels).ceil().clamp(1, points.length);
-    return LineChart(
-      LineChartData(
+    return PersistentLineChart(
+      data: LineChartData(
         minX: 0,
         maxX: (points.length - 1).toDouble(),
         minY: 0,
@@ -229,6 +230,24 @@ class _TrendChartState extends ConsumerState<TrendChart> {
                 );
               },
             ),
+          ),
+        ),
+        // 三十六期 F5：点选常显（松手仍显示），文案带日期与两条线数值。
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipItems: (spots) => [
+              for (final s in spots)
+                LineTooltipItem(
+                  '${_xLabel(points[s.spotIndex].bucket)} '
+                  '${s.barIndex == 0 ? '支出' : '收入'} '
+                  '${formatFen((s.y * 100).round())}',
+                  TextStyle(
+                    color: s.barIndex == 0 ? Colors.blue : Colors.green,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
           ),
         ),
         lineBarsData: [
