@@ -348,6 +348,12 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   bool _monthLoading = false;
   bool _hasMore = false;
   bool _loadingMore = false;
+
+  /// 三十八期 F3：加载失败要**显式提示**（此前静默保留旧数据 → "月份变了数据还是原来的"）。
+  String? _loadError;
+
+  /// 竞态 token：快速切月只接受最新一次请求的响应。
+  int _loadSeq = 0;
   final ScrollController _scroll = ScrollController();
 
   @override
@@ -370,26 +376,54 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     }
   }
 
-  Future<void> _loadMonth() async {
+  Future<void> _loadMonth({bool clear = false}) async {
+    final seq = ++_loadSeq;
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     if (journalId == null) {
-      if (mounted) setState(() => _monthTx = const []);
+      if (mounted) {
+        setState(() {
+          _monthTx = const [];
+          _loadError = null;
+          _monthLoading = false;
+        });
+      }
       return;
     }
-    if (mounted) setState(() => _monthLoading = true);
-    final rows = await TxQueryService.byMonth(
-      ref.read(databaseProvider),
-      journalId: journalId,
-      month: _month,
-      limit: _pageSize,
-    );
-    if (!mounted) return;
-    setState(() {
-      _monthTx = rows;
-      _hasMore = rows.length >= _pageSize;
-      _monthLoading = false;
-    });
+    if (mounted) {
+      setState(() {
+        _monthLoading = true;
+        _loadError = null;
+        if (clear) {
+          _monthTx = const [];
+          _hasMore = false;
+        }
+      });
+    }
+    try {
+      final rows = await TxQueryService.byMonth(
+        ref.read(databaseProvider),
+        journalId: journalId,
+        month: _month,
+        limit: _pageSize,
+      );
+      // 三十八期 F3：过期响应直接丢弃（用户可能已切到别的月份）
+      if (!mounted || seq != _loadSeq) return;
+      setState(() {
+        _monthTx = rows;
+        _hasMore = rows.length >= _pageSize;
+        _monthLoading = false;
+      });
+    } catch (e) {
+      if (!mounted || seq != _loadSeq) return;
+      setState(() {
+        _monthTx = const [];
+        _hasMore = false;
+        _monthLoading = false;
+        _loadError = '本月流水加载失败，请重试';
+      });
+      debugPrint('LedgerScreen 本月流水加载失败: $e');
+    }
   }
 
   Future<void> _loadMoreMonth() async {
@@ -397,27 +431,42 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     if (journalId == null) return;
+    final seq = _loadSeq;
     setState(() => _loadingMore = true);
     final last = _monthTx.last;
-    final rows = await TxQueryService.query(
-      ref.read(databaseProvider),
-      journalId: journalId,
-      start: DateTime(_month.year, _month.month),
-      end: DateTime(_month.year, _month.month + 1),
-      cursorDatetime: last.datetime,
-      cursorId: last.id,
-      limit: _pageSize,
-    );
-    if (!mounted) return;
-    final existing = {for (final r in _monthTx) r.id};
-    setState(() {
-      _monthTx = [
-        ..._monthTx,
-        ...rows.where((r) => !existing.contains(r.id)),
-      ];
-      _hasMore = rows.length >= _pageSize;
-      _loadingMore = false;
-    });
+    try {
+      final rows = await TxQueryService.query(
+        ref.read(databaseProvider),
+        journalId: journalId,
+        start: DateTime(_month.year, _month.month),
+        end: DateTime(_month.year, _month.month + 1),
+        cursorDatetime: last.datetime,
+        cursorId: last.id,
+        limit: _pageSize,
+      );
+      if (!mounted || seq != _loadSeq) return;
+      final existing = {for (final r in _monthTx) r.id};
+      setState(() {
+        _monthTx = [
+          ..._monthTx,
+          ...rows.where((r) => !existing.contains(r.id)),
+        ];
+        _hasMore = rows.length >= _pageSize;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      showAppToast(context, '加载更多失败，请重试');
+      debugPrint('LedgerScreen 加载更多失败: $e');
+    }
+  }
+
+  /// 三十八期 F3：月份左右箭头此前只改 `_month` 不重查 → 数据仍是旧月。
+  void _shiftMonth(int delta) {
+    final next = DateTime(_month.year, _month.month + delta);
+    setState(() => _month = next);
+    _loadMonth(clear: true);
   }
 
   static const int _pageSize = 200;
@@ -434,7 +483,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     );
     if (picked != null && mounted) {
       setState(() => _month = DateTime(picked.year, picked.month));
-      await _loadMonth();
+      await _loadMonth(clear: true);
     }
   }
 
@@ -513,7 +562,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   /// 下拉刷新：重新载入当前账本流水及关联数据（与账本切换同款）。
   Future<void> _refresh() async {
     await ref.read(transactionsControllerProvider.notifier).loadInitial();
-    await _loadMonth();
+    await _loadMonth(clear: true);
     await ref.read(accountsControllerProvider.notifier).load();
     await ref.read(budgetsControllerProvider.notifier).load();
     await ref.read(goalsControllerProvider.notifier).load();
@@ -701,8 +750,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                               minWidth: 32, minHeight: 32),
                           icon: const Icon(Icons.chevron_left, size: 20),
                           onPressed: _month.isAfter(DateTime(2020, 1))
-                              ? () => setState(() => _month =
-                                  DateTime(_month.year, _month.month - 1))
+                              ? () => _shiftMonth(-1)
                               : null,
                         ),
                         InkWell(
@@ -720,8 +768,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                           icon: const Icon(Icons.chevron_right, size: 20),
                           onPressed: _month.isBefore(DateTime(
                                   DateTime.now().year, DateTime.now().month))
-                              ? () => setState(() => _month =
-                                  DateTime(_month.year, _month.month + 1))
+                              ? () => _shiftMonth(1)
                               : null,
                         ),
                       ],
@@ -801,7 +848,26 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                   ),
                 ),
               ),
-            if (_monthLoading && visibleTx.isEmpty)
+            if (_loadError != null)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_loadError!,
+                          style: const TextStyle(
+                              fontSize: 13, color: AppTokens.textSecondary)),
+                      const SizedBox(height: 10),
+                      FilledButton.tonal(
+                        onPressed: () => _loadMonth(clear: true),
+                        child: const Text('重试'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (_monthLoading && visibleTx.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(child: CircularProgressIndicator()),
