@@ -141,7 +141,7 @@ class _RecurrenceManagementScreenState
               LinearProgressIndicator(value: null),
               const SizedBox(height: 10),
               Text('已生成 $value 期…（最多 5000 期/次）',
-                  style: const TextStyle(fontSize: 13)),
+                  style: const TextStyle(fontSize: AppTokens.fontGroupTitle)),
             ],
           ),
         ),
@@ -262,7 +262,7 @@ class _RecurrenceManagementScreenState
                       Expanded(
                         child: Text(
                           '上次自动补齐失败：$_lastError',
-                          style: const TextStyle(fontSize: 12.5),
+                          style: const TextStyle(fontSize: AppTokens.fontGroupSubtitle),
                         ),
                       ),
                       TextButton(
