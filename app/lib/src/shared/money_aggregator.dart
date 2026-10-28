@@ -1,4 +1,5 @@
-import 'package:drift/drift.dart' show ComparableExpr;
+import 'package:drift/drift.dart'
+    show ComparableExpr, ArithmeticAggregates, BooleanExpressionOperators;
 import 'package:suiyin_ledger/src/data/database.dart';
 
 /// 流水金额聚合工具（报表公共基础，M2.2-M2.6 复用）。
@@ -13,17 +14,23 @@ class MoneyAggregator {
     required DateTime start,
     required DateTime end,
   }) async {
-    // 三十七期 F1：时间范围下推 SQL（原实现取全表再在 Dart 里过滤）。
-    final rows = await (db.select(db.transactions)
-          ..where((t) => t.journalId.equals(journalId))
-          ..where((t) => t.datetime.isBiggerOrEqualValue(start))
-          ..where((t) => t.datetime.isSmallerOrEqualValue(end)))
+    // 三十七期 F4：SQL 侧 `SUM(amount) GROUP BY type`（不再把区间行读进 Dart）。
+    final typeExpr = db.transactions.type;
+    final sumExpr = db.transactions.amount.sum();
+    final rows = await (db.selectOnly(db.transactions)
+          ..addColumns([typeExpr, sumExpr])
+          ..where(db.transactions.journalId.equals(journalId) &
+              db.transactions.datetime.isBiggerOrEqualValue(start) &
+              db.transactions.datetime.isSmallerOrEqualValue(end))
+          ..groupBy([typeExpr]))
         .get();
     var expense = 0;
     var income = 0;
     for (final row in rows) {
-      if (row.type == 'expense') expense += row.amount;
-      if (row.type == 'income') income += row.amount;
+      final type = row.read(typeExpr);
+      final sum = row.read(sumExpr) ?? 0;
+      if (type == 'expense') expense = sum;
+      if (type == 'income') income = sum;
     }
     return {'expense': expense, 'income': income};
   }

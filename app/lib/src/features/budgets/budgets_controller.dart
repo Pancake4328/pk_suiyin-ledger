@@ -911,19 +911,28 @@ class BudgetsController extends Notifier<List<BudgetBrief>> {
     required DateTime periodStart,
     DateTime? periodEnd,
   }) async {
-    final rows = await transactionsThisPeriod(
-      db,
-      journalId: journalId,
-      categoryIds: categoryIds,
-      period: period,
-      periodStart: periodStart,
-      periodEnd: periodEnd,
-    );
-    var sum = 0;
-    for (final row in rows) {
-      sum += row.amount;
+    // 三十七期 F4：SQL 侧 SUM（不再把本期行读进 Dart；预算卡会按预算条数调用多次）。
+    final end = periodEnd ?? advanceAnchor(period, periodStart, 1);
+    Set<int>? scope;
+    if (categoryIds.isNotEmpty) {
+      final cats = await (db.select(db.categories)
+            ..where((c) => c.journalId.equals(journalId)))
+          .get();
+      final parentOf = {for (final c in cats) c.id: c.parentId};
+      scope = descendantCategoryIds(categoryIds, parentOf);
     }
-    return sum;
+    final sumExpr = db.transactions.amount.sum();
+    final query = db.selectOnly(db.transactions)
+      ..addColumns([sumExpr])
+      ..where(db.transactions.journalId.equals(journalId) &
+          db.transactions.type.equals('expense') &
+          db.transactions.datetime.isBiggerOrEqualValue(periodStart) &
+          db.transactions.datetime.isSmallerThanValue(end));
+    if (scope != null) {
+      query.where(db.transactions.categoryId.isIn(scope));
+    }
+    final row = await query.getSingle();
+    return row.read(sumExpr) ?? 0;
   }
 
   static BudgetStatus statusOf(int spent, int amount) {
