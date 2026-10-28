@@ -55,7 +55,7 @@ class _NetWorthTrendScreenState extends ConsumerState<NetWorthTrendScreen> {
     final spanDays = _range.end.difference(_range.start).inDays;
     final monthly = _range.preset == RangePreset.year ||
         spanDays > NetWorthAggregator.monthlyThresholdDays;
-    final series = NetWorthAggregator.rangeSeries(
+    final series = NetWorthAggregator.rangeSeriesFast(
       accounts: [for (final a in accountBriefs) _accountOf(a)],
       txs: [for (final t in txBriefs) _txOf(t)],
       start: _range.start,

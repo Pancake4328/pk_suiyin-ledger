@@ -134,4 +134,107 @@ class NetWorthAggregator {
     }
     return out;
   }
+
+  // ---------------------------------------------------------------------------
+  // 三十七期 F4：**快速版**序列（O(n log n + 点数·log n)，替代 O(点数 × n)）。
+  //
+  // 口径与 [rangeSeries] / [monthlySeries] 完全一致（用旧实现做 oracle 对照）：
+  // 某时点净资产 = 当前 Σbalance − Σ(delta of 该时点之后的流水)。
+  // 做法：流水按时间排序后求 delta 后缀和，每个点二分定位"第一条晚于该点的流水"。
+  // ---------------------------------------------------------------------------
+
+  /// 排序后的时间轴 + delta 后缀和（不可变，供多点复用）。
+  static ({List<DateTime> times, List<int> suffix}) _prepare(
+    List<Transaction> txs,
+  ) {
+    final sorted = List<Transaction>.of(txs)
+      ..sort((a, b) {
+        final byTime = a.datetime.compareTo(b.datetime);
+        return byTime != 0 ? byTime : a.id.compareTo(b.id);
+      });
+    final times = <DateTime>[];
+    final suffix = List<int>.filled(sorted.length + 1, 0);
+    for (var i = sorted.length - 1; i >= 0; i--) {
+      suffix[i] = suffix[i + 1] + deltaOf(sorted[i].type, sorted[i].amount);
+      times.add(sorted[i].datetime);
+    }
+    final ascendingTimes = times.reversed.toList(growable: false);
+    return (times: ascendingTimes, suffix: suffix);
+  }
+
+  /// 第一条**晚于** [at] 的流水下标（无则返回 times.length）。
+  static int _firstAfter(List<DateTime> times, DateTime at) {
+    var lo = 0, hi = times.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (times[mid].isAfter(at)) {
+        hi = mid;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    return lo;
+  }
+
+  /// 快速版 [rangeSeries]（口径完全一致，仅算法不同）。
+  static List<({DateTime at, int netWorth})> rangeSeriesFast({
+    required List<Account> accounts,
+    required List<Transaction> txs,
+    required DateTime start,
+    required DateTime end,
+    DateTime? now,
+    required bool monthly,
+  }) {
+    final prep = _prepare(txs);
+    final base = currentTotal(accounts);
+    final cap = now ?? DateTime.now();
+    int worthAt(DateTime at) =>
+        base - prep.suffix[_firstAfter(prep.times, at)];
+
+    final out = <({DateTime at, int netWorth})>[];
+    void add(DateTime candidate) {
+      var at = candidate.isAfter(cap) ? cap : candidate;
+      if (at.isBefore(start)) at = start;
+      out.add((at: at, netWorth: worthAt(at)));
+    }
+
+    if (monthly) {
+      var m = DateTime(start.year, start.month);
+      final lastMonth = DateTime(end.year, end.month);
+      while (!m.isAfter(lastMonth)) {
+        add(DateTime(m.year, m.month + 1, 0, 23, 59, 59));
+        m = DateTime(m.year, m.month + 1);
+      }
+    } else {
+      var d = DateTime(start.year, start.month, start.day);
+      final lastDay = DateTime(end.year, end.month, end.day);
+      while (!d.isAfter(lastDay)) {
+        add(DateTime(d.year, d.month, d.day, 23, 59, 59));
+        d = DateTime(d.year, d.month, d.day + 1);
+      }
+    }
+    return out;
+  }
+
+  /// 快速版 [monthlySeries]（口径完全一致）。
+  static List<({DateTime at, int netWorth})> monthlySeriesFast({
+    required List<Account> accounts,
+    required List<Transaction> txs,
+    required DateTime now,
+    int months = 12,
+  }) {
+    final prep = _prepare(txs);
+    final base = currentTotal(accounts);
+    final out = <({DateTime at, int netWorth})>[];
+    for (var i = months - 1; i >= 0; i--) {
+      final m = DateTime(now.year, now.month - i);
+      final monthEnd = DateTime(m.year, m.month + 1, 0, 23, 59, 59);
+      final at = monthEnd.isAfter(now) ? now : monthEnd;
+      out.add((
+        at: at,
+        netWorth: base - prep.suffix[_firstAfter(prep.times, at)],
+      ));
+    }
+    return out;
+  }
 }
