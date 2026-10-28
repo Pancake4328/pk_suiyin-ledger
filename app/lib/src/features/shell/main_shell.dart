@@ -77,7 +77,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       final db = ref.read(databaseProvider);
       final n = await RecurrenceService(db).generateDueOnLaunch();
       if (n > 0) {
-        await ref.read(transactionsControllerProvider.notifier).load();
+        await ref.read(transactionsControllerProvider.notifier).loadInitial();
       }
     } catch (_) {
       // 自动生成失败不阻塞进入 App

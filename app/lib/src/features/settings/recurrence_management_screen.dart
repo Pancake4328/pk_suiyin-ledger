@@ -76,7 +76,7 @@ class _RecurrenceManagementScreenState
   /// 变更后刷新：重载全局流水/余额（生成记录会改变余额与账单）并重载本页统计。
   /// 仅由增删改/生成等**变更操作**调用；进入页面与下拉刷新只走 [_load] 聚合统计。
   Future<void> _refresh() async {
-    await ref.read(transactionsControllerProvider.notifier).load();
+    await ref.read(transactionsControllerProvider.notifier).loadInitial();
     await ref.read(accountsControllerProvider.notifier).load();
     await _load();
   }

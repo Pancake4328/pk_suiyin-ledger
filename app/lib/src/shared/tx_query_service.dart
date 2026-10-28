@@ -77,6 +77,14 @@ class TxQueryService {
     return [for (final r in filtered) TransactionBrief.fromTransaction(r)];
   }
 
+  /// 按 id 取单条流水（详情页/编辑刷新用，不依赖内存 state）。
+  static Future<TransactionBrief?> byId(AppDatabase db, int id) async {
+    final row = await (db.select(db.transactions)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    return row == null ? null : TransactionBrief.fromTransaction(row);
+  }
+
   /// 某月流水（半开区间）。
   static Future<List<TransactionBrief>> byMonth(
     AppDatabase db, {
