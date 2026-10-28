@@ -63,7 +63,10 @@ class _MainShellState extends ConsumerState<MainShell> {
     // 首帧可交互后再在后台跑（失败静默，行为与原来一致）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // 三十八期 F4：再等 2 秒（让首屏交互先稳定），避免与用户进入账单页抢占数据库。
       Future<void>(() async {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (!mounted) return;
         await _checkRecurrence();
         await _runAutoBackup();
       });
@@ -78,9 +81,12 @@ class _MainShellState extends ConsumerState<MainShell> {
       final n = await RecurrenceService(db).generateDueOnLaunch();
       if (n > 0) {
         await ref.read(transactionsControllerProvider.notifier).loadInitial();
+        await ref.read(accountsControllerProvider.notifier).load();
       }
-    } catch (_) {
-      // 自动生成失败不阻塞进入 App
+      await RecurrenceService.recordLastError(null);
+    } catch (e) {
+      // 三十八期 F4：失败不再静默 —— 记下原因，周期规则页可见。
+      await RecurrenceService.recordLastError('$e');
     }
   }
 
