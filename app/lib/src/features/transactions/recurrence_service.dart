@@ -248,6 +248,14 @@ class RecurrenceService {
     DateTime endOfToday,
     _Prefetch prefetch,
   ) async {
+    // 三十八期 F2：记录生成前的最大 id；生成完成后据此定位"最早的一条新流水"，
+    // 作为余额增量重算的起点（不必从账户第一笔开始）。
+    final maxIdExpr = db.transactions.id.max();
+    final maxIdBefore = (await (db.selectOnly(db.transactions)
+              ..addColumns([maxIdExpr]))
+            .getSingle())
+        .read(maxIdExpr) ??
+        0;
     final sink = _GenerationSink(db);
     final perPlan = <int>[];
     for (final plan in plans) {
@@ -260,10 +268,23 @@ class RecurrenceService {
       ));
     }
     await sink.flush();
-    // 生成只影响源账户；全部落库后对每个受影响账户一次性重算余额，
-    // 避免逐条 insert 各算一次造成 O(N²) 开销。
+    // 三十八期 F2：全部落库后，对每个受影响账户做**一次**余额重算；
+    // 起点 = 该账户 id > 生成前最大 id 的流水中 (datetime, id) 最小的一条。
     for (final accountId in sink.affectedAccounts) {
-      await recalcAccountBalances(db, accountId);
+      final anchorRows = await (db.select(db.transactions)
+            ..where((t) =>
+                t.accountId.equals(accountId) & t.id.isBiggerThanValue(maxIdBefore))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.datetime),
+              (t) => OrderingTerm.asc(t.id),
+            ])
+            ..limit(1))
+          .get();
+      await recalcAccountBalances(
+        db,
+        accountId,
+        fromTransactionId: anchorRows.isEmpty ? null : anchorRows.first.id,
+      );
     }
     return perPlan;
   }
@@ -672,6 +693,7 @@ class _GenerationSink {
   final AppDatabase db;
   final List<TransactionsCompanion> _buffer = [];
   final Set<int> affectedAccounts = {};
+
 
   Future<void> add(TransactionsCompanion companion, int accountId) async {
     _buffer.add(companion);
