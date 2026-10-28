@@ -254,7 +254,7 @@ class _QuickEntryScreenState extends ConsumerState<QuickEntryScreen> {
         await _attachmentStore!.attachToTx(att.id, tx.id);
       }
       await ref.read(accountsControllerProvider.notifier).load();
-      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).loadInitial();
       await ref.read(budgetsControllerProvider.notifier).load();
       if (mounted) { showAppToast(context, '记账成功'); }
       setState(() {
