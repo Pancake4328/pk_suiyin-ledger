@@ -114,21 +114,28 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
         spanDays > NetWorthAggregator.monthlyThresholdDays;
     final monthly = <double>[];
     final labels = <String>[];
+    // 三十七期 F4：先一次性把流水按桶汇总（O(n)），再按桶取值，
+    // 避免"每个点扫一遍全部流水"（O(点数 × n)，年跨度时是百万级循环）。
     if (byMonth) {
+      final sums = <String, double>{};
+      for (final t in accountTxs) {
+        final key = '${t.datetime.year}-${t.datetime.month}';
+        sums[key] = (sums[key] ?? 0) + _amountOf(t) / 100;
+      }
       var m = DateTime(_range.start.year, _range.start.month);
       final lastMonth = DateTime(_range.end.year, _range.end.month);
       while (!m.isAfter(lastMonth)) {
-        var sum = 0.0;
-        for (final t in accountTxs) {
-          if (t.datetime.year == m.year && t.datetime.month == m.month) {
-            sum += _amountOf(t) / 100;
-          }
-        }
-        monthly.add(sum);
+        monthly.add(sums['${m.year}-${m.month}'] ?? 0);
         labels.add(DateFormat('MM月').format(m));
         m = DateTime(m.year, m.month + 1);
       }
     } else {
+      final sums = <String, double>{};
+      for (final t in accountTxs) {
+        final key =
+            '${t.datetime.year}-${t.datetime.month}-${t.datetime.day}';
+        sums[key] = (sums[key] ?? 0) + _amountOf(t) / 100;
+      }
       var d = DateTime(_range.start.year, _range.start.month, _range.start.day);
       final lastDay = DateTime(
         _range.end.year,
@@ -136,15 +143,7 @@ class _AccountDetailScreenState extends ConsumerState<AccountDetailScreen> {
         _range.end.day,
       );
       while (!d.isAfter(lastDay)) {
-        var sum = 0.0;
-        for (final t in accountTxs) {
-          if (t.datetime.year == d.year &&
-              t.datetime.month == d.month &&
-              t.datetime.day == d.day) {
-            sum += _amountOf(t) / 100;
-          }
-        }
-        monthly.add(sum);
+        monthly.add(sums['${d.year}-${d.month}-${d.day}'] ?? 0);
         labels.add(DateFormat('M/d').format(d));
         d = DateTime(d.year, d.month, d.day + 1);
       }
