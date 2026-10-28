@@ -14,40 +14,6 @@ import 'running_balance.dart';
 /// 转账约定：一笔转账产生两条 type='transfer' 的流水，转出账户那条记
 /// `type='transfer_out'`，转入账户那条记 `type='transfer_in'`（M1.9 按此实现；
 /// 若 M1.9 改为其他约定，需同步本函数）。
-Future<int> _recomputeAccountBalance(AppDatabase db, int accountId) async {
-  final rows = await (db.select(db.transactions)
-        ..where((t) => t.accountId.equals(accountId)))
-      .get();
-
-  var diff = 0;
-  for (final tx in rows) {
-    switch (tx.type) {
-      case 'expense':
-      case 'transfer_out':
-        diff -= tx.amount;
-      case 'income':
-      case 'transfer_in':
-      case 'adjust':
-        diff += tx.amount;
-      default:
-        break; // 未匹配类型按 0 处理
-    }
-  }
-
-  final account = await (db.select(db.accounts)
-        ..where((t) => t.id.equals(accountId)))
-      .getSingleOrNull();
-  if (account == null) {
-    throw StateError('账户不存在: $accountId');
-  }
-  final balance = account.initialBalance + diff;
-  await db.transaction(() async {
-    await (db.update(db.accounts)..where((t) => t.id.equals(accountId)))
-        .write(AccountsCompanion(balance: Value(balance)));
-  });
-  return balance;
-}
-
 /// **唯一的余额维护入口（二十期）**：在同一事务内
 /// ① 重算账户余额（Accounts.balance）② 重算该账户的逐笔余额（Transactions.balance_after）。
 ///
@@ -59,17 +25,32 @@ Future<int> recalcAccountBalances(
   int? fromTransactionId,
 }) async {
   return db.transaction(() async {
-    final balance = await _recomputeAccountBalance(db, accountId);
-    await recomputeRunningBalances(
+    // 三十八期 F1：一次读取同时算出「账户总差额」与「逐笔余额」，
+    // 避免原来"先全量读一遍算余额、再全量读一遍算逐笔"的两次扫描。
+    final result = await _computeAndWriteRunningBalances(
       db,
       accountId,
       fromTransactionId: fromTransactionId,
     );
+    final account = await (db.select(db.accounts)
+          ..where((a) => a.id.equals(accountId)))
+        .getSingleOrNull();
+    if (account == null) {
+      throw StateError('账户不存在: $accountId');
+    }
+    final balance = account.initialBalance + result.totalDiff;
+    if (account.balance != balance) {
+      await (db.update(db.accounts)..where((t) => t.id.equals(accountId)))
+          .write(AccountsCompanion(balance: Value(balance)));
+    }
     return balance;
   });
 }
 
 /// 重算某账户的「逐笔余额」并写入 transactions.balance_after（二十期）。
+///
+/// 三十八期 F1：写回方式改为**分批 CASE UPDATE**（一次几百行），不再是逐条 UPDATE；
+/// 口径不变，写入仍只在"与期望值不同"时发生。
 ///
 /// [fromTransactionId] 为 null → 全量重算；给定 → 从该笔起往后增量重算
 /// （以「该笔**前一笔**的 balance_after」为起点；前一笔无值则自动退化为全量）。
@@ -79,47 +60,130 @@ Future<void> recomputeRunningBalances(
   int accountId, {
   int? fromTransactionId,
 }) async {
+  await _computeAndWriteRunningBalances(
+    db,
+    accountId,
+    fromTransactionId: fromTransactionId,
+  );
+}
+
+/// 一次扫描完成「逐笔余额计算 + 分批写回」，同时返回**账户总差额**。
+///
+/// 三十八期 F1：
+/// - 只取所需列（id/type/amount/datetime/balance_after），不再materialize整行；
+/// - 写回按 [_balanceUpdateBatch] 行/批用 CASE UPDATE；
+/// - 顺带返回 totalDiff，供 [recalcAccountBalances] 一次写账户余额（省掉第二次全表读）。
+Future<({int totalDiff, int lastBalance})> _computeAndWriteRunningBalances(
+  AppDatabase db,
+  int accountId, {
+  int? fromTransactionId,
+}) async {
   final account = await (db.select(db.accounts)
-        ..where((t) => t.id.equals(accountId)))
+        ..where((a) => a.id.equals(accountId)))
       .getSingleOrNull();
   if (account == null) {
     throw StateError('账户不存在: $accountId');
   }
 
-  final txs = await (db.select(db.transactions)
-        ..where((t) => t.accountId.equals(accountId)))
+  final idCol = db.transactions.id;
+  final typeCol = db.transactions.type;
+  final amountCol = db.transactions.amount;
+  final dtCol = db.transactions.datetime;
+  final afterCol = db.transactions.balanceAfter;
+  final rows = await (db.selectOnly(db.transactions)
+        ..addColumns([idCol, typeCol, amountCol, dtCol, afterCol])
+        ..where(db.transactions.accountId.equals(accountId))
+        ..orderBy([
+          OrderingTerm.asc(dtCol),
+          OrderingTerm.asc(idCol),
+        ]))
       .get();
-  txs.sort((a, b) {
-    final byTime = a.datetime.compareTo(b.datetime);
-    return byTime != 0 ? byTime : a.id.compareTo(b.id);
-  });
+
+  // 一次性算总差额（全量口径，用于账户余额）。
+  var totalDiff = 0;
+  final ids = <int>[];
+  final types = <String>[];
+  final amounts = <int>[];
+  final afters = <int?>[];
+  for (final row in rows) {
+    final id = row.read(idCol)!;
+    final type = row.read(typeCol)!;
+    final amount = row.read(amountCol)!;
+    ids.add(id);
+    types.add(type);
+    amounts.add(amount);
+    afters.add(row.read(afterCol));
+    totalDiff += balanceDeltaOf(type, amount);
+  }
 
   var start = 0;
   var running = account.initialBalance;
   if (fromTransactionId != null) {
-    final idx = txs.indexWhere((t) => t.id == fromTransactionId);
-    if (idx < 0) return; // 该笔已不存在（例如刚被删除）：由调用方传后继笔或无参调用
-    final prev = idx > 0 ? txs[idx - 1] : null;
-    final prevAfter = prev?.balanceAfter;
-    if (idx == 0) {
+    final idx = ids.indexOf(fromTransactionId);
+    if (idx < 0) {
+      // 该笔已不存在（例如刚被删除）：退化为全量
       start = 0;
       running = account.initialBalance;
-    } else if (prevAfter == null) {
-      start = 0; // 前一笔缺值 → 退化为全量
+    } else if (idx == 0) {
+      start = 0;
       running = account.initialBalance;
     } else {
-      start = idx;
-      running = prevAfter;
+      final prevAfter = afters[idx - 1];
+      if (prevAfter == null) {
+        start = 0;
+        running = account.initialBalance;
+      } else {
+        start = idx;
+        running = prevAfter;
+      }
     }
   }
 
-  for (var i = start; i < txs.length; i++) {
-    final t = txs[i];
-    running += balanceDeltaOf(t.type, t.amount);
-    if (t.balanceAfter != running) {
-      await (db.update(db.transactions)..where((x) => x.id.equals(t.id)))
-          .write(TransactionsCompanion(balanceAfter: Value(running)));
+  final changedIds = <int>[];
+  final changedValues = <int>[];
+  for (var i = start; i < ids.length; i++) {
+    running += balanceDeltaOf(types[i], amounts[i]);
+    if (afters[i] != running) {
+      changedIds.add(ids[i]);
+      changedValues.add(running);
     }
+  }
+  await _batchUpdateRunningBalances(db, changedIds, changedValues);
+  return (totalDiff: totalDiff, lastBalance: running);
+}
+
+/// 每批 UPDATE 的行数（受 SQLite 变量数限制：3 参数/行 → 500 行 = 1500 参数）。
+const int _balanceUpdateBatch = 500;
+
+/// 用 `UPDATE ... SET balance_after = CASE id WHEN ... END WHERE id IN (...)` 批量写回。
+Future<void> _batchUpdateRunningBalances(
+  AppDatabase db,
+  List<int> ids,
+  List<int> values,
+) async {
+  for (var start = 0; start < ids.length; start += _balanceUpdateBatch) {
+    final end = (start + _balanceUpdateBatch) > ids.length
+        ? ids.length
+        : start + _balanceUpdateBatch;
+    final n = end - start;
+    final caseSql = StringBuffer('CASE id');
+    final args = <Object?>[];
+    for (var i = start; i < end; i++) {
+      caseSql.write(' WHEN ? THEN ?');
+      args
+        ..add(ids[i])
+        ..add(values[i]);
+    }
+    caseSql.write(' END');
+    final placeholders = List<String>.filled(n, '?').join(',');
+    for (var i = start; i < end; i++) {
+      args.add(ids[i]);
+    }
+    await db.customStatement(
+      'UPDATE transactions SET balance_after = $caseSql '
+      'WHERE id IN ($placeholders)',
+      args,
+    );
   }
 }
 
