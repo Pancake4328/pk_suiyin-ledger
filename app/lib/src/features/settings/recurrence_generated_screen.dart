@@ -316,7 +316,7 @@ class _RecurrenceGeneratedScreenState
     try {
       await _service.deleteGenerated(t.id);
       await ref.read(accountsControllerProvider.notifier).load();
-      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).loadInitial();
       await _refreshAfterMutation();
       if (mounted) showAppToast(context, '已删除');
     } on StateError catch (e) {

@@ -70,7 +70,7 @@ class HomeScreen extends ConsumerWidget {
       await ref.read(journalsControllerProvider.notifier).load();
       await ref.read(categoriesControllerProvider.notifier).ensureSeeded();
       await ref.read(accountsControllerProvider.notifier).load();
-      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).loadInitial();
       await ref.read(budgetsControllerProvider.notifier).load();
       await ref.read(goalsControllerProvider.notifier).load();
       final backupDb = ref.read(databaseProvider);
@@ -666,7 +666,7 @@ class _AddTransactionDialogState extends ConsumerState<AddTransactionDialog> {
       }
       // 记账后余额已在库中重算：显式重载账户、流水与预算，主页总资产/近期流水/预算进度立即刷新。
       await ref.read(accountsControllerProvider.notifier).load();
-      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).loadInitial();
       await ref.read(budgetsControllerProvider.notifier).load();
       if (mounted) Navigator.of(context).pop();
       if (mounted) { showAppToast(context, '记账成功'); }

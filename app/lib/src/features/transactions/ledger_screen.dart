@@ -486,7 +486,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       showAppToast(context, '账本已创建');
       final jn = ref.read(journalsControllerProvider.notifier);
       jn.setCurrentJournal(created.id); // 同步切换
-      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).loadInitial();
       await ref.read(accountsControllerProvider.notifier).load();
       await ref.read(budgetsControllerProvider.notifier).load();
       await ref.read(goalsControllerProvider.notifier).load();
@@ -512,7 +512,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
 
   /// 下拉刷新：重新载入当前账本流水及关联数据（与账本切换同款）。
   Future<void> _refresh() async {
-    await ref.read(transactionsControllerProvider.notifier).load();
+    await ref.read(transactionsControllerProvider.notifier).loadInitial();
     await _loadMonth();
     await ref.read(accountsControllerProvider.notifier).load();
     await ref.read(budgetsControllerProvider.notifier).load();

@@ -96,7 +96,7 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
       // 导入直接写库，联动刷新主页可见数据
       if (mounted) {
         await ref.read(accountsControllerProvider.notifier).load();
-        await ref.read(transactionsControllerProvider.notifier).load();
+        await ref.read(transactionsControllerProvider.notifier).loadInitial();
         await ref.read(budgetsControllerProvider.notifier).load();
         await ref.read(goalsControllerProvider.notifier).load();
         await ref.read(categoriesControllerProvider.notifier).load();

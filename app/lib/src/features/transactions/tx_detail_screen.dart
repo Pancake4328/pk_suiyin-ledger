@@ -8,6 +8,8 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/tx_query_service.dart';
+import '../journals/journals_providers.dart';
 import '../../shared/category_display.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
@@ -384,7 +386,7 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
     final t = _brief!;
     try {
       await RecurrenceService(ref.read(databaseProvider)).generateNext(t.id);
-      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).loadInitial();
       await ref.read(accountsControllerProvider.notifier).load();
       if (mounted) { showAppToast(context, '已生成下一笔'); }
     } on StateError catch (e) {
@@ -408,12 +410,15 @@ class _TxDetailScreenState extends ConsumerState<TxDetailScreen> {
         MaterialPageRoute(builder: (_) => TxEditScreen(tx: row)),
       );
       if (changed != true) return;
-      await ref.read(transactionsControllerProvider.notifier).load();
+      await ref.read(transactionsControllerProvider.notifier).loadInitial();
       if (!mounted) return;
-      final updated = ref
-          .read(transactionsControllerProvider)
-          .where((x) => x.id == t.id)
-          .firstOrNull;
+      // 三十七期 F5：按 id 查库刷新（内存只保留首屏窗口；历史月的流水可能不在窗口里）。
+      final journalId =
+          ref.read(journalsControllerProvider.notifier).currentJournalId;
+      final updated = journalId == null
+          ? null
+          : await TxQueryService.byId(ref.read(databaseProvider), t.id);
+      if (!mounted) return;
       if (updated != null) setState(() => _brief = updated);
       showAppToast(context, '已保存');
     } on StateError catch (e) {
