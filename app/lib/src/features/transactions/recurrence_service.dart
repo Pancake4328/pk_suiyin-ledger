@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dart:convert';
 
@@ -11,6 +12,24 @@ class RecurrenceService {
   RecurrenceService(this.db);
 
   final AppDatabase db;
+
+  /// 三十八期 F4：最近一次「启动自动补齐」的失败原因（null = 上次成功/未执行）。
+  /// 写入 SharedPreferences，供周期规则页展示，避免失败被静默吞掉。
+  static const String lastErrorKey = 'recurrence_last_error';
+
+  static Future<void> recordLastError(String? message) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (message == null) {
+      await prefs.remove(lastErrorKey);
+    } else {
+      await prefs.setString(lastErrorKey, message);
+    }
+  }
+
+  static Future<String?> readLastError() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(lastErrorKey);
+  }
 
   /// 更新流水 recurrence（null=取消重复规则）。
   Future<void> setRecurrence(int txId, Recurrence? rec) async {
@@ -170,6 +189,12 @@ class RecurrenceService {
   Future<RuleGenerateOutcome> generateForRule(
     int ruleId, {
     DateTime? now,
+    /// 每生成一批回调一次（已生成条数）。
+    void Function(int generated)? onProgress,
+    /// 返回 true 时中止（已生成的期次保留，后续可续）。
+    bool Function()? shouldCancel,
+    /// 单次上限（防极端数据量卡死）；到上限提前结束并保留可续。
+    int maxCount = 5000,
   }) async {
     final endOfToday = _endOfToday(now ?? DateTime.now());
     final prefetch = await _Prefetch.load(db);
@@ -188,9 +213,16 @@ class RecurrenceService {
     if (blocked != null) {
       return RuleGenerateOutcome(generated: 0, blockedReason: blocked);
     }
-    final perPlan =
-        await _runPlans([_GeneratePlan(source, rec)], endOfToday, prefetch);
-    return RuleGenerateOutcome(generated: perPlan.first);
+    final perPlan = await _runPlans(
+      [_GeneratePlan(source, rec)],
+      endOfToday,
+      prefetch,
+      onProgress: onProgress,
+      shouldCancel: shouldCancel,
+      maxCount: maxCount,
+    );
+    return RuleGenerateOutcome(
+        generated: perPlan.isEmpty ? 0 : perPlan.first);
   }
 
   /// 手动触发**全部规则**的到期补齐（二十六期 F5）。
@@ -246,8 +278,11 @@ class RecurrenceService {
   Future<List<int>> _runPlans(
     List<_GeneratePlan> plans,
     DateTime endOfToday,
-    _Prefetch prefetch,
-  ) async {
+    _Prefetch prefetch, {
+    void Function(int generated)? onProgress,
+    bool Function()? shouldCancel,
+    int maxCount = 5000,
+  }) async {
     // 三十八期 F2：记录生成前的最大 id；生成完成后据此定位"最早的一条新流水"，
     // 作为余额增量重算的起点（不必从账户第一笔开始）。
     final maxIdExpr = db.transactions.id.max();
@@ -265,6 +300,9 @@ class RecurrenceService {
         endOfToday,
         prefetch,
         sink,
+        onProgress: onProgress,
+        shouldCancel: shouldCancel,
+        maxCount: maxCount,
       ));
     }
     await sink.flush();
@@ -301,8 +339,11 @@ class RecurrenceService {
     Recurrence rec,
     DateTime endOfToday,
     _Prefetch prefetch,
-    _GenerationSink sink,
-  ) async {
+    _GenerationSink sink, {
+    void Function(int generated)? onProgress,
+    bool Function()? shouldCancel,
+    int maxCount = 5000,
+  }) async {
     // 游标 = 同组（sid == source.id）中 datetime 最大者；无生成记录则用源规则本身。
     var cursorDate = source.datetime;
     final children = prefetch.childrenBySid[source.id];
@@ -337,7 +378,13 @@ class RecurrenceService {
       );
       cursorDate = next;
       created++;
+      if (onProgress != null && created % 200 == 0) {
+        onProgress(created);
+      }
+      if (created >= maxCount) break; // 单次上限（幂等可续）
+      if (shouldCancel?.call() ?? false) break;
     }
+    onProgress?.call(created);
     return created;
   }
 

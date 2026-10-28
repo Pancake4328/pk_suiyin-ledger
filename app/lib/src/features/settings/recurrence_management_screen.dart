@@ -44,6 +44,9 @@ class _RecurrenceManagementScreenState
   bool _loading = true;
   bool _generatingAll = false;
   final Set<int> _generatingRules = {};
+
+  /// 三十八期 F4：最近一次启动自动补齐失败原因（null = 正常）。
+  String? _lastError;
   List<RecurrenceRuleView> _rules = const [];
   Map<int, Category> _categories = {};
 
@@ -65,11 +68,13 @@ class _RecurrenceManagementScreenState
     final service = RecurrenceService(db);
     final rules = await service.listRules(journalId: journalId);
     final cats = await db.select(db.categories).get();
+    final lastError = await RecurrenceService.readLastError();
     if (!mounted) return;
     setState(() {
       _rules = rules;
       _categories = {for (final c in cats) c.id: c};
       _loading = false;
+      _lastError = lastError;
     });
   }
 
@@ -106,6 +111,79 @@ class _RecurrenceManagementScreenState
     } on StateError catch (e) {
       if (mounted) { showAppToast(context, e.message); }
     } finally {
+      if (mounted) setState(() => _generatingRules.remove(id));
+    }
+  }
+
+  /// 三十八期 F5：「补齐全部历史」——把该规则从创建至今所有到期期次一次生成。
+  ///
+  /// - 期间显示**进度**（已生成 N 期）并可**取消**（已生成的保留，幂等可续）；
+  /// - 单次上限 5000 期（超出提示分批，再点一次继续）；
+  /// - 复用 [_generateOne] 的同一实现（口径一致），完成后刷新页面。
+  Future<void> _backfillAll(RecurrenceRuleView r) async {
+    final id = r.source.id;
+    if (_generatingRules.contains(id)) return;
+    var cancelled = false;
+    var generated = 0;
+    final progress = ValueNotifier<int>(0);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('正在补齐全部历史'),
+        content: ValueListenableBuilder<int>(
+          valueListenable: progress,
+          builder: (_, value, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 4),
+              LinearProgressIndicator(value: null),
+              const SizedBox(height: 10),
+              Text('已生成 $value 期…（最多 5000 期/次）',
+                  style: const TextStyle(fontSize: 13)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              cancelled = true;
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    ).ignore();
+
+    if (!mounted) return;
+    setState(() => _generatingRules.add(id));
+    try {
+      final outcome = await _service.generateForRule(
+        id,
+        maxCount: 5000,
+        shouldCancel: () => cancelled,
+        onProgress: (n) => progress.value = n,
+      );
+      generated = outcome.generated;
+      if (generated > 0) {
+        await _refresh();
+      }
+      if (!mounted) return;
+      if (cancelled) {
+        showAppToast(context, '已取消，已生成 $generated 期（可再次点击继续）');
+      } else if (generated >= 5000) {
+        showAppToast(context, '已达单次上限 5000 期，请再点一次继续');
+      } else {
+        showAppToast(context, generated > 0 ? '已补齐 $generated 期' : '已是最新，无需补齐');
+      }
+    } on StateError catch (e) {
+      if (mounted) {
+        showAppToast(context, e.message);
+      }
+    } finally {
+      progress.dispose();
       if (mounted) setState(() => _generatingRules.remove(id));
     }
   }
@@ -171,6 +249,33 @@ class _RecurrenceManagementScreenState
             24,
           ),
           children: [
+            // 三十八期 F4：启动自动补齐失败时给出可见提示（不再静默）
+            if (_lastError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SectionCard(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded,
+                          size: 20, color: Color(0xFFC0654F)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '上次自动补齐失败：$_lastError',
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          await RecurrenceService.recordLastError(null);
+                          if (mounted) setState(() => _lastError = null);
+                        },
+                        child: const Text('知道了'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 48),
@@ -307,6 +412,15 @@ class _RecurrenceManagementScreenState
                 label: Text(generating ? '生成中…' : '立即生成'),
               ),
               const SizedBox(width: 8),
+              // 三十八期 F5：一次补齐该规则的全部历史到期期次（带进度/取消/上限）
+              IconButton(
+                tooltip: '补齐全部历史',
+                icon: const Icon(Icons.history, size: 20),
+                onPressed: (r.rule.enabled && !generating)
+                    ? () => _backfillAll(r)
+                    : null,
+              ),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   r.generatedCount == 0 ? '尚未生成，可点此生成' : '',
