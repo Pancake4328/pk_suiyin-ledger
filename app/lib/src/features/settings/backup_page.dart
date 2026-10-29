@@ -9,6 +9,7 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/ui/progress_dialog.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import '../import_export/backup_service.dart';
@@ -78,12 +79,23 @@ class _BackupPageState extends ConsumerState<BackupPage> {
   }
 
   /// 导出备份文件：SAF 保存对话框（可自行选择手机的 Download 文件夹）。
+  ///
+  /// 三十九期 F4：导出过程显示进度（导出数据 → 打包附件 → 压缩）。
   Future<void> _exportBackup() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final bytes =
-          await BackupService(ref.read(databaseProvider)).exportBackup();
+      final bytes = await runWithProgressDialog<Uint8List?>(
+        context,
+        title: '正在导出备份',
+        cancellable: false,
+        task: (report) => BackupService(ref.read(databaseProvider)).exportBackup(
+          onProgress: (processed, total, stage) =>
+              report.update(processed, total: total, stage: stage),
+        ),
+      );
+      if (bytes == null) return;
+      if (!mounted) return;
       final name =
           '记账备份_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.zip';
       final uri = await FilePicker.saveFile(
@@ -148,9 +160,24 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         ),
       );
       if (ok != true) return;
-      final result =
-          await BackupService(ref.read(databaseProvider)).restoreBackup(bytes);
       if (!mounted) return;
+      // 三十九期 F4：恢复过程显示进度（解压 → 逐表 → 重算余额 → 附件）
+      final result = await runWithProgressDialog<BackupRestoreResult?>(
+        context,
+        title: '正在恢复备份',
+        cancellable: false,
+        task: (report) =>
+            BackupService(ref.read(databaseProvider)).restoreBackup(
+          bytes,
+          onProgress: (processed, total, stage) =>
+              report.update(processed, total: total, stage: stage),
+        ),
+      );
+      if (!mounted) return;
+      if (result == null) {
+        _toast('恢复已取消');
+        return;
+      }
       final warn =
           result.warnings.isEmpty ? '' : '（${result.warnings.join('；')}）';
       _toast('恢复完成：流水 ${result.transactions} 条、附件 ${result.attachments} 个$warn');
