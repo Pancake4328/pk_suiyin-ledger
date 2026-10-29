@@ -18,7 +18,7 @@
 | 项目 | **碎银本 / Suiyin Ledger**（Flutter 记账 App，Android + Web 同源单代码库） |
 | 仓库 | http://192.168.5.175:8418/codeagent/suiyin-ledger （公开；**2026-10-25 已转归 `codeagent`**，旧 `hermes/…` 地址 307 跳转） |
 | 本地 | `/home/pancake/code/suiyin-ledger` —— **唯一工作区**（工作区外一律不读不写，见 §1.2） |
-| 当前版本 | `1.6.4+136`；`v1.6.4-alpha` 已发（内测）；正式版 `v1.6.1`、公测 `v1.5.8-beta` |
+| 当前版本 | `1.6.4+136`；正式版 `v1.6.4` 已发（2026-10-29）、内测 `v1.6.4-alpha`、公测 `v1.5.8-beta` |
 | 技术栈 | Flutter 3.47.2 ＋ Riverpod ＋ drift(SQLite, **schemaVersion 11**) ＋ fl_chart |
 | 测试规模 | **915 项**（`flutter test --concurrency=1`），**176 个测试文件** |
 | 分工 | **用户（产品/验收）↔ `codeagent`（唯一执行者：侦察/编码/验收/合并/发布/文档）** —— 不再派 opencode，不再由 Hermes 接手 |
