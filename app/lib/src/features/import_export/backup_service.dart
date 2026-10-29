@@ -43,30 +43,53 @@ class BackupService {
   }
 
   /// 导出 ZIP 备份。
-  Future<Uint8List> exportBackup() async {
+  ///
+  /// 三十九期 F4：[onProgress] 分阶段上报（导出数据 → 打包附件 N/M → 压缩），
+  /// 便于 UI 显示进度条与预计剩余时间。
+  Future<Uint8List> exportBackup({
+    void Function(int processed, int total, String stage)? onProgress,
+  }) async {
+    onProgress?.call(0, 1, '导出数据');
     final service = ExportService(db);
     final json = await service.exportJson();
     final jsonBytes = Uint8List.fromList(utf8.encode(json));
+    onProgress?.call(1, 1, '导出数据');
 
     final archive = Archive();
     archive.addFile(ArchiveFile(_dataJsonName, jsonBytes.length, jsonBytes));
 
     final attachments = await db.select(db.attachments).get();
-    for (final a in attachments) {
+    // 即使没有附件也上报该阶段（否则 UI 会跳过"打包附件"这一步）
+    onProgress?.call(0, attachments.length, '打包附件');
+    for (var i = 0; i < attachments.length; i++) {
+      final a = attachments[i];
       final name = _basename(a.localPath ?? a.filename);
       final bytes = await _readAttachmentBytes(a);
-      if (bytes == null) continue;
-      archive.addFile(
-          ArchiveFile('$_attachmentsPrefix$name', bytes.length, bytes));
+      if (bytes != null) {
+        archive.addFile(
+            ArchiveFile('$_attachmentsPrefix$name', bytes.length, bytes));
+      }
+      onProgress?.call(i + 1, attachments.length, '打包附件');
+    }
+    if (attachments.isEmpty) {
+      onProgress?.call(1, 1, '打包附件');
     }
 
+    onProgress?.call(0, 1, '压缩备份');
     final encodedOutput = ZipEncoder().encode(archive);
     final encoded = encodedOutput ?? const <int>[];
+    onProgress?.call(1, 1, '压缩备份');
     return encoded is Uint8List ? encoded : Uint8List.fromList(encoded);
   }
 
   /// 恢复备份：清库重灌 + 附件还原。
-  Future<BackupRestoreResult> restoreBackup(Uint8List bytes) async {
+  ///
+  /// 三十九期 F4：[onProgress] 分阶段上报（解压 → 逐表恢复 i/N → 重算余额 → 附件）。
+  Future<BackupRestoreResult> restoreBackup(
+    Uint8List bytes, {
+    void Function(int processed, int total, String stage)? onProgress,
+  }) async {
+    onProgress?.call(0, 1, '解压备份');
     final warnings = <String>[];
     final archive = ZipDecoder().decodeBytes(bytes);
     if (archive.files.isEmpty) throw StateError('备份文件不是有效的 ZIP');
@@ -82,25 +105,45 @@ class BackupService {
     }
     final data = (map['data'] as Map<String, dynamic>?) ?? <String, dynamic>{};
 
+    onProgress?.call(1, 1, '解压备份');
     await _clearAll();
 
+    const tableSteps = 8;
+    var step = 0;
+    void tableDone(String name) {
+      step++;
+      onProgress?.call(step, tableSteps, '恢复 $name');
+    }
+
     await _restoreUsers(data['users'] as List?);
+    tableDone('用户');
     await _restoreJournals(data['journals'] as List?);
+    tableDone('账本');
     await _restoreJournalMembers(data['journalMembers'] as List?);
+    tableDone('账本成员');
     await _restoreAccounts(data['accounts'] as List?);
+    tableDone('账户');
     await _restoreCategories(data['categories'] as List?);
+    tableDone('分类');
     await _restoreTags(data['tags'] as List?);
+    tableDone('标签');
     final txCount = await _restoreTransactions(data['transactions'] as List?);
+    tableDone('流水');
     await _restoreTxTags(data['txTags'] as List?);
+    tableDone('流水标签');
 
     // 二十期：恢复后重建逐笔余额（balance_after）
     final accounts = await db.select(db.accounts).get();
-    for (final a in accounts) {
-      await recalcAccountBalances(db, a.id);
+    for (var i = 0; i < accounts.length; i++) {
+      await recalcAccountBalances(db, accounts[i].id);
+      onProgress?.call(i + 1, accounts.length, '重算余额');
     }
 
-    final attCount =
-        await _restoreAttachments(archive, data['attachments'] as List?);
+    final attCount = await _restoreAttachments(
+      archive,
+      data['attachments'] as List?,
+      onProgress: onProgress,
+    );
 
     return BackupRestoreResult(
       transactions: txCount,
@@ -122,7 +165,11 @@ class BackupService {
   }
 
   /// 还原附件：zip 内附件文件仅取 basename 写回，未命中时降级为库记录。
-  Future<int> _restoreAttachments(Archive archive, List? rows) async {
+  Future<int> _restoreAttachments(
+    Archive archive,
+    List? rows, {
+    void Function(int processed, int total, String stage)? onProgress,
+  }) async {
     final zipFiles = <String, ArchiveFile>{};
     for (final f in archive.files) {
       if (f.name.startsWith(_attachmentsPrefix)) {
