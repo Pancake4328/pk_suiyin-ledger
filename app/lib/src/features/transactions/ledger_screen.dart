@@ -6,6 +6,7 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/app_startup.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
@@ -354,6 +355,9 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
 
   /// 竞态 token：快速切月只接受最新一次请求的响应。
   int _loadSeq = 0;
+
+  /// 三十九期 F1：已成功加载的账本 id（用于"账本就绪/切换"时去重）。
+  int? _loadedJournalId;
   final ScrollController _scroll = ScrollController();
 
   @override
@@ -381,11 +385,13 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     final journalId =
         ref.read(journalsControllerProvider.notifier).currentJournalId;
     if (journalId == null) {
+      // 三十九期 F1：冷启动时账本可能还没加载完 —— 保持"加载中"状态，
+      // 等 journals 就绪后由 build 里的监听自动补跑（不再需要用户下拉刷新）。
       if (mounted) {
         setState(() {
           _monthTx = const [];
           _loadError = null;
-          _monthLoading = false;
+          _monthLoading = true;
         });
       }
       return;
@@ -413,6 +419,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         _monthTx = rows;
         _hasMore = rows.length >= _pageSize;
         _monthLoading = false;
+        _loadedJournalId = journalId;
       });
     } catch (e) {
       if (!mounted || seq != _loadSeq) return;
@@ -571,6 +578,23 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 三十九期 F1：冷启动时序修复 —— 页面可能先于 journals 加载完成而首查落空。
+    // 启动就绪、或账本首次可用/切换时，自动补一次按月加载（无需用户下拉刷新）。
+    ref.listen(appStartupProvider, (prev, next) {
+      if (next != AppStartupState.ready) return;
+      final journalId =
+          ref.read(journalsControllerProvider.notifier).currentJournalId;
+      if (journalId != null && journalId != _loadedJournalId) {
+        _loadMonth(clear: true);
+      }
+    });
+    ref.listen(journalsControllerProvider, (prev, next) {
+      final journalId =
+          ref.read(journalsControllerProvider.notifier).currentJournalId;
+      if (journalId != null && journalId != _loadedJournalId) {
+        _loadMonth(clear: true);
+      }
+    });
     final journals = ref.watch(journalsControllerProvider);
     final journalCtrl = ref.read(journalsControllerProvider.notifier);
     // 三十七期 F2：本月流水来自按需查询（_monthTx），不再过滤全量 state

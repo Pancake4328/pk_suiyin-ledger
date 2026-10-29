@@ -18,6 +18,7 @@ import '../transactions/transactions_providers.dart';
 import '../transactions/ledger_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 import '../transactions/recurrence_service.dart';
+import '../../shared/app_startup.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/back_exit_guard.dart';
 import '../settings/wipe_service.dart';
@@ -50,6 +51,8 @@ class _MainShellState extends ConsumerState<MainShell> {
   Future<void> _loadInitial() async {
     if (_loadedOnce) return;
     _loadedOnce = true;
+    // 三十九期 F1：广播启动阶段，页面可据此在"首载完成"后自动补一次加载。
+    ref.read(appStartupProvider.notifier).state = AppStartupState.loading;
     final j = ref.read(journalsControllerProvider.notifier);
     await j.load(); // 先定当前账本
     await ref.read(accountsControllerProvider.notifier).load();
@@ -59,6 +62,10 @@ class _MainShellState extends ConsumerState<MainShell> {
     await ref.read(goalsControllerProvider.notifier).load();
     await ref.read(categoriesControllerProvider.notifier).load();
     await ref.read(tagsControllerProvider.notifier).load();
+    // 三十九期 F1：首载完成 → 通知各页面（账单页等）可在就绪后自动加载。
+    if (mounted) {
+      ref.read(appStartupProvider.notifier).state = AppStartupState.ready;
+    }
     // 三十七期 F2：周期生成与自动备份**移出首屏 await 链**，
     // 首帧可交互后再在后台跑（失败静默，行为与原来一致）。
     WidgetsBinding.instance.addPostFrameCallback((_) {
