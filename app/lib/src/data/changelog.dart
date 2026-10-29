@@ -12,6 +12,21 @@ export 'release_note.dart';
 /// alpha（内测）渠道的更新日志（版本倒序；只含本渠道记录）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
+    version: '1.6.4',
+    channel: 'alpha',
+    date: '2026-10-29',
+    added: <String>[
+      '导入/备份/恢复加入可视化进度：百分比、已处理/总数、处理速率与预计剩余时间',
+      'CSV / 支付宝 / 微信 / Excel 四个导入入口统一进度对话框；导入支持取消（已写入批次保留）',
+      '冷启动时账单页显示加载态（不再空白一片）',
+    ],
+    fixed: <String>[
+      '修复：冷启动进入账单页不加载数据、必须下拉刷新（启动时序竞态：页面先初始化、账本数据后到，落空后不再重试）',
+      '修复：切换账本后账单页不自动跟随新账本加载（现监听"账本就绪/切换"自动重载当月）',
+      '优化：导入写库改为每 200 行一个事务批量插入（3 万行实测 2.7 秒）',
+    ],
+  ),
+  ReleaseNote(
     version: '1.6.3',
     channel: 'alpha',
     date: '2026-10-29',
