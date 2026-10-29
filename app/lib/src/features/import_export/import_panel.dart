@@ -8,6 +8,7 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 import '../../data/database_provider.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/app_scaffold.dart';
+import '../../shared/ui/progress_dialog.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budgets_providers.dart';
 import '../categories/categories_providers.dart';
@@ -84,16 +85,25 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
     );
     if (confirmed != true) return;
 
+    if (!mounted) return;
     setState(() => _importing = true);
     try {
       final db = ref.read(databaseProvider);
-      final result = await CsvImporter(db).importRows(
-        db,
-        [for (final row in parsed.rows) row.raw],
-        journalId: journalId,
+      // 三十九期 F3：统一进度对话框（条数/百分比/速率/ETA，可取消）
+      final result = await runWithProgressDialog<CsvImportResult?>(
+        context,
+        title: '正在导入',
+        task: (report) => CsvImporter(db).importRows(
+          db,
+          [for (final row in parsed.rows) row.raw],
+          journalId: journalId,
+          onProgress: (processed, total) =>
+              report.update(processed, total: total, stage: '写入流水'),
+          isCancelled: () => report.isCancelled,
+        ),
       );
 
-      // 导入直接写库，联动刷新主页可见数据
+      // 导入直接写库，联动刷新主页可见数据（取消时也已写入部分，需要刷新）
       if (mounted) {
         await ref.read(accountsControllerProvider.notifier).load();
         await ref.read(transactionsControllerProvider.notifier).loadInitial();
@@ -102,6 +112,10 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
         await ref.read(categoriesControllerProvider.notifier).load();
       }
       if (!mounted) return;
+      if (result == null) {
+        showAppToast(context, '已取消导入（已写入的数据保留）');
+        return;
+      }
       final attachmentNote =
           result.attachmentNote ? '\n附件列暂不支持（已忽略附件数据）' : '';
       showAppToast(context, '导入完成：成功 ${result.ok} / 跳过 ${result.skipped} / '

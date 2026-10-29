@@ -202,20 +202,53 @@ class CsvImporter {
 
   final AppDatabase db;
 
+  /// 每批写入条数（三十九期 F3：批量事务，避免逐行 await 写库）。
+  static const int writeBatchSize = 200;
+
   /// 逐行处理 rows 并返回统计（total/ok/skipped/autoAccounts/autoCategories）。
+  ///
+  /// 三十九期 F3：
+  /// - [onProgress]：每 [writeBatchSize] 行回调一次（processed, total）；
+  /// - [isCancelled]：返回 true 时**在行首**停止（已写入的批已提交，保留）；
+  /// - 写入改为每 200 行一个事务批量插入，口径/统计不变。
   Future<CsvImportResult> importRows(
     AppDatabase db,
     List<Map<String, String>> rows, {
     required int journalId,
+    void Function(int processed, int total)? onProgress,
+    bool Function()? isCancelled,
   }) async {
     final result = CsvImportResult(rows: [], header: const []);
     result.total = rows.length;
+
+    final buffer = <TransactionsCompanion>[];
+    Future<void> flushBuffer() async {
+      if (buffer.isEmpty) return;
+      final batch = List<TransactionsCompanion>.of(buffer);
+      buffer.clear();
+      await db.transaction(() async {
+        await db.batch((b) => b.insertAll(db.transactions, batch));
+      });
+    }
+
+    var lastReported = 0;
+    void report(int processed) {
+      if (processed == lastReported) return; // 去重（末尾行恰好是批次边界时）
+      if (onProgress != null &&
+          (processed % writeBatchSize == 0 || processed == rows.length)) {
+        lastReported = processed;
+        onProgress(processed, rows.length);
+      }
+    }
 
     final accounts = await _loadAccounts(journalId);
     final categories = await _loadCategories(journalId);
     final affectedAccountIds = <int>{};
 
     for (var i = 0; i < rows.length; i++) {
+      if (isCancelled?.call() ?? false) {
+        break;
+      }
       final line = i + 2;
       final raw = rows[i];
       final row = CsvImportRow(line: line, raw: raw);
@@ -281,7 +314,7 @@ class CsvImporter {
           throw StateError('日期解析失败');
         }
         final now = DateTime.now();
-        await db.into(db.transactions).insert(
+        buffer.add(
           TransactionsCompanion.insert(
             journalId: journalId,
             accountId: account.id,
@@ -295,13 +328,19 @@ class CsvImporter {
             version: const Value(1),
           ),
         );
+        if (buffer.length >= writeBatchSize) {
+          await flushBuffer();
+        }
         affectedAccountIds.add(account.id);
         result.ok++;
       } catch (e) {
         row.parseError = '导入失败：$e';
         result.skipped++;
       }
+      report(i + 1);
     }
+    await flushBuffer();
+    report(rows.length);
 
     for (final accountId in affectedAccountIds) {
       await recalcAccountBalances(db, accountId);

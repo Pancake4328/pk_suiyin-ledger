@@ -4,7 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../data/database_provider.dart';
+import '../categories/categories_providers.dart';
+import '../goals/goals_providers.dart';
+import '../budgets/budgets_providers.dart';
+import '../transactions/transactions_providers.dart';
+import '../accounts/accounts_providers.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/ui/progress_dialog.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../journals/journals_providers.dart';
 import 'csv_parser.dart';
@@ -81,15 +87,29 @@ class _ExcelImportPanelState extends ConsumerState<ExcelImportPanel> {
     );
     if (confirmed != true) return;
 
+    if (!mounted) return;
     setState(() => _importing = true);
     try {
       final db = ref.read(databaseProvider);
-      final result = await CsvImporter(db).importRows(
-        db,
-        [for (final row in parsed.rows) _toGenericRow(row)],
-        journalId: journalId,
+      // 三十九期 F3：统一进度对话框（条数/百分比/速率/ETA，可取消）
+      final result = await runWithProgressDialog<CsvImportResult?>(
+        context,
+        title: '正在导入',
+        task: (report) => CsvImporter(db).importRows(
+          db,
+          [for (final row in parsed.rows) _toGenericRow(row)],
+          journalId: journalId,
+          onProgress: (processed, total) =>
+              report.update(processed, total: total, stage: '写入流水'),
+          isCancelled: () => report.isCancelled,
+        ),
       );
       if (!mounted) return;
+      if (result == null) {
+        showAppToast(context, '已取消导入（已写入的数据保留）');
+        await _refreshAfterImport();
+        return;
+      }
       final totalSkipped = parsed.skippedCount + result.skipped;
       showAppToast(context, '导入完成：成功 ${result.ok} / 跳过 $totalSkipped / '
             '自动建账户 ${result.autoAccounts} / 自动建分类 '
@@ -103,7 +123,18 @@ class _ExcelImportPanelState extends ConsumerState<ExcelImportPanel> {
   }
 
   /// Excel 解析行 → CSV 通用行（复用 M3.3 通用导入）。
-  Map<String, String> _toGenericRow(Map<String, String> row) {
+  
+  /// 导入后统一刷新（含取消后——已写入的数据也要反映出来）。
+  Future<void> _refreshAfterImport() async {
+    if (!mounted) return;
+    await ref.read(accountsControllerProvider.notifier).load();
+    await ref.read(transactionsControllerProvider.notifier).loadInitial();
+    await ref.read(budgetsControllerProvider.notifier).load();
+    await ref.read(goalsControllerProvider.notifier).load();
+    await ref.read(categoriesControllerProvider.notifier).load();
+  }
+
+Map<String, String> _toGenericRow(Map<String, String> row) {
     final fen = int.tryParse(row['amount'] ?? '') ?? 0;
     return {
       '账户': row['account'] ?? '',
