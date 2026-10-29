@@ -119,7 +119,7 @@ Future<T?> runWithProgressDialog<T>(
           width: 320,
           child: ValueListenableBuilder<ProgressSnapshot>(
             valueListenable: state,
-            builder: (_, snap, __) => Column(
+            builder: (_, snap, _) => Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
