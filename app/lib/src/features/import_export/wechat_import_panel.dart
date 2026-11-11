@@ -11,6 +11,7 @@ import '../transactions/transactions_providers.dart';
 import '../accounts/accounts_providers.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/progress_dialog.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../journals/journals_providers.dart';
 import 'csv_parser.dart';
@@ -129,6 +130,7 @@ class _WechatImportPanelState extends ConsumerState<WechatImportPanel> {
     await ref.read(budgetsControllerProvider.notifier).load();
     await ref.read(goalsControllerProvider.notifier).load();
     await ref.read(categoriesControllerProvider.notifier).load();
+    ref.read(dataRevisionProvider.notifier).bump(); // 四十期 F2
   }
 
 Map<String, String> _toGenericRow(Map<String, String> row) {

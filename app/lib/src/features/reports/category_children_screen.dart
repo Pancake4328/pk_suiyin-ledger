@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../shared/amount_format.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_children_aggregator.dart';
 import '../../shared/icons/app_icons.dart';
@@ -66,6 +67,8 @@ class CategoryChildrenScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 四十期 F1：数据变更后重建（future 在 build 内创建 → 顺带重查）
+    ref.watch(dataRevisionProvider);
     return FutureBuilder<List<TransactionBrief>>(
       future: _loadTxs(ref),
       builder: (context, snapshot) {

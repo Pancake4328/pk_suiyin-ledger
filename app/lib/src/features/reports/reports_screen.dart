@@ -17,6 +17,7 @@ import '../goals/goals_providers.dart';
 import '../goals/goal_create_dialog.dart' show GoalCreateDialog;
 import '../../shared/report_cache.dart';
 import '../../shared/tx_query_service.dart';
+import '../../shared/data_revision.dart';
 import '../import_export/alipay_import_panel.dart';
 import '../import_export/excel_import_panel.dart';
 import '../import_export/export_saver.dart';
@@ -129,6 +130,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     // 订阅流水变更：新增/编辑/删除后图表需重算。
     // `listen` 只清缓存、不会触发重建；必须再 `watch` 才会重建并重算（否则切回洞察页仍是旧图）。
     ref.watch(transactionsControllerProvider);
+    // 四十期 F1：数据变更 → 失效报表二级缓存，避免洞察页显示旧聚合
+    ref.listen(dataRevisionProvider, (prev, next) => reportCache.clear());
     ref.listen(transactionsControllerProvider, (prev, next) {
       reportCache.clear();
     });

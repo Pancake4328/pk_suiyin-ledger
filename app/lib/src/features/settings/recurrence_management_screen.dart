@@ -7,6 +7,7 @@ import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/amount_text.dart';
 import '../../shared/ui/empty_state.dart';
@@ -83,6 +84,8 @@ class _RecurrenceManagementScreenState
   Future<void> _refresh() async {
     await ref.read(transactionsControllerProvider.notifier).loadInitial();
     await ref.read(accountsControllerProvider.notifier).load();
+    // 四十期 F2：批量生成直接写库 → 广播，让账单页/统计/账户详情等自动刷新
+    ref.read(dataRevisionProvider.notifier).bump();
     await _load();
   }
 

@@ -6,6 +6,7 @@ import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/tx_list_tile.dart';
@@ -75,6 +76,8 @@ class _CategoryTransactionsScreenState
 
   @override
   Widget build(BuildContext context) {
+    // 四十期 F1：数据变更后自动重查
+    ref.listen(dataRevisionProvider, (prev, next) => _reload());
     final categoryNames = <int, String>{
       for (final node in ref.watch(categoriesControllerProvider))
         node.category.id: node.category.name,

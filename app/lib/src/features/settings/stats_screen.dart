@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_theme.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/category_descendants.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/app_scaffold.dart';
@@ -55,6 +56,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 四十期 F1：数据变更（记账/编辑/周期生成/导入）后自动重载统计快照
+    ref.listen(dataRevisionProvider, (prev, next) => _load());
+
     if (_loading) {
       return const AppScaffold(
         title: '统计信息',

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 
 import '../../shared/app_theme.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import '../../data/database_provider.dart';
@@ -323,6 +324,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   );
                   if (ok == true) {
                     await WipeService(db).wipeAll();
+                    // 四十期 F2：清库后广播（页面/缓存全部失效）
+                    ref.read(dataRevisionProvider.notifier).bump();
                     ref.read(authControllerProvider.notifier).logout();
                     nav.pop();
                     if (context.mounted) { showAppToast(context, '已清除全部数据'); }
