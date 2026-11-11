@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/balance_calculator.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
+import '../../shared/data_revision.dart';
 import '../accounts/accounts_providers.dart';
 import '../journals/journals_providers.dart';
 
@@ -166,6 +167,8 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
           .getSingle();
     });
     await load();
+    // 四十期 F1：写成功 → 广播数据变更（自缓存页据此重查）
+    ref.read(dataRevisionProvider.notifier).bump();
     return created!;
   }
 
@@ -217,6 +220,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
       }
     });
     await load();
+    ref.read(dataRevisionProvider.notifier).bump(); // 四十期 F1
     return (await (_db.select(_db.transactions)..where((t) => t.id.equals(id)))
         .getSingle());
   }
@@ -249,6 +253,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
     });
     await load();
     await ref.read(accountsControllerProvider.notifier).load();
+    ref.read(dataRevisionProvider.notifier).bump(); // 四十期 F1
   }
 
   /// 转账：成对流水（transfer_out 转出账户 -amount / transfer_in 转入账户 +amount），同一 transferPairId（=转出流水 id）。
@@ -310,6 +315,7 @@ class TransactionsController extends Notifier<List<TransactionBrief>> {
     });
     await load();
     await ref.read(accountsControllerProvider.notifier).load();
+    ref.read(dataRevisionProvider.notifier).bump(); // 四十期 F1
   }
 
   /// 确保账本存在内置「转账」分类（type=transfer，UI 隐藏，供转账流水挂靠）。

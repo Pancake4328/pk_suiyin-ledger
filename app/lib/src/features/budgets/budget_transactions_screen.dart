@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
@@ -97,6 +98,8 @@ class _BudgetTransactionsScreenState
 
   @override
   Widget build(BuildContext context) {
+    // 四十期 F1：数据变更后重查本期流水
+    ref.listen(dataRevisionProvider, (prev, next) => _reload());
     final b = widget.budget;
     final accounts = ref.watch(accountsControllerProvider);
     final categoryNodes = ref.watch(categoriesControllerProvider);

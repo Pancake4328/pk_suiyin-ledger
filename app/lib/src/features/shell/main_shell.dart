@@ -19,6 +19,7 @@ import '../transactions/ledger_screen.dart';
 import '../transactions/quick_entry_screen.dart';
 import '../transactions/recurrence_service.dart';
 import '../../shared/app_startup.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/back_exit_guard.dart';
 import '../settings/wipe_service.dart';
@@ -89,6 +90,8 @@ class _MainShellState extends ConsumerState<MainShell> {
       if (n > 0) {
         await ref.read(transactionsControllerProvider.notifier).loadInitial();
         await ref.read(accountsControllerProvider.notifier).load();
+        // 四十期 F2：开屏后台生成的数据也要广播，账单页等自缓存页自动刷新
+        ref.read(dataRevisionProvider.notifier).bump();
       }
       await RecurrenceService.recordLastError(null);
     } catch (e) {

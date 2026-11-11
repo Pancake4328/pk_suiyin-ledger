@@ -9,6 +9,7 @@ import '../../shared/app_theme.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/tx_pager.dart';
 import '../../shared/ui/empty_state.dart';
 import '../../shared/ui/section_card.dart';
@@ -111,6 +112,10 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 四十期 F1：数据变更后重置分页并重查
+    ref.listen(dataRevisionProvider, (prev, next) {
+      _initPager();
+    });
     final categoryPathNames =
         buildCategoryPathNames(ref.watch(categoriesControllerProvider));
     final accountNames = <int, String>{

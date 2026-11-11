@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database_provider.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/tx_query_service.dart';
 import 'transactions_controller.dart';
 
@@ -15,6 +16,8 @@ final transactionsControllerProvider =
 final fullHistoryTransactionsProvider =
     FutureProvider.autoDispose.family<List<TransactionBrief>, int>(
   (ref, journalId) {
+    // 四十期 F1：跟随"数据变更"广播自动重查（记账/编辑/周期生成/导入/恢复后不失效的问题）
+    ref.watch(dataRevisionProvider);
     final db = ref.watch(databaseProvider);
     return TxQueryService.query(db, journalId: journalId);
   },

@@ -9,6 +9,7 @@ import '../../data/database_provider.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/app_scaffold.dart';
 import '../../shared/ui/progress_dialog.dart';
+import '../../shared/data_revision.dart';
 import '../accounts/accounts_providers.dart';
 import '../budgets/budgets_providers.dart';
 import '../categories/categories_providers.dart';
@@ -110,6 +111,7 @@ class _ImportPanelState extends ConsumerState<ImportPanel> {
         await ref.read(budgetsControllerProvider.notifier).load();
         await ref.read(goalsControllerProvider.notifier).load();
         await ref.read(categoriesControllerProvider.notifier).load();
+        ref.read(dataRevisionProvider.notifier).bump(); // 四十期 F2
       }
       if (!mounted) return;
       if (result == null) {
