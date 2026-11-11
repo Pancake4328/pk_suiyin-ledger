@@ -33,6 +33,7 @@ class TxFilterListScreen extends ConsumerStatefulWidget {
     this.start,
     this.end,
     this.onlyUncategorized = false,
+    this.knownCategoryIds,
   });
 
   final String title;
@@ -53,8 +54,11 @@ class TxFilterListScreen extends ConsumerStatefulWidget {
   final DateTime? start;
   final DateTime? end;
 
-  /// 只看未分类（`categoryId == null`）的流水。
+  /// 只看未分类（`categoryId == null` 或分类已删除）的流水。
   final bool onlyUncategorized;
+
+  /// 当前账本现存分类 id（判定"已删除分类"用）。
+  final Set<int>? knownCategoryIds;
 
   @override
   ConsumerState<TxFilterListScreen> createState() =>
@@ -85,6 +89,7 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
       accountId: widget.accountId,
       type: widget.type,
       onlyUncategorized: widget.onlyUncategorized,
+      knownCategoryIds: widget.knownCategoryIds,
     );
     setState(() => _pager = pager);
     pager.reset().then((_) {
@@ -226,7 +231,8 @@ class _TxFilterListScreenState extends ConsumerState<TxFilterListScreen> {
                       timeText: DateFormat('HH:mm').format(t.datetime),
                       fallbackTitle: t.categoryId == null
                           ? '未分类'
-                          : (categoryPathNames[t.categoryId] ?? '未分类'),
+                          // 四十期 F4：分类已删除的历史流水给出明确兜底名
+                          : (categoryPathNames[t.categoryId] ?? '已删除分类'),
                       note: t.note,
                       subtitleSuffix: accountNames[t.accountId],
                       amountText: '${t.type == 'income' ? '+' : '-'}${formatFen(t.amount)}',

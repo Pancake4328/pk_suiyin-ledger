@@ -25,7 +25,11 @@ class TxQueryService {
     Set<int>? categoryIds,
     int? accountId,
     String? type,
+    /// 只看未分类（`categoryId == null`，或 categoryId 不在 [knownCategoryIds] 中 = 分类已删除）。
     bool onlyUncategorized = false,
+
+    /// 当前账本**现存**分类 id 集合（用于判定"已删除分类"）；为空表示不做删除判定。
+    Set<int>? knownCategoryIds,
     /// 结束时间是否**含端点**（默认半开区间 `[start, end)`）。
     bool endInclusive = false,
     /// keyset 游标：只取**严格早于** `(cursorDatetime, cursorId)` 的行（用于"加载更多"）。
@@ -50,7 +54,14 @@ class TxQueryService {
       q.where((t) => t.type.equals(type));
     }
     if (onlyUncategorized) {
-      q.where((t) => t.categoryId.isNull());
+      // 四十期 F4：与统计页「未分类」口径一致 —— null 分类 **或** 分类已被删除。
+      if (knownCategoryIds == null) {
+        q.where((t) => t.categoryId.isNull());
+      } else {
+        q.where((t) =>
+            t.categoryId.isNull() |
+            (t.categoryId.isNotNull() & t.categoryId.isNotIn(knownCategoryIds)));
+      }
     }
     if (cursorDatetime != null) {
       final cid = cursorId ?? 0;
