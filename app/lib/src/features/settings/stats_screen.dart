@@ -211,12 +211,16 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     // 三十六期 F4：一级分类行可点开 → 该分类（含全部后代）的流水
     final nodes = ref.watch(categoriesControllerProvider);
     final parentOf = <int, int?>{};
+    // 四十期 F4：现存分类 id 集合（"未分类"下钻要把"已删除分类"也算进来，与统计口径一致）
+    final knownCategoryIds = <int>{};
     void walk(List<CategoryNode> list) {
       for (final n in list) {
         parentOf[n.category.id] = n.category.parentId;
+        knownCategoryIds.add(n.category.id);
         walk(n.children);
       }
     }
+
     walk(nodes);
     final children = <Widget>[
       for (final g in groups)
@@ -250,9 +254,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
             MaterialPageRoute<void>(
               builder: (_) => TxFilterListScreen(
                 title: '未分类流水',
-                description: '无分类的支出流水',
+                description: '无分类或分类已删除的流水（不限类型）',
                 onlyUncategorized: true,
-                type: 'expense',
+                knownCategoryIds: knownCategoryIds,
               ),
             ),
           ),
