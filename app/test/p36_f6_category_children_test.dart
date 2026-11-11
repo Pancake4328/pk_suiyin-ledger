@@ -159,7 +159,8 @@ void main() {
 
     expect(find.text('餐饮'), findsWidgets);
     expect(find.text('本期合计'), findsOneWidget);
-    expect(find.textContaining('¥350.00'), findsOneWidget, reason: '100+200+50');
+    // 四十期 F3：图表改为饼图后，合计金额会同时出现在「本期合计」与饼图汇总处
+    expect(find.textContaining('¥350.00'), findsWidgets, reason: '100+200+50');
     expect(find.textContaining('上期 ¥200.00'), findsOneWidget);
     expect(find.text('早餐'), findsWidgets);
     expect(find.text('午餐'), findsWidgets);
@@ -174,7 +175,7 @@ void main() {
     expect(find.text('2026-10-05'), findsOneWidget, reason: '明细包含本期该笔');
   });
 
-  testWidgets('渲染核验：二级分类环比卡与双柱图', (tester) async {
+  testWidgets('渲染核验：二级分类总览（四十期起为饼图）', (tester) async {
     await renderToPng(
       tester,
       UncontrolledProviderScope(

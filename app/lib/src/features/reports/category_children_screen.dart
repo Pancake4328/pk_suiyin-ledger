@@ -1,4 +1,3 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -9,7 +8,6 @@ import '../../shared/app_theme.dart';
 import '../../shared/category_children_aggregator.dart';
 import '../../shared/icons/app_icons.dart';
 import '../../shared/ui/empty_state.dart';
-import '../../shared/ui/persistent_bar_chart.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import '../../data/database_provider.dart';
@@ -18,6 +16,7 @@ import '../categories/categories_controller.dart';
 import '../categories/categories_providers.dart';
 import '../journals/journals_providers.dart';
 import '../transactions/transactions_controller.dart';
+import 'category_pie_chart.dart';
 import 'category_transactions_screen.dart';
 
 /// 三十六期 F6：一级分类点开后的「二级分类总览」。
@@ -192,85 +191,21 @@ class CategoryChildrenScreen extends ConsumerWidget {
             )
           else ...[
             SectionCard(
-              title: '二级分类环比（本期 vs 上期）',
-              subtitle: '点一下柱子可常显数值',
-              child: SizedBox(
-                height: 200,
-                child: PersistentBarChart(
-                  data: BarChartData(
-                    alignment: BarChartAlignment.spaceAround,
-                    maxY: _maxY(rows),
-                    gridData: const FlGridData(drawVerticalLine: false),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false)),
-                      rightTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false)),
-                      leftTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false)),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 34,
-                          getTitlesWidget: (value, meta) {
-                            final i = value.toInt();
-                            if (i < 0 || i >= rows.length) {
-                              return const SizedBox.shrink();
-                            }
-                            final label = rows[i].name;
-                            return SideTitleWidget(
-                              meta: meta,
-                              child: Text(
-                                label.length > 5
-                                    ? '${label.substring(0, 5)}…'
-                                    : label,
-                                style: const TextStyle(fontSize: 9),
-                              ),
-                            );
-                          },
-                        ),
+              title: '二级分类占比（本期）',
+              subtitle: '与洞察页同一饼图样式；环比见下方明细',
+              child: CategoryPieCardView(
+                type: type,
+                total: currentTotal,
+                data: [
+                  // 只画本期有金额的分类（0 值不占扇区）；未归入子分类用 -1 占位
+                  for (final r in rows)
+                    if (r.current > 0)
+                      (
+                        categoryId: r.childId ?? -1,
+                        amount: r.current,
+                        name: r.name,
                       ),
-                    ),
-                    barTouchData: BarTouchData(
-                      touchTooltipData: BarTouchTooltipData(
-                        getTooltipItem: (group, groupIndex, rod, rodIndex) =>
-                            BarTooltipItem(
-                          '${rows[groupIndex].name}\n'
-                          '${rodIndex == 0 ? '本期' : '上期'} ${formatFen((rod.toY * 100).round())}',
-                          TextStyle(
-                            color: rodIndex == 0
-                                ? AppTokens.expenseColor
-                                : AppTokens.textTertiary,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    barGroups: [
-                      for (var i = 0; i < rows.length; i++)
-                        BarChartGroupData(
-                          x: i,
-                          barsSpace: 3,
-                          barRods: [
-                            BarChartRodData(
-                              toY: rows[i].current / 100,
-                              width: 9,
-                              color: AppTokens.expenseColor,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            BarChartRodData(
-                              toY: rows[i].previous / 100,
-                              width: 9,
-                              color: AppTokens.textTertiary.withValues(alpha: 0.45),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -347,14 +282,6 @@ class CategoryChildrenScreen extends ConsumerWidget {
     return out;
   }
 
-  static double _maxY(List<CategoryChildSummary> rows) {
-    var maxV = 0;
-    for (final r in rows) {
-      if (r.current > maxV) maxV = r.current;
-      if (r.previous > maxV) maxV = r.previous;
-    }
-    return maxV == 0 ? 1 : maxV / 100 * 1.15;
-  }
 }
 
 /// 环比徽标：上升红（支出）/ 下降绿；上一期为 0 显示「新增」。
