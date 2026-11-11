@@ -1,7 +1,7 @@
 # 碎银本（Suiyin Ledger）
 
 > **离线优先的个人记账应用** · Flutter 单代码库（Android + Web）
-> 当前版本：**v1.6.4+136**｜最新发布：正式版 `v1.6.4`、内测 `v1.6.4-alpha`、公测 `v1.5.8-beta`（三个独立 App，可同时安装）
+> 当前版本：**v1.6.5+137**｜最新发布：内测 `v1.6.5-alpha`；正式版 `v1.6.4`、公测 `v1.5.8-beta`（三个独立 App，可同时安装）
 > 维护者：`codeagent`（单人全栈 Agent；规范见 [`doc/01-规范与流程/AI开发交接文档.md`](doc/01-规范与流程/AI开发交接文档.md)）
 
 ---
@@ -12,7 +12,7 @@
 
 - **形态**：Flutter 单代码库，同时产出 **Android APK** 与 **Web 版**
 - **数据**：本地 SQLite（离线优先），支持手动备份 / 从备份恢复
-- **阶段**：一期（离线版）已交付三十九期、三渠道发布；二期规划为后端同步 + Web 后台（多端同步）
+- **阶段**：一期（离线版）已交付四十期、三渠道发布；二期规划为后端同步 + Web 后台（多端同步）
 
 ---
 
@@ -61,7 +61,7 @@ suiyin-ledger/
 │   │       ├── features/     # 功能模块：auth / shell / transactions / accounts / categories /
 │   │       │                 #   reports / budgets / goals / journals / settings / tags / import_export
 │   │       └── shared/       # 共享组件（主题令牌、自绘饼图、槽位布局、聚合器、图标包）
-│   ├── test/                 # 单元/组件测试（176 个文件、915 项，含布局/几何不变量/性能预算测试）
+│   ├── test/                 # 单元/组件测试（180 个文件、934 项，含布局/几何不变量/性能预算测试）
 │   └── pubspec.yaml          # 版本号与依赖
 ├── doc/                      # 全部项目文档（规范 / 现状 / 排期 / 归档）
 ├── handover/                 # 机器级 + 项目级交接资料（环境 / 恢复 / 踩坑 / 待办）
@@ -82,7 +82,7 @@ export PUB_HOSTED_URL=https://pub.flutter-io.cn
 cd app
 flutter pub get
 flutter analyze                       # 必须零 issue（含 warning）
-flutter test --concurrency=1          # 全量测试（基线 915 项，必须全绿）
+flutter test --concurrency=1          # 全量测试（基线 934 项，必须全绿）
 flutter run                           # 开发运行
 flutter build apk --release           # 构建 Android
 flutter build web --release           # 构建 Web
@@ -120,7 +120,7 @@ flutter build web --release           # 构建 Web
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| 一期 | 离线记账（Android + Web）、多账本、报表洞察、预算目标、备份恢复、卡面、主题配色 | ✅ 已交付三十九期（v1.6.4-alpha，含冷启动与导入进度） |
+| 一期 | 离线记账（Android + Web）、多账本、报表洞察、预算目标、备份恢复、卡面、主题配色 | ✅ 已交付四十期（v1.6.5-alpha，含刷新一致性与二级分类饼图） |
 | 二期 | 后端同步 + Web 后台（多端同步、账号体系） | 规划中 |
 
 ---
