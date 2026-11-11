@@ -7,6 +7,7 @@ import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import '../../shared/amount_format.dart';
 import '../../shared/app_startup.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/category_display.dart';
 import '../../shared/day_group_header.dart';
@@ -587,6 +588,10 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       if (journalId != null && journalId != _loadedJournalId) {
         _loadMonth(clear: true);
       }
+    });
+    // 四十期 F1：任何数据变更（记账/编辑/删除/周期生成/导入/恢复）→ 自动重查当月
+    ref.listen(dataRevisionProvider, (prev, next) {
+      _loadMonth(clear: true);
     });
     ref.listen(journalsControllerProvider, (prev, next) {
       final journalId =

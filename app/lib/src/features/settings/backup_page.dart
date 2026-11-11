@@ -10,6 +10,7 @@ import 'package:suiyin_ledger/src/shared/ui/app_toast.dart';
 import '../../data/database_provider.dart';
 import '../../shared/app_theme.dart';
 import '../../shared/ui/progress_dialog.dart';
+import '../../shared/data_revision.dart';
 import '../../shared/ui/section_card.dart';
 import '../../shared/ui/soft_list_tile.dart';
 import '../import_export/backup_service.dart';
@@ -178,6 +179,8 @@ class _BackupPageState extends ConsumerState<BackupPage> {
         _toast('恢复已取消');
         return;
       }
+      // 四十期 F2：恢复是批量写库 → 广播，让各页面自动刷新
+      ref.read(dataRevisionProvider.notifier).bump();
       final warn =
           result.warnings.isEmpty ? '' : '（${result.warnings.join('；')}）';
       _toast('恢复完成：流水 ${result.transactions} 条、附件 ${result.attachments} 个$warn');
