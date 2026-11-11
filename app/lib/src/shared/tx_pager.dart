@@ -76,6 +76,7 @@ TxPager pagerForQuery(
   int? accountId,
   String? type,
   bool onlyUncategorized = false,
+  Set<int>? knownCategoryIds,
   int pageSize = 200,
 }) =>
     TxPager(
@@ -90,6 +91,7 @@ TxPager pagerForQuery(
         accountId: accountId,
         type: type,
         onlyUncategorized: onlyUncategorized,
+        knownCategoryIds: knownCategoryIds,
         cursorDatetime: beforeDatetime,
         cursorId: beforeId,
         limit: limit,
