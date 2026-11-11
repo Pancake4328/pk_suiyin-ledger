@@ -197,6 +197,10 @@ class CategoryPieCardView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         LabeledPieChart(
+          // 四十期 F3：标签继承主题字体，保证中文标签在自定义字体环境下可读
+          fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+          fontFamilyFallback:
+              Theme.of(context).textTheme.bodyMedium?.fontFamilyFallback,
           data: [
             for (var i = 0; i < data.length; i++)
               (

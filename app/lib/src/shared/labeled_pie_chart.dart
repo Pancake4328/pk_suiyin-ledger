@@ -11,9 +11,15 @@ const double _baseFontSize = 9;
 const double _minFontSize = 7;
 
 /// 实测单行标签行高（含 2px 安全余量）：用当前设备字体度量，避免不同设备行高差异导致压叠。
-double _measuredLineHeight() {
+double _measuredLineHeight(
+    [String? fontFamily, List<String>? fontFamilyFallback]) {
   final tp = TextPainter(
-    text: const TextSpan(text: '国', style: TextStyle(fontSize: _baseFontSize)),
+    text: TextSpan(
+        text: '国',
+        style: TextStyle(
+            fontSize: _baseFontSize,
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback)),
     textDirection: TextDirection.ltr,
     maxLines: 1,
   )..layout();
@@ -93,11 +99,16 @@ const double _colGap = 22;
 /// 扇区中点是否位于右半侧。
 bool _isRightSide(double mid) => math.cos(mid) >= 0;
 
-TextPainter _layoutLabelText(String text, double fontSize, Color color) =>
+TextPainter _layoutLabelText(String text, double fontSize, Color color,
+        [String? fontFamily, List<String>? fontFamilyFallback]) =>
     TextPainter(
       text: TextSpan(
         text: text,
-        style: TextStyle(fontSize: fontSize, color: color),
+        style: TextStyle(
+            fontSize: fontSize,
+            color: color,
+            fontFamily: fontFamily,
+            fontFamilyFallback: fontFamilyFallback),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -107,13 +118,17 @@ TextPainter _layoutLabelText(String text, double fontSize, Color color) =>
   required List<PieArc> arcs,
   required double width,
   required double span,
+  String? fontFamily,
+  List<String>? fontFamilyFallback,
 }) {
   var fontSize = _baseFontSize;
   late List<TextPainter> painters;
   var colW = 0.0;
   while (true) {
     painters = [
-      for (final a in arcs) _layoutLabelText(a.text, fontSize, a.color)
+      for (final a in arcs)
+        _layoutLabelText(
+            a.text, fontSize, a.color, fontFamily, fontFamilyFallback)
     ];
     colW = 0;
     for (var i = 0; i < arcs.length; i++) {
@@ -153,8 +168,10 @@ TextPainter _layoutLabelText(String text, double fontSize, Color color) =>
 ({double usedTop, double usedBottom}) _measureLabelSpan({
   required List<PieArc> arcs,
   required double radius,
+  String? fontFamily,
+  List<String>? fontFamilyFallback,
 }) {
-  final measured = _measuredLineHeight();
+  final measured = _measuredLineHeight(fontFamily, fontFamilyFallback);
   var usedTop = 0.0;
   var usedBottom = 0.0;
   for (final side in const [true, false]) {
@@ -192,6 +209,8 @@ class LabeledPieChart extends StatelessWidget {
     required this.data,
     this.height = 220,
     this.labelThreshold = 0,
+    this.fontFamily,
+    this.fontFamilyFallback,
   });
 
   final List<({String name, double value, Color color})> data;
@@ -201,6 +220,12 @@ class LabeledPieChart extends StatelessWidget {
 
   /// 低于该占比的扇区不标注（默认 0 = 全部标注）。
   final double labelThreshold;
+
+  /// 标签字体族（为空则用平台默认；建议传主题字体，保证中文标签可读）。
+  final String? fontFamily;
+
+  /// 标签字体回退链（例如 CJK 字体 + 拉丁字体，保证「中文 + 金额」都能显示）。
+  final List<String>? fontFamilyFallback;
 
   ({int left, int right}) _sideCounts() {
     final arcs = buildPieArcs(data, labelThreshold: labelThreshold);
@@ -225,7 +250,8 @@ class LabeledPieChart extends StatelessWidget {
         final width =
             constraints.hasBoundedWidth ? constraints.maxWidth : height;
         const margin = 8.0;
-        final measured = _measuredLineHeight();
+        final measured =
+            _measuredLineHeight(fontFamily, fontFamilyFallback);
         final counts = _sideCounts();
         // 第一遍：仅用于字号/半径基线与槽位测量。
         final h1 = pieChartHeightFor(
@@ -242,15 +268,23 @@ class LabeledPieChart extends StatelessWidget {
         var fontSize = _baseFontSize;
         final arcs = buildPieArcs(data, labelThreshold: labelThreshold);
         if (arcs.isNotEmpty && counts.left + counts.right > 0) {
-          final fit1 =
-              _fitPieLabels(arcs: arcs, width: width, span: h1 - 2 * margin);
+          final fit1 = _fitPieLabels(
+              arcs: arcs,
+              width: width,
+              span: h1 - 2 * margin,
+              fontFamily: fontFamily,
+              fontFamilyFallback: fontFamilyFallback);
           fontSize = fit1.fontSize;
           radius = math.max(
             12.0,
             math.min(width / 2 - fit1.colW - _colGap - 8, h1 / 2 - margin),
           );
           // 标签相对圆心的真实纵向占用（不含半径）。
-          final used = _measureLabelSpan(arcs: arcs, radius: radius);
+          final used = _measureLabelSpan(
+              arcs: arcs,
+              radius: radius,
+              fontFamily: fontFamily,
+              fontFamilyFallback: fontFamilyFallback);
           // 上/下所需 = 圆环本体（半径）与标签实际占用中的较大者：
           // 圆环始终放得下（半径保护），标签则严格按分布留白。
           final requiredTop = math.max(radius, used.usedTop);
@@ -276,6 +310,8 @@ class LabeledPieChart extends StatelessWidget {
               margin: margin,
               radius: radius,
               fontSize: fontSize,
+              fontFamily: fontFamily,
+              fontFamilyFallback: fontFamilyFallback,
             ),
           ),
         );
@@ -316,6 +352,8 @@ class _PiePainter extends CustomPainter {
     this.margin = 8,
     required this.radius,
     required this.fontSize,
+    this.fontFamily,
+    this.fontFamilyFallback,
   });
 
   final List<({String name, double value, Color color})> data;
@@ -333,6 +371,10 @@ class _PiePainter extends CustomPainter {
   /// 第一遍自适应的字号（两遍一致）。
   final double fontSize;
 
+  /// 标签字体（四十期 F3：继承应用字体，保证中文标签在任意字体环境下可读）。
+  final String? fontFamily;
+  final List<String>? fontFamilyFallback;
+
   @override
   void paint(Canvas canvas, Size size) {
     final arcs = buildPieArcs(data, labelThreshold: labelThreshold);
@@ -344,7 +386,9 @@ class _PiePainter extends CustomPainter {
 
     // ② 字号：直接复用第一遍结果（保证测量与绘制一致）
     final painters = <TextPainter>[
-      for (final a in arcs) _layoutLabelText(a.text, fontSize, a.color)
+      for (final a in arcs)
+        _layoutLabelText(
+            a.text, fontSize, a.color, fontFamily, fontFamilyFallback)
     ];
 
     // ④ 画环 + 白缝分隔线（内径 = 外径 × 0.55，中心自然留空）
