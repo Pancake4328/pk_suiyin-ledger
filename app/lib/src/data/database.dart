@@ -155,5 +155,15 @@ Future<void> _ensurePerfIndexes(AppDatabase db) async {
 QueryExecutor _openConnection() {
   // M1.2 完善：Web 用 drift_flutter 的 Web 数据库（IndexedDB/WASM），Android 用原生 SQLite 文件，
   // 由 drift_flutter 自动按平台选择后端。
-  return driftDatabase(name: 'bookkeeping');
+  //
+  // 四十期补丁（Web 版登录报错修复）：Web 端必须显式给出 wasm 与 worker 资源，
+  // 否则 drift_flutter 会抛 `When compiling to the web, the \`web\` parameter needs to be set.`。
+  // 资源随应用一起打包（web/sqlite3.wasm 与 web/drift_worker.js，来自 drift 2.35.0 官方附件）。
+  return driftDatabase(
+    name: 'bookkeeping',
+    web: DriftWebOptions(
+      sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+      driftWorker: Uri.parse('drift_worker.js'),
+    ),
+  );
 }
