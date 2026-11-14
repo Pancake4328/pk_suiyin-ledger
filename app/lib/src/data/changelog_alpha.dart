@@ -12,6 +12,18 @@ export 'release_note.dart';
 /// alpha（内测）渠道的更新日志（版本倒序；只含本渠道记录）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
+    version: '1.6.6',
+    channel: 'alpha',
+    date: '2026-11-14',
+    added: <String>[
+      'Web 包内新增数据库运行资源（sqlite3.wasm / drift_worker.js），解压即用、无需额外配置',
+    ],
+    fixed: <String>[
+      '修复：Web 版（浏览器打开）登录/注册失败——数据库在 Web 端缺少 wasm 与 worker 配置；现已随应用打包并正确初始化（APK 不受影响）',
+      '加固：新增 Web 数据库资源回归测试（资源存在性 + wasm 文件头 + 初始化参数），防止后续再次漏配',
+    ],
+  ),
+  ReleaseNote(
     version: '1.6.5',
     channel: 'alpha',
     date: '2026-11-12',
