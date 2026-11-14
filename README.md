@@ -1,7 +1,7 @@
 # 碎银本（Suiyin Ledger）
 
 > **离线优先的个人记账应用** · Flutter 单代码库（Android + Web）
-> 当前版本：**v1.6.5+137**｜最新发布：内测 `v1.6.5-alpha`；正式版 `v1.6.4`、公测 `v1.5.8-beta`（三个独立 App，可同时安装）
+> 当前版本：**v1.6.6+138**｜最新发布：内测 `v1.6.6-alpha`（含 Web 数据库修复）；正式版 `v1.6.4`、公测 `v1.5.8-beta`（三个独立 App，可同时安装）
 > 维护者：`codeagent`（单人全栈 Agent；规范见 [`doc/01-规范与流程/AI开发交接文档.md`](doc/01-规范与流程/AI开发交接文档.md)）
 
 ---
@@ -61,7 +61,7 @@ suiyin-ledger/
 │   │       ├── features/     # 功能模块：auth / shell / transactions / accounts / categories /
 │   │       │                 #   reports / budgets / goals / journals / settings / tags / import_export
 │   │       └── shared/       # 共享组件（主题令牌、自绘饼图、槽位布局、聚合器、图标包）
-│   ├── test/                 # 单元/组件测试（180 个文件、934 项，含布局/几何不变量/性能预算测试）
+│   ├── test/                 # 单元/组件测试（181 个文件、936 项，含布局/几何不变量/性能预算测试）
 │   └── pubspec.yaml          # 版本号与依赖
 ├── doc/                      # 全部项目文档（规范 / 现状 / 排期 / 归档）
 ├── handover/                 # 机器级 + 项目级交接资料（环境 / 恢复 / 踩坑 / 待办）
@@ -82,7 +82,7 @@ export PUB_HOSTED_URL=https://pub.flutter-io.cn
 cd app
 flutter pub get
 flutter analyze                       # 必须零 issue（含 warning）
-flutter test --concurrency=1          # 全量测试（基线 934 项，必须全绿）
+flutter test --concurrency=1          # 全量测试（基线 936 项，必须全绿）
 flutter run                           # 开发运行
 flutter build apk --release           # 构建 Android
 flutter build web --release           # 构建 Web
