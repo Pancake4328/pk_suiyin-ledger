@@ -12,6 +12,15 @@ export 'release_note.dart';
 /// alpha（内测）渠道的更新日志（版本倒序；只含本渠道记录）。
 const List<ReleaseNote> kChangelog = <ReleaseNote>[
   ReleaseNote(
+    version: '1.6.6',
+    channel: 'alpha',
+    date: '2026-11-14',
+    added: <String>[],
+    fixed: <String>[
+      '修复：Web 版（浏览器打开）登录/注册失败——数据库在 Web 端缺少 wasm 与 worker 配置；现已随应用打包并正确初始化（APK 不受影响）',
+    ],
+  ),
+  ReleaseNote(
     version: '1.6.5',
     channel: 'alpha',
     date: '2026-11-12',
