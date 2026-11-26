@@ -1,7 +1,7 @@
 # 碎银本（Suiyin Ledger）
 
-> **离线优先的个人记账应用** · Flutter 单代码库（Android + Web）
-> 当前版本：**v1.6.6+138**｜最新发布：内测 `v1.6.6-alpha`（含 Web 数据库修复）；正式版 `v1.6.4`、公测 `v1.5.8-beta`（三个独立 App，可同时安装）
+> **离线优先的个人记账应用** · Flutter 单代码库（Android；Web 版已停做）
+> 当前版本：**v1.6.6+138**｜最新发布：内测 `v1.6.6-alpha`；正式版 `v1.6.4`、公测 `v1.5.8-beta`（三个独立 App，可同时安装）
 > 维护者：`codeagent`（单人全栈 Agent；规范见 [`doc/01-规范与流程/AI开发交接文档.md`](doc/01-规范与流程/AI开发交接文档.md)）
 
 ---
@@ -10,9 +10,9 @@
 
 **碎银本**是一款**离线优先**的个人记账应用：所有数据保存在本机（SQLite），无需注册、无需联网即可完整使用；不采集、不上传任何账目数据。目标是「打开就能记、记完能看清」——记账快、看账清、数据在自己手里。
 
-- **形态**：Flutter 单代码库，同时产出 **Android APK** 与 **Web 版**
+- **形态**：Flutter 单代码库，产出 **Android APK**（**Web 版自四十期后停做**，历史 Web 包仍在旧 Release 中可下载）
 - **数据**：本地 SQLite（离线优先），支持手动备份 / 从备份恢复
-- **阶段**：一期（离线版）已交付四十期、三渠道发布；二期规划为后端同步 + Web 后台（多端同步）
+- **阶段**：一期（离线版）已交付四十期、三渠道发布；二期规划为后端同步（多端同步）
 
 ---
 
@@ -41,9 +41,9 @@
 | 平台 | 附件 | 说明 |
 |---|---|---|
 | Android | `suiyin-ledger-v<版本号>.apk` | 允许「安装未知来源应用」后安装；覆盖安装不会丢失数据 |
-| Web | `suiyin-ledger-web-v<版本号>.zip` | 解压后用任意静态服务器托管（如 `python3 -m http.server`）即可访问 |
+| ~~Web~~ | ~~`suiyin-ledger-web-v<版本号>.zip`~~ | **已停做**（v1.6.6 之后不再发布 Web 包） |
 
-> 附件命名规范：APK 为 `suiyin-ledger-v<版本号>.apk`，Web 为 `suiyin-ledger-web-v<版本号>.zip`（自 v0.4.59 起执行）。
+> 附件命名规范：APK 为 `suiyin-ledger-v<版本号>.apk`。**Web 包自 v1.6.6 后不再发布。**
 
 ---
 
@@ -61,7 +61,7 @@ suiyin-ledger/
 │   │       ├── features/     # 功能模块：auth / shell / transactions / accounts / categories /
 │   │       │                 #   reports / budgets / goals / journals / settings / tags / import_export
 │   │       └── shared/       # 共享组件（主题令牌、自绘饼图、槽位布局、聚合器、图标包）
-│   ├── test/                 # 单元/组件测试（181 个文件、936 项，含布局/几何不变量/性能预算测试）
+│   ├── test/                 # 单元/组件测试（180 个文件、934 项，含布局/几何不变量/性能预算测试）
 │   └── pubspec.yaml          # 版本号与依赖
 ├── doc/                      # 全部项目文档（规范 / 现状 / 排期 / 归档）
 ├── handover/                 # 机器级 + 项目级交接资料（环境 / 恢复 / 踩坑 / 待办）
@@ -82,10 +82,10 @@ export PUB_HOSTED_URL=https://pub.flutter-io.cn
 cd app
 flutter pub get
 flutter analyze                       # 必须零 issue（含 warning）
-flutter test --concurrency=1          # 全量测试（基线 936 项，必须全绿）
+flutter test --concurrency=1          # 全量测试（基线 934 项，必须全绿）
 flutter run                           # 开发运行
 flutter build apk --release           # 构建 Android
-flutter build web --release           # 构建 Web
+# （Web 构建已停做，自四十期起不再执行 flutter build web）
 ```
 
 > 构建/测试环境细节、避坑记录（国内镜像、Gradle 缓存、开源依赖等）见 [AI开发交接文档](doc/01-规范与流程/AI开发交接文档.md) §2 与 §11。
@@ -110,7 +110,7 @@ flutter build web --release           # 构建 Web
 
 - **版本规则**：版本号写在 `app/pubspec.yaml` 的 `version:` 字段（`语义版本+构建号`，如 `1.5.8+130`），每个任务同步更新；Tag 与 Release 同名（如 `v1.5.8-alpha`）；**只进末尾第三位**，不进中位
 - **版本阶段**：`-alpha` 内测（自用验证）→ `-beta` 公测（对外试用）→ 正式版
-- **发布流程**：`feat/*` 从 `main` 切出 → 合入 `dev` 完成全量测试（`flutter analyze` 零 issue + 全量测试 + 副本复跑）→ 通过后**把该功能分支合入 `main`** → 打 Tag → 在 Gitea 创建 Release 并上传双附件（APK + Web）
+- **发布流程**：`feat/*` 从 `main` 切出 → 合入 `dev` 完成全量测试（`flutter analyze` 零 issue + 全量测试 + 副本复跑）→ 通过后**把该功能分支合入 `main`** → 打 Tag → 在 Gitea 创建 Release 并上传 APK 附件（Web 已停做）
 - **红线**：**禁止直接改动 `main`**；一个功能点一条分支；⛔ **严禁 `dev→main`**（只能把功能分支合 main）；分支一律保留；★ **合并一律 `--no-ff`，分支必须在提交图上形成分叉**（禁 squash / rebase / fast-forward）
 - 细节见 [AI开发交接文档](doc/01-规范与流程/AI开发交接文档.md) §1.3 / §3
 
@@ -120,8 +120,8 @@ flutter build web --release           # 构建 Web
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| 一期 | 离线记账（Android + Web）、多账本、报表洞察、预算目标、备份恢复、卡面、主题配色 | ✅ 已交付四十期（v1.6.5-alpha，含刷新一致性与二级分类饼图） |
-| 二期 | 后端同步 + Web 后台（多端同步、账号体系） | 规划中 |
+| 一期 | 离线记账（Android）、多账本、报表洞察、预算目标、备份恢复、卡面、主题配色 | ✅ 已交付四十期（v1.6.6-alpha，含刷新一致性与二级分类饼图） |
+| 二期 | 后端同步（多端同步、账号体系） | 规划中 |
 
 ---
 
