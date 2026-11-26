@@ -2,7 +2,7 @@
 
 > **本文件定位**：本项目**唯一的执行依据**（规范 / 流程 / 红线 / 质量 / 发布 / 历史 / 踩坑）。
 > **最近更新**：2026-11-12（四十期交付：数据变更通知/全站自动刷新 / 二级分类饼图 / 未分类下钻对齐 / 刷新矩阵护栏）
-> **对应代码版本**：`1.6.6+138`（四十期 + Web 修复，alpha 已发）
+> **对应代码版本**：`1.6.6+138`（四十期；Web 版已停做，alpha 已发）
 > **执行者**：`codeagent` —— 本机**唯一**开发 Agent（侦察 / 排期 / 编码 / 验收 / 合并 / 发布 / 文档全包）；原 `Hermes` / `opencode` 双角色**已退役**，详见 §1.2。
 > **配套**：`handover/`（机器级 + 项目级交接资料；原独立仓库 `hermes/hermes-handover` 已于 2026-09-30 迁入本仓库并归档只读）。
 > 2026-09-30 文档整理：原 `项目开发约束与流程`、`记账软件Git版本控制规范`、`记账软件一期开发流程`、`界面改版方案与原型`、`记账软件产品设计文档` 的**全部有效内容已并入本文件**，原文移至 `doc/04-归档/` 供追溯（不删 ✓）；`渠道配置与更新日志切换` **保留为机制速查**，与 §7.3 同源。
@@ -15,12 +15,12 @@
 
 | 项 | 值 |
 |---|---|
-| 项目 | **碎银本 / Suiyin Ledger**（Flutter 记账 App，Android + Web 同源单代码库） |
+| 项目 | **碎银本 / Suiyin Ledger**（Flutter 记账 App，**仅 Android**；Web 版自四十期后停做） |
 | 仓库 | http://192.168.5.175:8418/codeagent/suiyin-ledger （公开；**2026-10-25 已转归 `codeagent`**，旧 `hermes/…` 地址 307 跳转） |
 | 本地 | `/home/pancake/code/suiyin-ledger` —— **唯一工作区**（工作区外一律不读不写，见 §1.2） |
 | 当前版本 | `1.6.6+138`；`v1.6.6-alpha` 已发（内测，Web 数据库修复）；正式版 `v1.6.4`、公测 `v1.5.8-beta` |
 | 技术栈 | Flutter 3.47.2 ＋ Riverpod ＋ drift(SQLite, **schemaVersion 11**) ＋ fl_chart |
-| 测试规模 | **936 项**（`flutter test --concurrency=1`），**181 个测试文件** |
+| 测试规模 | **934 项**（`flutter test --concurrency=1`），**180 个测试文件** |
 | 分工 | **用户（产品/验收）↔ `codeagent`（唯一执行者：侦察/编码/验收/合并/发布/文档）** —— 不再派 opencode，不再由 Hermes 接手 |
 | 期次 | 已交付 **四十期**（每期 = 一批反馈 → 排期 → 逐功能点闭环 → 发版）；当前**无进行中期** |
 | 分支/标签 | 分支**全部保留**（`feat\|fix\|perf\|chore\|docs/p<期>-F<n>-…`，远端 **326** 条）；tag 全量保留（**125** 个） |
@@ -54,7 +54,7 @@
    - 也不把内容**写到**工作区外（临时脚本/日志放 `/home/pancake/code/.tmp/`，构建缓存类由工具链自行管理属例外）。
 5. **退役资产（不再使用）**：`~/run_opencode.sh`、`~/run_opencode_phase.sh`、`~/p<期>_prompts/*`、`~/release_channel.sh`、`~/update_wiki.sh`、`~/bk-test`。
    仓库内的 `./release_channel.sh`（渠道生效文件切换）**仍然有效**，见 §7.3。
-6. **待重建能力**：发布脚本原在仓库外，已随双角色退役 → **需要在本仓库内重建**（构建 APK+Web → tag → 建 Release → 传附件），列入 §10 技术债，发布前必须先补齐。
+6. **发布脚本**：已入仓 `tools/release.sh`（构建 APK → tag → 建 Release → 传 APK 附件；**Web 已停做不再构建/上传**）。
 
 ### 1.3 Git 红线（10 条）
 1. **绝不直接改 `main`**；一切改动经分支。
@@ -129,7 +129,7 @@ export FLUTTER_SKIP_UPDATE_CHECK=true
 1. `git -C <repo> status` + `git log --oneline origin/main..HEAD` 看当前分支与已提交步数；`git stash list` 看未提交改动。
 2. 有未提交半成品 → 先在**原分支**补提交（或 stash 保留），**不要 checkout 丢弃**。
 3. 功能点写完但没合完 → 手工接续：合 dev → 测试 → 合 main → push（顺序固定，见 §3.1 第 5 步）。
-4. 发布被杀 → **重跑整个发布流程**（不可只补建 Release，否则 Web 产物渠道不对）。
+4. 发布被杀 → **重跑整个发布流程**（渠道生效文件需由脚本统一切换恢复）。
 5. 长任务一律后台跑（`setsid nohup ... &` + 日志轮询），**不阻塞对话**。
 
 ---
@@ -190,7 +190,7 @@ git -C /home/pancake/code/suiyin-ledger worktree remove /home/pancake/code/.tmp/
 - **出排期**：「收到 N 条 ✅ …出《N 期改版排期》」（含需求原文 / 按依赖排序 / 逐条根因 / 功能点拆分 / 决策点表 / 验收清单 / 风险）。
 - **拍板**：用户回「按默认」/「开工」→ 按默认执行，**不要逐项追问**。
 - **每功能点闭环汇报**：分支名 / 提交列表 / analyze 结果 / 全量测试数与副本退出码 / 合 main 的哈希 / 偏离说明。
-- **期收尾汇报**：下载链接（APK/Web/发布页）/ 逐条反馈落地表 / 渲染图（**我亲自看过的**）/ 流程红线自查（`dev→main` = 0、分支保留数、测试基线变化）/ 技术债与待办。
+- **期收尾汇报**：下载链接（APK/发布页）/ 逐条反馈落地表 / 渲染图（**我亲自看过的**）/ 流程红线自查（`dev→main` = 0、分支保留数、测试基线变化）/ 技术债与待办。
 - **交付图片**：只发**我亲自核验过文字可读**的 PNG，并在文字里点明图中内容。
 
 ---
@@ -270,7 +270,7 @@ git -C /home/pancake/code/suiyin-ledger worktree remove /home/pancake/code/.tmp/
 
 ### 7.4 发布铁律
 - 发布说明/脚本**禁用反引号**（会被 shell 当命令替换）。
-- 附件命名：`suiyin-ledger-vX.Y.Z[-alpha|-beta].apk` / `suiyin-ledger-web-vX.Y.Z[-alpha|-beta].zip`。
+- 附件命名：`suiyin-ledger-vX.Y.Z[-alpha|-beta].apk`（**Web 包已停做**，历史版本仍在旧 Release 中）。
 - 同名 tag 已存在 → 先删 Release + 本地/远端 tag 再重发。
 - 发布完成后：**更新 Wiki**（Home 页三渠道行）+ `doc/02-产品与现状/模块功能现状.md` 的「N 期变更」+ `doc/03-排期记录/` 回填 + README。
 - 发布后**必须恢复工作区**（构建会把生效文件切成该渠道）：`git checkout -- app/lib/src/data/changelog.dart app/lib/src/shared/channel_config.dart app/pubspec.lock`。
@@ -318,7 +318,7 @@ git -C /home/pancake/code/suiyin-ledger worktree remove /home/pancake/code/.tmp/
 
 ### 9.3 当前仓库状态（2026-11-12）
 - `main f850386`（含 `docs/cleanup-20260930` 合并）｜`dev 228d0c4`｜工作区干净 ✓
-- 版本 `1.6.6+138`｜`schemaVersion 12`（只加索引，无数据迁移）｜测试 **936** 项全过（181 个测试文件）
+- 版本 `1.6.6+138`｜`schemaVersion 12`（只加索引，无数据迁移）｜测试 **934** 项全过（180 个测试文件）
 - 远端分支 **326** 条全部保留｜tag **125** 个全量保留｜仓库已转归 `codeagent`
 
 ---
