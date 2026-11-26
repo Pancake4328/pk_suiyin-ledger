@@ -7,10 +7,12 @@
 # 做的事（严格按序）：
 #   ① 前置检查（分支/工作区/版本号/说明文件）
 #   ② 切换渠道生效文件（调用仓库内 ./release_channel.sh）
-#   ③ 构建 APK（三 flavor 之一）+ Web zip
+#   ③ 构建 APK（三 flavor 之一）
 #   ④ git tag + push（同名 tag 已存在则先删本地/远端）
-#   ⑤ Gitea API 建 Release（已存在则先删）+ 上传 APK/Web 附件
-#   ⑥ 逐个附件回读字节数，与本地文件比对
+#   ⑤ Gitea API 建 Release（已存在则先删）+ 上传 APK 附件
+#   ⑥ 回读附件字节数，与本地文件比对
+#
+# 注：四十期后 Web 版已停做，本脚本不再构建/上传 Web 包。
 #   ⑦ 恢复工作区（渠道生效文件与 pubspec.lock）
 #
 # 凭据：从 `git remote get-url origin` 解析（与仓库现状一致，不在此脚本落盘）。
@@ -69,23 +71,17 @@ export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
 export PUB_HOSTED_URL=https://pub.flutter-io.cn
 export FLUTTER_SKIP_UPDATE_CHECK=true
 APK="app/build/app/outputs/flutter-apk/app-$CH-release.apk"
-WEB_ZIP="$ROOT/app/build/suiyin-ledger-web-$TAG.zip"
 
 if [ "$MODE" = "--dry-run" ]; then
   echo "  [dry-run] cd app && flutter build apk --release --flavor $CH --dart-define=APP_CHANNEL=$CH"
-  echo "  [dry-run] cd app && flutter build web --release --dart-define=APP_CHANNEL=$CH && zip -qr $WEB_ZIP build/web"
-elif [ "$REUSE" = "1" ] && [ -f "$APK" ] && [ -f "$WEB_ZIP" ]; then
+elif [ "$REUSE" = "1" ] && [ -f "$APK" ]; then
   echo "-- 复用已有构建产物（--reuse-build）"
-  echo "  ✓ APK $(stat -c%s "$APK") bytes / Web zip $(stat -c%s "$WEB_ZIP") bytes"
+  echo "  ✓ APK $(stat -c%s "$APK") bytes"
 else
   echo "-- 构建 APK"
   (cd app && flutter build apk --release --flavor "$CH" --dart-define=APP_CHANNEL="$CH" 2>&1 | tail -3)
   [ -f "$APK" ] || { echo "✗ APK 构建失败：$APK" >&2; exit 4; }
   echo "  ✓ APK $(stat -c%s "$APK") bytes"
-  echo "-- 构建 Web"
-  (cd app && flutter build web --release --dart-define=APP_CHANNEL="$CH" 2>&1 | tail -1)
-  (cd app/build/web && zip -qr "$WEB_ZIP" .)
-  echo "  ✓ Web zip $(stat -c%s "$WEB_ZIP") bytes"
 fi
 
 # ④ tag
@@ -122,16 +118,15 @@ else
   OLD_JSON="$(curl -s "${AUTH[@]}" "$BASE/releases/tags/$TAG")"
   OLD_ID="$(printf '%s' "$OLD_JSON" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)"
   if [ -n "$OLD_ID" ]; then
-    APK_SZ="$(stat -c%s "$APK")"; WEB_SZ="$(stat -c%s "$WEB_ZIP")"
-    SAME="$(printf '%s' "$OLD_JSON" | APK_SZ="$APK_SZ" WEB_SZ="$WEB_SZ" python3 -c '
+    APK_SZ="$(stat -c%s "$APK")"
+    SAME="$(printf '%s' "$OLD_JSON" | APK_SZ="$APK_SZ" python3 -c '
 import json, os, sys
 d = json.load(sys.stdin)
-apk, web = int(os.environ["APK_SZ"]), int(os.environ["WEB_SZ"])
+apk = int(os.environ["APK_SZ"])
 tag = d["tag_name"]
 assets = {a["name"]: a["size"] for a in d.get("assets", [])}
 ok = (assets.get("suiyin-ledger-" + tag + ".apk") == apk
-      and assets.get("suiyin-ledger-web-" + tag + ".zip") == web
-      and len(d.get("assets", [])) == 2)
+      and len(d.get("assets", [])) == 1)
 print("1" if ok else "0")
 ')"
     if [ "$SAME" = "1" ]; then
@@ -167,25 +162,21 @@ PY
   echo "  ✓ Release id=$RID"
   curl -s -X POST "$BASE/releases/$RID/assets?name=suiyin-ledger-$TAG.apk" \
     "${AUTH[@]}" -F "attachment=@$APK" -o /dev/null -w '  apk 上传 HTTP %{http_code}\n'
-  curl -s -X POST "$BASE/releases/$RID/assets?name=suiyin-ledger-web-$TAG.zip" \
-    "${AUTH[@]}" -F "attachment=@$WEB_ZIP" -o /dev/null -w '  web 上传 HTTP %{http_code}\n'
 
   # ⑥ 附件字节数回读比对
   echo "-- 校验附件字节数"
-  LOCAL_APK="$(stat -c%s "$APK")"; LOCAL_WEB="$(stat -c%s "$WEB_ZIP")"
+  LOCAL_APK="$(stat -c%s "$APK")"
   ACTUAL="$(curl -s "${AUTH[@]}" "$BASE/releases/$RID/assets")"
-  python3 - "$ACTUAL" "$LOCAL_APK" "$LOCAL_WEB" <<'PY'
+  python3 - "$ACTUAL" "$LOCAL_APK" <<'PY'
 import json, sys
 assets = {a['name']: a['size'] for a in json.loads(sys.argv[1])}
-local_apk, local_web = int(sys.argv[2]), int(sys.argv[3])
+local_apk = int(sys.argv[2])
 apk = next((s for n, s in assets.items() if n.endswith('.apk')), None)
-web = next((s for n, s in assets.items() if n.endswith('.zip')), None)
 problems = []
 if apk != local_apk: problems.append(f"APK 远端 {apk} != 本地 {local_apk}")
-if web != local_web: problems.append(f"Web 远端 {web} != 本地 {local_web}")
 if problems:
     print("✗ 附件校验失败：" + "；".join(problems)); sys.exit(1)
-print(f"  ✓ APK {apk} bytes / Web {web} bytes 与本地一致")
+print(f"  ✓ APK {apk} bytes 与本地一致")
 PY
 fi
 

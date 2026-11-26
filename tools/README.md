@@ -19,15 +19,15 @@ tools/release.sh prod  1.5.9 docs/发布说明-v1.5.9.md
 做的事（严格按序，任一步失败即停）：
 1. 前置检查：分支必须是 `main`、`pubspec.version` 与参数一致、说明文件存在；
 2. 渠道切换：调用仓库内 `./release_channel.sh <渠道>`（构建前把渠道源文件复制为生效文件）；
-3. 构建：`flutter build apk --flavor <渠道>` + `flutter build web` 并打包 zip；
+3. 构建：`flutter build apk --flavor <渠道>`（**Web 版已停做**，不再构建/打包 Web 包）；
 4. tag：`v<版本>[-alpha|-beta]`，同名 tag 已存在则 `-f` 覆盖并强推；
-5. Release：Gitea API 建 Release（同名先删，重试 3 次）+ 上传 APK / Web 两个附件；
+5. Release：Gitea API 建 Release（同名先删，重试 3 次）+ 上传 APK 附件（Web 已停做）；
 6. **校验**：回读附件字节数，与本地文件比对（不一致即失败）；
 7. 恢复工作区：`changelog.dart` / `channel_config.dart` / `pubspec.lock` 还原（trap 保证异常也恢复）。
 
 注意事项：
 - 发布说明正文**禁止反引号**（会被 shell 当命令替换）；
-- 附件命名：`suiyin-ledger-v<版本>[-渠道].apk`、`suiyin-ledger-web-v<版本>[-渠道].zip`；
+- 附件命名：`suiyin-ledger-v<版本>[-渠道].apk`（Web 包自四十期后不再发布）；
 - 临时产物写仓库内 `app/build/`（不写 `/tmp`，符合工作区边界）。
 
 ## 二、Wiki 同步
